@@ -1,0 +1,60 @@
+name: AfiliOps CI
+
+on:
+  push:
+    branches:
+      - main
+      - BE-Local-Engine
+      - FE-WebPage
+      - AI-Training-Finishing
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Lint, Test, Build & E2E Security QA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      APP_MODE: sandbox
+      AI_PROVIDER: mock
+      NEXT_TELEMETRY_DISABLED: '1'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: TypeScript strict typecheck
+        run: npm run typecheck
+
+      - name: ESLint check
+        run: npm run lint
+
+      - name: Unit, integration & 20-case eval suite with coverage (>= 80%)
+        run: npm run test:coverage
+
+      - name: Next.js production build
+        run: npm run build
+
+      - name: Live server E2E & defensive security QA suite
+        run: npm run test:e2e
