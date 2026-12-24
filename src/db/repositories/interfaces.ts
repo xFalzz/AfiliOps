@@ -45,7 +45,7 @@ export interface CampaignRepository {
   create(input: NewCampaignRecord): Promise<CampaignRecord>;
   findById(id: string): Promise<CampaignRecord | null>;
   findBySlug(slug: string): Promise<CampaignRecord | null>;
-  listAll(): Promise<readonly CampaignRecord[]>;
+  listAll(limit?: number): Promise<readonly CampaignRecord[]>;
   updatePolicy(id: string, policy: AutonomyPolicy): Promise<CampaignRecord | null>;
 }
 
@@ -53,7 +53,7 @@ export interface CreatorRepository {
   create(input: NewCreatorRecord): Promise<CreatorRecord>;
   findById(id: string): Promise<CreatorRecord | null>;
   findByHandle(handle: string): Promise<CreatorRecord | null>;
-  listAll(): Promise<readonly CreatorRecord[]>;
+  listAll(limit?: number): Promise<readonly CreatorRecord[]>;
   flagHighRisk(
     id: string,
     riskTier: CreatorRiskTier,

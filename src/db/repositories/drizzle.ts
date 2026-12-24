@@ -54,8 +54,9 @@ export function createDrizzleRepositories(db: AfiliOpsDb): RepositoryBundle {
         const [row] = await db.select().from(campaigns).where(eq(campaigns.slug, slug)).limit(1);
         return row ?? null;
       },
-      async listAll() {
-        return db.select().from(campaigns).orderBy(desc(campaigns.createdAt));
+      async listAll(limit = 50) {
+        if (limit <= 0) return [];
+        return db.select().from(campaigns).orderBy(desc(campaigns.createdAt)).limit(limit);
       },
       async updatePolicy(id, policy) {
         const [row] = await db
@@ -87,8 +88,9 @@ export function createDrizzleRepositories(db: AfiliOpsDb): RepositoryBundle {
           .limit(1);
         return row ?? null;
       },
-      async listAll() {
-        return db.select().from(creators).orderBy(desc(creators.createdAt));
+      async listAll(limit = 50) {
+        if (limit <= 0) return [];
+        return db.select().from(creators).orderBy(desc(creators.createdAt)).limit(limit);
       },
       async flagHighRisk(id, riskTier, reason) {
         const [row] = await db

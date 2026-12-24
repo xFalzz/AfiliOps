@@ -68,9 +68,11 @@ export function createInMemoryRepositories(): RepositoryBundle {
         }
         return null;
       },
-      async listAll() {
+      async listAll(limit = 50) {
+        if (limit <= 0) return [];
         return Array.from(campaignMap.values())
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+          .slice(0, limit)
           .map(cloneRecord);
       },
       async updatePolicy(id, policy) {
@@ -133,9 +135,11 @@ export function createInMemoryRepositories(): RepositoryBundle {
         }
         return null;
       },
-      async listAll() {
+      async listAll(limit = 50) {
+        if (limit <= 0) return [];
         return Array.from(creatorMap.values())
           .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+          .slice(0, limit)
           .map(cloneRecord);
       },
       async flagHighRisk(id, riskTier, reason) {

@@ -1,4 +1,4 @@
-import type { PayoutBatchRecord } from '@/db/schema';
+import type { CreatorRecord, PayoutBatchRecord } from '@/db/schema';
 import { z } from 'zod';
 import { ApiError } from '@/lib/errors';
 
@@ -37,5 +37,12 @@ export function serializePayoutBatch(batch: PayoutBatchRecord): Record<string, u
     carryForwardDebtIdr: batch.carryForwardDebtIdr.toString(),
     netPayoutIdr: batch.netPayoutIdr.toString(),
     preventedLeakageIdr: batch.preventedLeakageIdr.toString(),
+  };
+}
+
+export function serializeCreator(creator: CreatorRecord): Record<string, unknown> {
+  return {
+    ...creator,
+    defaultBaseFeeIdr: creator.defaultBaseFeeIdr.toString(),
   };
 }
