@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { approvalStatusEnum } from '@/db/schema';
+import { getContainer } from '@/lib/container';
+import { handleApiError } from '@/lib/errors';
+import { parseLimitParam } from '@/lib/http/serializers';
+import { assertAuthorizedRequest, enforceRateLimit } from '@/lib/security/access-guard';
+
+export const dynamic = 'force-dynamic';
+
+const statusSchema = z.enum(approvalStatusEnum.enumValues).optional();
+
+export async function GET(request: NextRequest): Promise<NextResponse> {
+  try {
+    assertAuthorizedRequest(request);
+    await enforceRateLimit(request, 'approvals:list');
+
+    const rawStatus = request.nextUrl.searchParams.get('status') ?? undefined;
+    const status = statusSchema.parse(rawStatus);
+    const limit = parseLimitParam(request.nextUrl.searchParams.get('limit'));
+    const { repos } = getContainer();
+
+    const items = await repos.approvalRequests.findMany({ status, limit });
+    return NextResponse.json(
+      { data: items, meta: { count: items.length, limit } },
+      { status: 200, headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    return handleApiError(error, { route: 'GET /api/approvals' });
+  }
+}
