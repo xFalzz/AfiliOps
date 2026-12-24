@@ -12,8 +12,8 @@ export async function POST(
   context: { readonly params: Promise<{ readonly id: string }> },
 ): Promise<NextResponse> {
   try {
-    assertAuthorizedRequest(request);
     await enforceRateLimit(request, 'submissions:audit');
+    assertAuthorizedRequest(request);
 
     const { id } = await context.params;
     const submissionId = assertUuidParam(id);

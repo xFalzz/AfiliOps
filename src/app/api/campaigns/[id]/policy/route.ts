@@ -34,8 +34,8 @@ export async function GET(
   context: { readonly params: Promise<{ readonly id: string }> },
 ): Promise<NextResponse> {
   try {
-    assertAuthorizedRequest(request);
     await enforceRateLimit(request, 'campaigns:policy:read');
+    assertAuthorizedRequest(request);
 
     const { id } = await context.params;
     const campaignId = assertUuidParam(id);
@@ -60,8 +60,8 @@ export async function PATCH(
   context: { readonly params: Promise<{ readonly id: string }> },
 ): Promise<NextResponse> {
   try {
-    const principal = assertAuthorizedRequest(request, 'brand-manager');
     await enforceRateLimit(request, 'campaigns:policy:write');
+    const principal = assertAuthorizedRequest(request, 'brand-manager');
 
     const { id } = await context.params;
     const campaignId = assertUuidParam(id);

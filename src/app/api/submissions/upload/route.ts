@@ -15,8 +15,8 @@ function readFormString(formData: FormData, key: string): string {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    assertAuthorizedRequest(request);
     await enforceRateLimit(request, 'submissions:upload');
+    assertAuthorizedRequest(request);
 
     const contentLengthHeader = request.headers.get('content-length')?.trim();
     if (contentLengthHeader) {

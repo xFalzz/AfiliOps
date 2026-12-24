@@ -81,7 +81,8 @@ export function handleApiError(
   context?: { readonly route?: string },
 ): NextResponse {
   if (error instanceof ApiError) {
-    return jsonError(error.statusCode, error.code, error.message, error.details);
+    const extraHeaders = error.statusCode === 429 ? { 'Retry-After': '60' } : undefined;
+    return jsonError(error.statusCode, error.code, error.message, error.details, extraHeaders);
   }
 
   if (error instanceof ZodError) {

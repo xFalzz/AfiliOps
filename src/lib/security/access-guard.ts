@@ -89,7 +89,8 @@ export async function enforceRateLimit(
   limiter: RateLimiter = defaultLimiter,
   env: EnvSource = process.env,
 ): Promise<void> {
-  if (env.NODE_ENV === 'test' && env.ENFORCE_TEST_RATE_LIMIT !== '1') {
+  const mode = getAppMode(env);
+  if (mode !== 'production' && env.NODE_ENV === 'test' && env.ENFORCE_TEST_RATE_LIMIT !== '1') {
     return;
   }
   const limit = getRateLimitPerMin(env);

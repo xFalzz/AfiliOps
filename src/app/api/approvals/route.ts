@@ -12,8 +12,8 @@ const statusSchema = z.enum(approvalStatusEnum.enumValues).optional();
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   try {
-    assertAuthorizedRequest(request);
     await enforceRateLimit(request, 'approvals:list');
+    assertAuthorizedRequest(request);
 
     const rawStatus = request.nextUrl.searchParams.get('status') ?? undefined;
     const status = statusSchema.parse(rawStatus);

@@ -33,8 +33,8 @@ export async function POST(
   context: { readonly params: Promise<{ readonly id: string }> },
 ): Promise<NextResponse> {
   try {
-    const principal = assertAuthorizedRequest(request);
     await enforceRateLimit(request, 'approvals:decision');
+    const principal = assertAuthorizedRequest(request);
 
     const { id } = await context.params;
     const approvalId = assertUuidParam(id);
