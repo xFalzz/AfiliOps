@@ -1,0 +1,171 @@
+import {
+  bigint,
+  boolean,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from "drizzle-orm/pg-core";
+
+/**
+ * 9 Core Relational Tables for AfiliOps (PostgreSQL - Supabase Free / Neon Free).
+ * 100% aligned with BE-Local-Engine table structure and Zero-LLM-Arithmetic BIGINT IDR rules.
+ */
+
+export const campaigns = pgTable("campaigns", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  slug: varchar("slug", { length: 120 }).notNull().unique(),
+  name: varchar("name", { length: 180 }).notNull(),
+  niche: varchar("niche", { length: 64 }).notNull(),
+  rulebookPreset: varchar("rulebook_preset", { length: 64 }).notNull(),
+  rulebookConfig: jsonb("rulebook_config").notNull(),
+  autonomyPolicy: jsonb("autonomy_policy").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const creators = pgTable("creators", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  handle: varchar("handle", { length: 80 }).notNull().unique(),
+  displayName: varchar("display_name", { length: 120 }).notNull(),
+  initials: varchar("initials", { length: 4 }).notNull(),
+  tier: varchar("tier", { length: 64 }).notNull(),
+  platform: varchar("platform", { length: 40 }).default("tiktok_shop").notNull(),
+  defaultBaseFeeIdr: bigint("default_base_fee_idr", { mode: "bigint" }).default(0n).notNull(),
+  defaultCommissionBps: integer("default_commission_bps").default(1000).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const submissions = pgTable("submissions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+  creatorId: uuid("creator_id").references(() => creators.id).notNull(),
+  parentSubmissionId: uuid("parent_submission_id"),
+  version: integer("version").default(1).notNull(),
+  sourceEngine: varchar("source_engine", { length: 32 }).default("direct_upload").notNull(),
+  caption: text("caption").notNull(),
+  durationSec: integer("duration_sec").default(15).notNull(),
+  storagePath: text("storage_path").notNull(),
+  status: varchar("status", { length: 40 }).default("PENDING_AUDIT").notNull(),
+  complianceScore: integer("compliance_score"),
+  violations: jsonb("violations").default([]).notNull(),
+  inspectionArtifact: jsonb("inspection_artifact"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const agentRuns = pgTable("agent_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+  submissionId: uuid("submission_id").references(() => submissions.id),
+  creatorId: uuid("creator_id").references(() => creators.id),
+  phase: varchar("phase", { length: 32 }).notNull(),
+  status: varchar("status", { length: 32 }).notNull(),
+  iteration: integer("iteration").default(1).notNull(),
+  geminiInteractionId: varchar("gemini_interaction_id", { length: 180 }),
+  modelId: varchar("model_id", { length: 80 }).notNull(),
+  triggerSource: varchar("trigger_source", { length: 40 }).notNull(),
+  humanFeedback: text("human_feedback"),
+  summary: jsonb("summary"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const toolCallLogs = pgTable("tool_call_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  agentRunId: uuid("agent_run_id").references(() => agentRuns.id).notNull(),
+  sequenceNo: integer("sequence_no").notNull(),
+  toolName: varchar("tool_name", { length: 80 }).notNull(),
+  tier: varchar("tier", { length: 16 }).notNull(),
+  executionStatus: varchar("execution_status", { length: 32 }).notNull(),
+  args: jsonb("args").notNull(),
+  argsSha256: varchar("args_sha256", { length: 64 }).notNull(),
+  result: jsonb("result"),
+  policyReason: text("policy_reason"),
+  latencyMs: integer("latency_ms").default(0).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const approvalRequests = pgTable("approval_requests", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  agentRunId: uuid("agent_run_id").references(() => agentRuns.id).notNull(),
+  campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+  submissionId: uuid("submission_id").references(() => submissions.id),
+  creatorId: uuid("creator_id").references(() => creators.id),
+  payoutBatchId: uuid("payout_batch_id"),
+  type: varchar("type", { length: 24 }).notNull(),
+  gateType: varchar("gate_type", { length: 40 }).notNull(),
+  toolName: varchar("tool_name", { length: 80 }).notNull(),
+  idempotencyKey: varchar("idempotency_key", { length: 120 }).notNull().unique(),
+  iteration: integer("iteration").default(1).notNull(),
+  status: varchar("status", { length: 32 }).default("WAITING_HUMAN_APPROVAL").notNull(),
+  riskSummary: text("risk_summary").notNull(),
+  evidenceSummary: text("evidence_summary").notNull(),
+  beforeLabel: text("before_label").notNull(),
+  afterLabel: text("after_label").notNull(),
+  draftMessage: text("draft_message").notNull(),
+  cutFixDirective: jsonb("cut_fix_directive"),
+  proposedArgs: jsonb("proposed_args").notNull(),
+  proposedArgsSha256: varchar("proposed_args_sha256", { length: 64 }).notNull(),
+  decidedBy: varchar("decided_by", { length: 120 }),
+  decidedAt: timestamp("decided_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const brandExceptions = pgTable("brand_exceptions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+  ruleCode: varchar("rule_code", { length: 80 }).notNull(),
+  exceptionPattern: varchar("exception_pattern", { length: 300 }).notNull(),
+  rationale: text("rationale").notNull(),
+  approvedBy: varchar("approved_by", { length: 120 }).notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+export const payoutBatches = pgTable(
+  "payout_batches",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+    creatorId: uuid("creator_id").references(() => creators.id).notNull(),
+    period: varchar("period", { length: 32 }).notNull(),
+    idempotencyKey: varchar("idempotency_key", { length: 120 }).notNull().unique(),
+    baseFeeIdr: bigint("base_fee_idr", { mode: "bigint" }).notNull(),
+    grossSalesIdr: bigint("gross_sales_idr", { mode: "bigint" }).notNull(),
+    validCommissionIdr: bigint("valid_commission_idr", { mode: "bigint" }).notNull(),
+    bonusIdr: bigint("bonus_idr", { mode: "bigint" }).default(0n).notNull(),
+    returnDeductionIdr: bigint("return_deduction_idr", { mode: "bigint" }).notNull(),
+    netPayoutIdr: bigint("net_payout_idr", { mode: "bigint" }).notNull(),
+    preventedLeakageIdr: bigint("prevented_leakage_idr", { mode: "bigint" }).notNull(),
+    orderStats: jsonb("order_stats").notNull(),
+    anomalies: jsonb("anomalies").default([]).notNull(),
+    phaseACleared: boolean("phase_a_cleared").default(false).notNull(),
+    status: varchar("status", { length: 32 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("payout_batches_campaign_creator_period_uidx").on(
+      table.campaignId,
+      table.creatorId,
+      table.period,
+    ),
+  ],
+);
+
+export const auditLogs = pgTable("audit_logs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  campaignId: uuid("campaign_id").references(() => campaigns.id).notNull(),
+  agentRunId: uuid("agent_run_id").references(() => agentRuns.id),
+  actorType: varchar("actor_type", { length: 32 }).notNull(),
+  actorId: varchar("actor_id", { length: 120 }).notNull(),
+  eventType: varchar("event_type", { length: 80 }).notNull(),
+  summary: text("summary").notNull(),
+  entityType: varchar("entity_type", { length: 48 }).notNull(),
+  entityId: varchar("entity_id", { length: 120 }).notNull(),
+  reversible: boolean("reversible").default(false).notNull(),
+  rolledBack: boolean("rolled_back").default(false).notNull(),
+  payloadAfter: jsonb("payload_after"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
