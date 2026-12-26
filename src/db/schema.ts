@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigint,
   boolean,
@@ -35,7 +36,7 @@ export const creators = pgTable("creators", {
   initials: varchar("initials", { length: 4 }).notNull(),
   tier: varchar("tier", { length: 64 }).notNull(),
   platform: varchar("platform", { length: 40 }).default("tiktok_shop").notNull(),
-  defaultBaseFeeIdr: bigint("default_base_fee_idr", { mode: "bigint" }).default(0n).notNull(),
+  defaultBaseFeeIdr: bigint("default_base_fee_idr", { mode: "bigint" }).default(sql`0`).notNull(),
   defaultCommissionBps: integer("default_commission_bps").default(1000).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
@@ -165,7 +166,7 @@ export const payoutBatches = pgTable(
     baseFeeIdr: bigint("base_fee_idr", { mode: "bigint" }).notNull(),
     grossSalesIdr: bigint("gross_sales_idr", { mode: "bigint" }).notNull(),
     validCommissionIdr: bigint("valid_commission_idr", { mode: "bigint" }).notNull(),
-    bonusIdr: bigint("bonus_idr", { mode: "bigint" }).default(0n).notNull(),
+    bonusIdr: bigint("bonus_idr", { mode: "bigint" }).default(sql`0`).notNull(),
     returnDeductionIdr: bigint("return_deduction_idr", { mode: "bigint" }).notNull(),
     netPayoutIdr: bigint("net_payout_idr", { mode: "bigint" }).notNull(),
     preventedLeakageIdr: bigint("prevented_leakage_idr", { mode: "bigint" }).notNull(),
