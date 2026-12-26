@@ -8,6 +8,7 @@ import type {
   ToolCallTraceEntry,
 } from "@/db/types";
 import type { AppRole, WorkspaceSection } from "@/lib/roles";
+import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { StoryboardCanvas } from "./StoryboardCanvas";
 import type { RevisionGuideDto, RulebookSummaryDto } from "./types";
 
@@ -16,6 +17,7 @@ interface ComplianceTabProps {
   readonly campaign: CampaignRecord;
   readonly rulebooks: readonly RulebookSummaryDto[];
   readonly submissions: readonly SubmissionRecord[];
+  readonly companion: CompanionStatusResponse | null;
   readonly selectedSubmissionId: string;
   readonly initialRun: AgentRunRecord | null;
   readonly activeCreatorHandle?: string;
@@ -30,6 +32,7 @@ export function ComplianceTab({
   campaign,
   rulebooks,
   submissions,
+  companion,
   selectedSubmissionId,
   initialRun,
   activeCreatorHandle,
@@ -64,6 +67,8 @@ export function ComplianceTab({
     data: RevisionGuideDto;
   } | null>(null);
   const [copiedDirective, setCopiedDirective] = useState(false);
+  const [isDispatchingLocal, setIsDispatchingLocal] = useState(false);
+  const [dispatchNotice, setDispatchNotice] = useState<string | null>(null);
 
   const guide =
     activeSubmission && guideState?.subId === activeSubmission.id
@@ -215,6 +220,27 @@ export function ComplianceTab({
       window.setTimeout(() => setCopiedDirective(false), 2000);
     } catch {
       setCopiedDirective(false);
+    }
+  }
+
+  async function dispatchToLocalBeEngine() {
+    if (!activeSubmission) return;
+    setIsDispatchingLocal(true);
+    setDispatchNotice(null);
+    try {
+      const res = await fetch("/api/local-engine/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: activeSubmission.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Gagal mengirim panduan ke BE Local.");
+      setDispatchNotice(data.message);
+      await onDataMutated(data.message);
+    } catch (err) {
+      setDispatchNotice(err instanceof Error ? err.message : "Gagal menghubungi BE Local.");
+    } finally {
+      setIsDispatchingLocal(false);
     }
   }
 
@@ -463,20 +489,40 @@ export function ComplianceTab({
 
         {/* Right: Friendly Edit Guide for Clipper/Admin + Technical JSON/Trace for Developer */}
         <div className="stack-md">
-          <div className="card stack-md">
+          <div className="card scroll-reveal stack-md">
             <div className="row-between">
-              <h2>Panduan Edit Cepat (Tanpa Reshoot)</h2>
-              {!isCreatorView && (
+              <div className="stack-xs">
+                <h2>Panduan Edit Cepat &amp; Integrasi BE Local</h2>
+                <span className="text-xs muted">
+                  Status: {companion?.available ? `${companion.engineName} Terhubung` : "Mode Mandiri (Handoff JSON Siap)"}
+                </span>
+              </div>
+              <div className="row-wrap">
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  onClick={copyDirectiveJson}
-                  disabled={!guide}
+                  className="btn btn-primary btn-sm"
+                  onClick={() => void dispatchToLocalBeEngine()}
+                  disabled={isDispatchingLocal || !guide}
                 >
-                  {copiedDirective ? "Tersalin" : "Salin Panduan Luna"}
+                  {isDispatchingLocal ? "Mengirim..." : "Kirim ke BE / Luna"}
                 </button>
-              )}
+                {!isCreatorView && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={copyDirectiveJson}
+                    disabled={!guide}
+                  >
+                    {copiedDirective ? "Tersalin" : "Salin JSON"}
+                  </button>
+                )}
+              </div>
             </div>
+            {dispatchNotice && (
+              <div className="alert-box alert-safe" role="status">
+                <span className="text-xs">{dispatchNotice}</span>
+              </div>
+            )}
             <p className="text-xs muted">
               {guide?.summary ??
                 "Panduan potong dan perbaikan subtitle otomatis agar kreator cukup edit ringan di editor klip."}

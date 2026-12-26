@@ -26,7 +26,7 @@ const monoFont = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "AfiliOps: Platform Manajemen Clipper, Afiliator & Komisi Otomatis",
   description:
-    "Platform profesional untuk clipper, afiliator, admin operasional, brand owner, dan developer dalam mengelola review klip video, komisi bersih, dan pencairan dana.",
+    "Platform end-to-end profesional untuk clipper, afiliator, admin operasional, brand owner, dan developer dalam mengelola review klip video, integrasi editor lokal, dan pencairan komisi.",
 };
 
 export const viewport: Viewport = {
@@ -48,7 +48,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content="light" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
       </head>
       <body>

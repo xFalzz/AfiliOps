@@ -6,12 +6,14 @@ import type {
   SubmissionRecord,
 } from "@/db/types";
 import type { AppRole, WorkspaceSection } from "@/lib/roles";
+import type { CompanionStatusResponse } from "@/services/be-bridge";
 import {
   CampaignCalendarCard,
   ClipProgressTickCard,
   RevenueWaveChart,
   TripleRingSnapshot,
 } from "./AnalyticsCharts";
+import { PipelineBanner } from "./PipelineBanner";
 import {
   formatRp,
   type PayoutSummaryDto,
@@ -21,6 +23,7 @@ import {
 interface ExecutiveOverviewProps {
   readonly role: Extract<AppRole, "admin" | "owner" | "developer">;
   readonly summary: AiDashboardSummary;
+  readonly companion: CompanionStatusResponse | null;
   readonly campaignName: string;
   readonly submissions: readonly SubmissionRecord[];
   readonly batches: readonly SerializedPayoutBatch[];
@@ -43,6 +46,7 @@ function statusPillLabel(status: AiDashboardSummary["overallHealthStatus"]): {
 export function ExecutiveOverview({
   role,
   summary,
+  companion,
   campaignName,
   submissions,
   batches,
@@ -116,7 +120,7 @@ export function ExecutiveOverview({
       </div>
 
       {/* Calm Executive AI Insight Banner */}
-      <div className="card stack-sm" aria-live="polite">
+      <div className="card scroll-reveal stack-sm" aria-live="polite">
         <div className="row-between">
           <div className="row-wrap">
             <span className={`chip ${health.cls}`}>{health.text}</span>
@@ -139,6 +143,18 @@ export function ExecutiveOverview({
           {summary.executiveHeadline}
         </p>
       </div>
+
+      {/* End-to-End 4-Stage Pipeline */}
+      <PipelineBanner
+        totalSubmissions={submissions.length}
+        passedSubmissions={passedClips}
+        pendingApprovals={pendingApprovals.length}
+        totalNetPayoutIdr={summary.metrics.totalNetPayoutIdr}
+        totalProtectedIdr={summary.metrics.totalPreventedLeakageIdr}
+        companion={companion}
+        allowApprovalsJump={true}
+        onNavigate={onNavigate}
+      />
 
       {/* 4 Crisp Commercial KPI Cards */}
       <div className="grid-4" role="region" aria-label="Indikator kinerja utama">
@@ -281,7 +297,7 @@ export function ExecutiveOverview({
       </div>
 
       {/* Priority AI Risks & Action Recommendations */}
-      <div className="card stack-md">
+      <div className="card scroll-reveal stack-md">
         <div className="row-between">
           <h2>Sorotan Risiko &amp; Rekomendasi Prioritas</h2>
           <span className="chip mono">{summary.topRisks.length} temuan</span>

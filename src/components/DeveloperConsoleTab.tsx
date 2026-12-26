@@ -36,6 +36,8 @@ export function DeveloperConsoleTab({
   const [guide, setGuide] = useState<RevisionGuideDto | null>(null);
   const [copied, setCopied] = useState(false);
   const [securityTestResult, setSecurityTestResult] = useState<string | null>(null);
+  const [beSyncResult, setBeSyncResult] = useState<string | null>(null);
+  const [isSyncingBe, setIsSyncingBe] = useState(false);
 
   const activeSub =
     submissions.find((s) => s.id === selectedSubId) ?? submissions[0] ?? null;
@@ -101,6 +103,36 @@ export function DeveloperConsoleTab({
     setSecurityTestResult(`HTTP ${res.status} (${data.code}): ${data.message}`);
   }
 
+  async function syncBeLocalEngine() {
+    setIsSyncingBe(true);
+    setBeSyncResult(null);
+    try {
+      const res = await fetch("/api/local-engine/sync", { cache: "no-store" });
+      const data = await res.json();
+      setBeSyncResult(data.message || "Pemeriksaan BE-Local-Engine selesai.");
+    } finally {
+      setIsSyncingBe(false);
+    }
+  }
+
+  async function dispatchSelectedToBeLocal() {
+    if (!activeSub) return;
+    setIsSyncingBe(true);
+    setBeSyncResult(null);
+    try {
+      const res = await fetch("/api/local-engine/dispatch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ submissionId: activeSub.id }),
+      });
+      const data = await res.json();
+      setBeSyncResult(data.message || "Directive diproses.");
+      await onDataMutated(data.message || "CutFixDirective dikirim.");
+    } finally {
+      setIsSyncingBe(false);
+    }
+  }
+
   async function copyCutFix() {
     if (!guide?.cutFixDirective) return;
     try {
@@ -130,11 +162,25 @@ export function DeveloperConsoleTab({
           >
             {isResetting ? "Menyinkronkan..." : "Reset & Seed 9 Tabel Supabase"}
           </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void syncBeLocalEngine()}
+            disabled={isSyncingBe}
+          >
+            {isSyncingBe ? "Mengecek BE Local..." : "Cek & Sinkron BE Local"}
+          </button>
           <button type="button" className="btn" onClick={() => void testMagicByteGuardrail()}>
             Uji Validasi MP4 (422)
           </button>
         </div>
       </div>
+
+      {beSyncResult && (
+        <div className="alert-box" role="status">
+          <span className="mono text-xs">{beSyncResult}</span>
+        </div>
+      )}
 
       {securityTestResult && (
         <div className="alert-box alert-safe" role="status">
@@ -239,15 +285,25 @@ export function DeveloperConsoleTab({
 
         <div className="card stack-md">
           <div className="row-between">
-            <h2>Kontrak CutFixDirective (Luna Studio)</h2>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void copyCutFix()}
-              disabled={!guide}
-            >
-              {copied ? "JSON Tersalin" : "Salin JSON"}
-            </button>
+            <h2>Kontrak CutFixDirective (BE Local / Luna)</h2>
+            <div className="row-wrap">
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => void dispatchSelectedToBeLocal()}
+                disabled={isSyncingBe || !guide}
+              >
+                Kirim ke BE Local
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => void copyCutFix()}
+                disabled={!guide}
+              >
+                {copied ? "Tersalin" : "Salin JSON"}
+              </button>
+            </div>
           </div>
           <p className="text-xs muted">
             Payload terstruktur lintas-engine dari <strong>AI-Training-Finishing</strong> menuju <strong>BE-Local-Engine / Luna Canvas Editor</strong>.

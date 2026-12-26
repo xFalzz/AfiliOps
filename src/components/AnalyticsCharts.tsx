@@ -35,7 +35,7 @@ export function IncomeStemChart({
   const active = items[selectedIdx] ?? items[0];
 
   return (
-    <div className="card stack-md" style={{ height: "100%", justifyContent: "space-between" }}>
+    <div className="card card-interactive scroll-reveal stack-md" style={{ justifyContent: "space-between" }}>
       <div className="row-between">
         <div className="stack-xs">
           <h2>{title}</h2>
@@ -239,7 +239,7 @@ export function RevenueWaveChart({
   const activeProt = coordsProt[safeFocus];
 
   return (
-    <div className="card stack-md" style={{ height: "100%", justifyContent: "space-between" }}>
+    <div className="card card-interactive scroll-reveal stack-md" style={{ justifyContent: "space-between" }}>
       <div className="row-between">
         <div className="stack-xs">
           <h2>Arus Komisi &amp; Perlindungan Kas</h2>
@@ -419,7 +419,7 @@ export function ClipProgressTickCard({
   };
 
   return (
-    <div className="card stack-md">
+    <div className="card card-interactive scroll-reveal stack-md">
       <div className="row-between">
         <h2>{title}</h2>
         <span className="chip mono">Desember 2026</span>
@@ -471,7 +471,7 @@ export function TripleRingSnapshot({
   const c = 2 * Math.PI * r;
 
   return (
-    <div className="card stack-md">
+    <div className="card card-interactive scroll-reveal stack-md">
       <div className="row-between">
         <h2>Ringkasan Kesehatan Kampanye</h2>
         <span className="chip mono">Terverifikasi</span>
@@ -551,7 +551,7 @@ export function CampaignCalendarCard({
   ];
 
   return (
-    <div className="card stack-md" style={{ height: "100%", justifyContent: "space-between" }}>
+    <div className="card card-interactive scroll-reveal stack-md" style={{ justifyContent: "space-between" }}>
       <div className="row-between">
         <h2>Jadwal Pencairan</h2>
         <span className="chip mono">Des 2026</span>

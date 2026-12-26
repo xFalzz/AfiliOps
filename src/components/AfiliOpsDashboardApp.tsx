@@ -85,20 +85,20 @@ function SectionIcon({
 }
 
 function getSystemScheme(): "light" | "dark" {
-  if (typeof window === "undefined") return "dark";
+  if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
 function readStoredScheme(): "dark" | "light" | "system" {
   try {
     const val = localStorage.getItem("color-scheme");
-    if (val === "light") return "light";
-    if (val === "light dark") return "system";
     if (val === "dark") return "dark";
+    if (val === "light dark") return "system";
+    if (val === "light") return "light";
   } catch {
     // Ignore storage errors
   }
-  return "dark";
+  return "light";
 }
 
 function subscribeSystemScheme(onStoreChange: () => void): () => void {
@@ -160,12 +160,12 @@ export function AfiliOpsDashboardApp({
   const themeSetting = useSyncExternalStore<"dark" | "light" | "system">(
     subscribeThemeStorage,
     readStoredScheme,
-    () => "dark",
+    () => "light",
   );
   const systemScheme = useSyncExternalStore<"light" | "dark">(
     subscribeSystemScheme,
     getSystemScheme,
-    () => "dark",
+    () => "light",
   );
 
   useEffect(() => {
@@ -620,13 +620,14 @@ export function AfiliOpsDashboardApp({
               className="btn btn-sm"
               onClick={handleToggleTheme}
               aria-label={
-                effectiveScheme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"
+                effectiveScheme === "dark" ? "Ubah ke tema putih" : "Ubah ke tema hitam"
               }
             >
               <span aria-hidden="true">{effectiveScheme === "dark" ? "☀" : "☾"}</span>
-              <span className="hide-xs">{effectiveScheme === "dark" ? "Terang" : "Gelap"}</span>
+              <span className="hide-xs">{effectiveScheme === "dark" ? "Putih" : "Hitam"}</span>
             </button>
           </div>
+          <div className="scroll-progress-bar" aria-hidden="true" />
         </header>
 
         <main id="main-content" className="app-main">
@@ -659,48 +660,58 @@ export function AfiliOpsDashboardApp({
 
           {/* CREATOR (CLIPPER & AFILIATOR) WORKSPACE */}
           {role === "creator" && (activeSection === "overview" || activeSection === "finance") && (
-            <CreatorWorkspace
-              section={activeSection}
-              campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
-              submissions={state.submissions}
-              batches={state.batches}
-              activeCreatorHandle={activeCreatorHandle}
-              onChangeCreatorHandle={setActiveCreatorHandle}
-              onNavigate={navigateTo}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <CreatorWorkspace
+                section={activeSection}
+                campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
+                submissions={state.submissions}
+                batches={state.batches}
+                approvals={state.approvals}
+                companion={state.companion}
+                activeCreatorHandle={activeCreatorHandle}
+                onChangeCreatorHandle={setActiveCreatorHandle}
+                onNavigate={navigateTo}
+              />
+            </div>
           )}
 
           {/* ADMIN / OWNER / DEV ANALYTICS OVERVIEW */}
           {role !== "creator" && activeSection === "overview" && state.summary && (
-            <ExecutiveOverview
-              role={role}
-              summary={state.summary}
-              campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
-              submissions={state.submissions}
-              batches={state.batches}
-              payoutSummary={state.payoutSummary}
-              approvals={state.approvals}
-              isAnalyzing={isAnalyzingAi}
-              onRefreshAi={() => void handleRefreshAi()}
-              onNavigate={navigateTo}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <ExecutiveOverview
+                role={role}
+                summary={state.summary}
+                companion={state.companion}
+                campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
+                submissions={state.submissions}
+                batches={state.batches}
+                payoutSummary={state.payoutSummary}
+                approvals={state.approvals}
+                isAnalyzing={isAnalyzingAi}
+                onRefreshAi={() => void handleRefreshAi()}
+                onNavigate={navigateTo}
+              />
+            </div>
           )}
 
           {/* STUDIO KLIP (Role-aware: Creator vs Admin/Dev) */}
           {activeSection === "clips" && state.campaign && (
-            <ComplianceTab
-              role={role}
-              campaign={state.campaign}
-              rulebooks={state.rulebooks}
-              submissions={state.submissions}
-              selectedSubmissionId={selectedSubmissionId}
-              initialRun={state.latestRun}
-              activeCreatorHandle={role === "creator" ? activeCreatorHandle : undefined}
-              onSelectSubmission={setSelectedSubmissionId}
-              onChangeRulebook={handleChangeRulebook}
-              onDataMutated={handleDataMutated}
-              onNavigate={navigateTo}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <ComplianceTab
+                role={role}
+                campaign={state.campaign}
+                rulebooks={state.rulebooks}
+                submissions={state.submissions}
+                companion={state.companion}
+                selectedSubmissionId={selectedSubmissionId}
+                initialRun={state.latestRun}
+                activeCreatorHandle={role === "creator" ? activeCreatorHandle : undefined}
+                onSelectSubmission={setSelectedSubmissionId}
+                onChangeRulebook={handleChangeRulebook}
+                onDataMutated={handleDataMutated}
+                onNavigate={navigateTo}
+              />
+            </div>
           )}
 
           {/* FINANCE & PAYOUTS (Admin & Owner) */}

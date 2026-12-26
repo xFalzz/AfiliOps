@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import type { SubmissionRecord } from "@/db/types";
+import type { ApprovalRequestRecord, SubmissionRecord } from "@/db/types";
 import type { WorkspaceSection } from "@/lib/roles";
+import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { ClipProgressTickCard, IncomeStemChart } from "./AnalyticsCharts";
+import { PipelineBanner } from "./PipelineBanner";
 import { formatRp, type SerializedPayoutBatch } from "./types";
 
 interface CreatorWorkspaceProps {
@@ -11,6 +13,8 @@ interface CreatorWorkspaceProps {
   readonly campaignName: string;
   readonly submissions: readonly SubmissionRecord[];
   readonly batches: readonly SerializedPayoutBatch[];
+  readonly approvals: readonly ApprovalRequestRecord[];
+  readonly companion: CompanionStatusResponse | null;
   readonly activeCreatorHandle: string;
   readonly onChangeCreatorHandle: (handle: string) => void;
   readonly onNavigate: (section: WorkspaceSection, submissionId?: string) => void;
@@ -44,6 +48,8 @@ export function CreatorWorkspace({
   campaignName,
   submissions,
   batches,
+  approvals,
+  companion,
   activeCreatorHandle,
   onChangeCreatorHandle,
   onNavigate,
@@ -194,6 +200,16 @@ export function CreatorWorkspace({
 
   // Overview: Beranda Clipper & Afiliator (clean spacious creator home)
   const myStatus = myLatestSub ? friendlySubmissionStatus(myLatestSub.status) : null;
+  const passedSubs = submissions.filter(
+    (s) => s.status === "APPROVED_TO_PUBLISH" || s.status === "OVERRIDDEN_APPROVED",
+  ).length;
+  const pendingCount = approvals.filter((a) => a.status === "WAITING_HUMAN_APPROVAL").length;
+  const totalNet = batches.reduce((s, b) => s + Number(b.netPayoutIdr), 0);
+  const totalProt = batches.reduce(
+    (s, b) =>
+      s + Number(b.preventedLeakageIdr) + (b.status === "HELD_ANOMALY" ? Number(b.netPayoutIdr) : 0),
+    0,
+  );
 
   return (
     <section className="stack-lg" aria-labelledby="creator-home-heading">
@@ -231,6 +247,18 @@ export function CreatorWorkspace({
           </button>
         </div>
       </div>
+
+      {/* End-to-End 4-Stage Pipeline */}
+      <PipelineBanner
+        totalSubmissions={submissions.length}
+        passedSubmissions={passedSubs}
+        pendingApprovals={pendingCount}
+        totalNetPayoutIdr={String(totalNet)}
+        totalProtectedIdr={String(totalProt)}
+        companion={companion}
+        allowApprovalsJump={false}
+        onNavigate={onNavigate}
+      />
 
       {/* Hero Split: Twisty-style Income Tracker (Left) + Your Recent Clips (Right) */}
       <div className="grid-hero">
