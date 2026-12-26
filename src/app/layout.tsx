@@ -24,9 +24,9 @@ const monoFont = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AfiliOps: AI Compliance & Commission Escrow Dashboard",
+  title: "AfiliOps: Platform Manajemen Clipper, Afiliator & Komisi Otomatis",
   description:
-    "Dashboard eksekutif AI AfiliOps untuk audit kepatuhan video kreator pra-tayang, rekonsiliasi komisi deterministik, dan kendali Human-in-the-Loop UMKM.",
+    "Platform profesional untuk clipper, afiliator, admin operasional, brand owner, dan developer dalam mengelola review klip video, komisi bersih, dan pencairan dana.",
 };
 
 export const viewport: Viewport = {

@@ -13,8 +13,6 @@ import type {
 } from "@/db/types";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 
-export type WorkspaceTab = "overview" | "compliance" | "payouts" | "approvals" | "policies";
-
 export interface SerializedPayoutBatch {
   readonly id: string;
   readonly campaignId: string;

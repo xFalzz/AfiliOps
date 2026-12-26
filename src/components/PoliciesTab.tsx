@@ -47,9 +47,9 @@ export function PoliciesTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(policy),
       });
-      if (!res.ok) throw new Error("Gagal menyimpan kebijakan otonomi.");
+      if (!res.ok) throw new Error("Gagal menyimpan pengaturan kebijakan.");
       await onDataMutated(
-        "Kebijakan otonomi diperbarui dan status antrean payout langsung dihitung ulang.",
+        "Kebijakan otomatisasi diperbarui dan status antrean pencairan langsung disesuaikan.",
       );
     } finally {
       setIsSavingPolicy(false);
@@ -72,10 +72,10 @@ export function PoliciesTab({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Gagal menambah memori pengecualian.");
+      if (!res.ok) throw new Error(data.message || "Gagal menambah daftar pengecualian.");
       setNewPattern("");
       setNewRationale("");
-      await onDataMutated("Brand Exception Memory baru aktif untuk audit berikutnya.");
+      await onDataMutated("Pengecualian aturan brand baru telah aktif.");
     } catch (err) {
       setExcError(err instanceof Error ? err.message : "Gagal menyimpan pengecualian.");
     } finally {
@@ -88,7 +88,7 @@ export function PoliciesTab({
       method: "DELETE",
     });
     if (res.ok) {
-      await onDataMutated("Pengecualian brand dicabut dan dicatat ke Audit Log.");
+      await onDataMutated("Pengecualian aturan dicabut dan tercatat di Riwayat Audit.");
     }
   }
 
@@ -97,7 +97,7 @@ export function PoliciesTab({
     try {
       const res = await fetch(`/api/approvals/${auditId}/rollback`, { method: "POST" });
       if (res.ok) {
-        await onDataMutated("Rollback berhasil: state dikembalikan ke posisi sebelum eksekusi.");
+        await onDataMutated("Pembatalan berhasil: status dikembalikan ke kondisi sebelumnya.");
       }
     } finally {
       setBusyAuditId(null);
@@ -105,23 +105,23 @@ export function PoliciesTab({
   }
 
   return (
-    <section className="stack-lg" aria-labelledby="policies-heading">
+    <section className="stack-lg" aria-labelledby="governance-heading">
       <div className="stack-xs">
-        <h1 id="policies-heading">Kebijakan Otonomi, Memori Brand &amp; Audit Log</h1>
+        <h1 id="governance-heading">Kebijakan Otomatisasi &amp; Riwayat Audit</h1>
         <p className="text-sm muted">
-          Kendalikan batas kewenangan agen AI secara transparan. Setiap perubahan kebijakan, override pengecualian, dan keputusan HITL tercatat permanen dengan tombol Rollback.
+          Atur ambang batas persetujuan otomatis untuk review klip dan pencairan komisi, kelola pengecualian kalimat brand, serta pantau seluruh riwayat keputusan.
         </p>
       </div>
 
       <div className="split-even">
         <div className="stack-md">
           <form className="card stack-md" onSubmit={savePolicy}>
-            <h2>Slider Kebijakan Otonomi Agen</h2>
+            <h2>Batas Persetujuan Otomatis</h2>
 
             <div className="field-group">
               <div className="row-between">
                 <label htmlFor="slider-score" className="field-label">
-                  Skor Minimum Auto-Approve Konten
+                  Skor Minimum Lolos Review Otomatis
                 </label>
                 <span className="mono" style={{ fontWeight: 600 }}>
                   {policy.minAutoApproveScore} / 100
@@ -143,7 +143,7 @@ export function PoliciesTab({
             <div className="field-group">
               <div className="row-between">
                 <label htmlFor="slider-payout" className="field-label">
-                  Batas Maksimum Auto-Queue Payout
+                  Batas Nominal Pencairan Tanpa Persetujuan Manual
                 </label>
                 <span className="mono" style={{ fontWeight: 600 }}>
                   {formatRp(policy.maxAutoQueuePayoutIdr)}
@@ -165,7 +165,7 @@ export function PoliciesTab({
             <div className="field-group">
               <div className="row-between">
                 <label htmlFor="slider-return" className="field-label">
-                  Ambang Return Spike Anomali
+                  Ambang Peringatan Rasio Retur
                 </label>
                 <span className="mono" style={{ fontWeight: 600 }}>
                   {policy.maxReturnRatePct}%
@@ -200,22 +200,22 @@ export function PoliciesTab({
                   }))
                 }
               />
-              <span>Wajibkan draf Fase A berstatus disetujui sebelum pencairan payout</span>
+              <span>Wajibkan klip kreator lolos review sebelum pencairan komisi</span>
             </label>
 
-            <button type="submit" className="btn btn-brand" disabled={isSavingPolicy}>
-              {isSavingPolicy ? "Menyimpan..." : "Simpan & Hitung Ulang Antrean"}
+            <button type="submit" className="btn btn-emerald" disabled={isSavingPolicy}>
+              {isSavingPolicy ? "Menyimpan..." : "Simpan Pengaturan"}
             </button>
           </form>
 
           <div className="card stack-md">
-            <h2>Preferensi Tampilan (Tema)</h2>
+            <h2>Preferensi Tampilan</h2>
             <p className="text-xs muted">
-              Tema bawaan adalah Gelap (Obsidian Command). Anda tetap bisa beralih ke Terang atau mengikuti Sistem kapan saja.
+              Pilih mode warna yang paling nyaman untuk ruang kerja Anda.
             </p>
-            <div className="segmented-group" role="radiogroup" aria-label="Pilih skema warna antarmuka">
+            <div className="segmented-group" role="radiogroup" aria-label="Pilih mode tampilan">
               {[
-                { value: "dark" as const, label: "Gelap (Bawaan)" },
+                { value: "dark" as const, label: "Gelap" },
                 { value: "light" as const, label: "Terang" },
                 {
                   value: "system" as const,
@@ -239,24 +239,21 @@ export function PoliciesTab({
 
         <div className="stack-md">
           <div className="card stack-md">
-            <h2>Brand Exception Memory ({exceptions.length})</h2>
+            <h2>Daftar Pengecualian Kalimat Brand ({exceptions.length})</h2>
             <p className="text-xs muted">
-              Frasa yang disetujui manusia dibaca ulang oleh agen pada audit berikutnya agar menekan false positive.
+              Frasa yang diizinkan di sini akan otomatis dikenali aman pada pemeriksaan klip berikutnya.
             </p>
 
             {exceptions.length === 0 ? (
               <div className="empty-state">
-                <p className="text-sm muted">Belum ada pengecualian brand aktif.</p>
+                <p className="text-sm muted">Belum ada pengecualian kalimat aktif.</p>
               </div>
             ) : (
               <div className="stack-sm">
                 {exceptions.map((exc) => (
                   <div key={exc.id} className="card-elevated row-between">
                     <div className="stack-xs">
-                      <div className="row-wrap">
-                        <span className="chip mono">{exc.ruleCode}</span>
-                        <strong className="text-sm">&ldquo;{exc.exceptionPattern}&rdquo;</strong>
-                      </div>
+                      <strong className="text-sm">&ldquo;{exc.exceptionPattern}&rdquo;</strong>
                       <span className="text-xs muted">{exc.rationale}</span>
                     </div>
                     <button
@@ -264,7 +261,7 @@ export function PoliciesTab({
                       className="btn btn-sm"
                       onClick={() => void revokeException(exc.id)}
                     >
-                      Cabut
+                      Hapus
                     </button>
                   </div>
                 ))}
@@ -280,7 +277,7 @@ export function PoliciesTab({
               )}
               <div className="field-group">
                 <label htmlFor="exc-rule" className="field-label">
-                  Kode Aturan
+                  Kategori Aturan
                 </label>
                 <select
                   id="exc-rule"
@@ -288,14 +285,14 @@ export function PoliciesTab({
                   value={newRuleCode}
                   onChange={(e) => setNewRuleCode(e.target.value)}
                 >
-                  <option value="SEMANTIC_HYPERBOLE_FILTER">SEMANTIC_HYPERBOLE_FILTER</option>
-                  <option value="BPOM_OVERCLAIM_PERMANENT">BPOM_OVERCLAIM_PERMANENT</option>
-                  <option value="ANY">ANY (Umum)</option>
+                  <option value="SEMANTIC_HYPERBOLE_FILTER">Gaya Bahasa &amp; Hiperbola</option>
+                  <option value="BPOM_OVERCLAIM_PERMANENT">Klaim Manfaat Produk</option>
+                  <option value="ANY">Umum</option>
                 </select>
               </div>
               <div className="field-group">
                 <label htmlFor="exc-pattern" className="field-label">
-                  Frasa Pengecualian (min. 6 karakter)
+                  Frasa yang Diizinkan (min. 6 karakter)
                 </label>
                 <input
                   id="exc-pattern"
@@ -309,7 +306,7 @@ export function PoliciesTab({
               </div>
               <div className="field-group">
                 <label htmlFor="exc-rationale" className="field-label">
-                  Alasan Persetujuan Brand Manager
+                  Catatan Persetujuan
                 </label>
                 <input
                   id="exc-rationale"
@@ -322,25 +319,24 @@ export function PoliciesTab({
                 />
               </div>
               <button type="submit" className="btn btn-primary btn-sm" disabled={isAddingExc}>
-                {isAddingExc ? "Menyimpan..." : "Simpan ke Memori Brand"}
+                {isAddingExc ? "Menyimpan..." : "Simpan Pengecualian"}
               </button>
             </form>
           </div>
 
           <div className="card stack-md">
-            <h2>Immutable Audit Log ({auditLogs.length})</h2>
+            <h2>Riwayat Audit Aktivitas ({auditLogs.length})</h2>
             <div className="stack-sm">
               {auditLogs.slice(0, 12).map((log) => (
                 <div key={log.id} className="card-elevated row-between">
                   <div className="stack-xs" style={{ flex: "1 1 220px" }}>
                     <div className="row-wrap">
-                      <span className="chip mono">{log.actorType}</span>
-                      <span className="text-xs mono muted">{log.eventType}</span>
+                      <span className="chip">{log.actorId}</span>
+                      <span className="text-xs mono muted">
+                        {new Date(log.createdAt).toLocaleTimeString("id-ID")}
+                      </span>
                     </div>
                     <p className="text-xs text-secondary">{log.summary}</p>
-                    <span className="text-xs mono muted">
-                      {new Date(log.createdAt).toLocaleTimeString("id-ID")} · {log.actorId}
-                    </span>
                   </div>
                   {log.reversible && !log.rolledBack && (
                     <button
@@ -349,10 +345,10 @@ export function PoliciesTab({
                       disabled={busyAuditId === log.id}
                       onClick={() => void triggerRollback(log.id)}
                     >
-                      {busyAuditId === log.id ? "Membatalkan..." : "Rollback"}
+                      {busyAuditId === log.id ? "Membatalkan..." : "Batalkan"}
                     </button>
                   )}
-                  {log.rolledBack && <span className="chip mono">Sudah Di-Rollback</span>}
+                  {log.rolledBack && <span className="chip">Dibatalkan</span>}
                 </div>
               ))}
             </div>

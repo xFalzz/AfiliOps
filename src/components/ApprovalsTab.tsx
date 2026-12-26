@@ -45,7 +45,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
       const editedDraft = draftEdits[approval.id] ?? approval.draftMessage;
       const feedback =
         replanFeedback[approval.id] ??
-        "Deadline tayang besok pagi, hindari reshoot total. Cukup mute audio detik 00:08, pasang overlay teks aman, dan tambahkan kode GLOW15.";
+        "Jadwal tayang besok pagi, hindari reshoot ulang. Cukup bisukan audio detik 00:08, tambahkan teks layar aman, dan lengkapi kode GLOW15.";
 
       const res = await fetch(`/api/approvals/${approval.id}/decision`, {
         method: "POST",
@@ -57,22 +57,21 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Gagal memproses keputusan HITL.");
+      if (!res.ok) throw new Error(data.message || "Gagal memproses keputusan.");
 
       if (decision === "REJECT_WITH_FEEDBACK") {
         setDraftEdits((prev) => ({ ...prev, [approval.id]: data.approval.draftMessage }));
         setReplanOpenId(null);
         await onDataMutated(
-          data.replanSummary ||
-            `Re-Plan Iterasi #${data.approval.iteration} selesai untuk ${approval.creatorHandle}.`,
+          `Rencana revisi versi #${data.approval.iteration} telah disusun ulang oleh AI untuk ${approval.creatorHandle}.`,
         );
       } else if (decision === "OVERRIDE_ADD_EXCEPTION") {
         await onDataMutated(
-          `Override aman disimpan ke Brand Exception Memory untuk ${approval.creatorHandle}.`,
+          `Pengecualian disetujui dan disimpan ke aturan brand untuk ${approval.creatorHandle}.`,
         );
       } else {
         await onDataMutated(
-          `Disetujui & dieksekusi: ${approval.title}. Tersedia tombol Rollback di Audit Log.`,
+          `Keputusan disetujui: ${approval.title}. Dapat dibatalkan lewat Riwayat Audit bila diperlukan.`,
         );
       }
     } catch (err) {
@@ -99,21 +98,21 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
     <section className="stack-lg" aria-labelledby="approvals-heading">
       <div className="row-between">
         <div className="stack-xs">
-          <h1 id="approvals-heading">Antrean Persetujuan Human-in-the-Loop (HITL)</h1>
+          <h1 id="approvals-heading">Pusat Persetujuan</h1>
           <p className="text-sm muted">
-            Seluruh aksi Tier 3 dicegat secara deterministik oleh Policy Gate. Setujui, Override ke Memori Brand, atau Tolak untuk memicu AI Re-Planning.
+            Tindakan sensitif (pengiriman revisi klip, penahanan dana verifikasi, dan pencairan nominal besar) selalu menunggu persetujuan akhir Anda.
           </p>
         </div>
-        <div className="segmented-group" role="group" aria-label="Filter tipe antrean HITL">
+        <div className="segmented-group" role="group" aria-label="Filter kategori persetujuan">
           {[
             { id: "ALL", label: `Semua (${pendingApprovals.length})` },
             {
               id: "CONTENT",
-              label: `Konten (${pendingApprovals.filter((a) => a.type === "CONTENT").length})`,
+              label: `Review Klip (${pendingApprovals.filter((a) => a.type === "CONTENT").length})`,
             },
             {
               id: "PAYOUT",
-              label: `Payout (${pendingApprovals.filter((a) => a.type === "PAYOUT").length})`,
+              label: `Pencairan (${pendingApprovals.filter((a) => a.type === "PAYOUT").length})`,
             },
           ].map((f) => (
             <button
@@ -137,9 +136,9 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
 
       {filteredPending.length === 0 ? (
         <div className="empty-state">
-          <h2>Antrean HITL bersih</h2>
+          <h2>Semua persetujuan telah ditangani</h2>
           <p className="text-sm muted">
-            Tidak ada aksi krusial yang menunggu persetujuan pada filter ini.
+            Tidak ada permintaan revisi klip maupun pencairan dana yang menunggu keputusan saat ini.
           </p>
         </div>
       ) : (
@@ -152,13 +151,12 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
               <article key={card.id} className="card stack-md">
                 <div className="row-between">
                   <div className="row-wrap">
-                    <span className="chip chip-hitl">{card.gateType}</span>
-                    <span className="chip mono">{card.toolName}</span>
-                    <span className="chip mono">Iterasi #{card.iteration}</span>
+                    <span className="chip chip-warn">
+                      {card.type === "CONTENT" ? "Review Klip Video" : "Persetujuan Keuangan"}
+                    </span>
+                    <span className="chip mono">Draf #{card.iteration}</span>
                   </div>
-                  <span className="mono text-xs muted">
-                    IDEMP: {card.idempotencyKey.slice(0, 18)}
-                  </span>
+                  <span className="text-xs muted">{card.creatorHandle}</span>
                 </div>
 
                 <div className="stack-xs">
@@ -171,11 +169,11 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
 
                 <div className="split-even">
                   <div className="card-elevated stack-xs">
-                    <span className="text-xs mono muted">SEBELUM TINDAKAN</span>
+                    <span className="text-xs muted">Kondisi Sebelumnya</span>
                     <strong className="text-sm">{card.beforeLabel}</strong>
                   </div>
                   <div className="card-elevated stack-xs">
-                    <span className="text-xs mono muted">SESUDAH TINDAKAN</span>
+                    <span className="text-xs muted">Dampak Setelah Disetujui</span>
                     <strong className="text-sm" style={{ color: "var(--safe-fg)" }}>
                       {card.afterLabel}
                     </strong>
@@ -184,7 +182,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
 
                 <div className="field-group">
                   <label htmlFor={`draft-${card.id}`} className="field-label">
-                    Draf Pesan / Ringkasan Eksekusi (Dapat Diedit Sebelum Setuju)
+                    Pesan ke Kreator / Ringkasan Tindakan (Dapat Disesuaikan)
                   </label>
                   <textarea
                     id={`draft-${card.id}`}
@@ -196,25 +194,14 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                   />
                 </div>
 
-                {card.cutFixDirective && (
-                  <details className="card-elevated">
-                    <summary className="text-sm" style={{ fontWeight: 600 }}>
-                      Pratinjau CutFixDirective ({card.cutFixDirective.operations.length} operasi Luna Studio)
-                    </summary>
-                    <pre className="code-block" style={{ marginTop: "0.65rem" }}>
-                      {JSON.stringify(card.cutFixDirective, null, 2)}
-                    </pre>
-                  </details>
-                )}
-
                 <div className="row-wrap">
                   <button
                     type="button"
-                    className="btn btn-brand"
+                    className="btn btn-emerald"
                     disabled={isBusy}
                     onClick={() => setConfirmTarget(card)}
                   >
-                    Setujui &amp; Eksekusi
+                    Setujui &amp; Jalankan
                   </button>
                   <button
                     type="button"
@@ -222,7 +209,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                     disabled={isBusy}
                     onClick={() => void submitDecision(card, "OVERRIDE_ADD_EXCEPTION")}
                   >
-                    Override Aman (+Memori Brand)
+                    Izinkan &amp; Simpan Pengecualian
                   </button>
                   <button
                     type="button"
@@ -231,21 +218,21 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                     aria-expanded={isReplanOpen}
                     onClick={() => setReplanOpenId(isReplanOpen ? null : card.id)}
                   >
-                    Tolak &amp; Re-Plan Agen
+                    Minta AI Susun Ulang
                   </button>
                 </div>
 
                 {isReplanOpen && (
                   <div className="card-elevated stack-sm">
                     <label htmlFor={`replan-${card.id}`} className="field-label">
-                      Arahan Koreksi Baru untuk Agent Re-Planning (Iterasi #{card.iteration + 1})
+                      Arahan Koreksi Baru (Menyusun Draf #{card.iteration + 1})
                     </label>
                     <textarea
                       id={`replan-${card.id}`}
                       className="textarea"
                       value={
                         replanFeedback[card.id] ??
-                        "Deadline tayang besok pagi, hindari reshoot total. Cukup mute audio detik 00:08, pasang overlay teks aman, dan tambahkan kode GLOW15."
+                        "Jadwal tayang besok pagi, hindari reshoot ulang. Cukup bisukan audio detik 00:08, tambahkan teks layar aman, dan lengkapi kode GLOW15."
                       }
                       onChange={(e) =>
                         setReplanFeedback((prev) => ({ ...prev, [card.id]: e.target.value }))
@@ -258,7 +245,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                         disabled={isBusy}
                         onClick={() => void submitDecision(card, "REJECT_WITH_FEEDBACK")}
                       >
-                        {isBusy ? "Menyusun Ulang Rencana..." : "Jalankan Re-Plan Agen"}
+                        {isBusy ? "Menyusun Ulang..." : "Susun Ulang dengan AI"}
                       </button>
                       <button
                         type="button"
@@ -278,16 +265,18 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
 
       {decidedApprovals.length > 0 && (
         <div className="card stack-sm">
-          <h2>Riwayat Keputusan Sesi Ini ({decidedApprovals.length})</h2>
+          <h2>Riwayat Keputusan Terbaru ({decidedApprovals.length})</h2>
           {decidedApprovals.map((item) => (
             <div key={item.id} className="card-elevated row-between">
               <div className="stack-xs">
                 <strong className="text-sm">{item.title}</strong>
                 <span className="text-xs muted">
-                  Diputuskan oleh {item.decidedBy} · Iterasi #{item.iteration}
+                  Oleh {item.decidedBy} · Draf #{item.iteration}
                 </span>
               </div>
-              <span className="chip chip-safe">{item.status}</span>
+              <span className="chip chip-safe">
+                {item.status === "APPROVED" ? "Disetujui" : "Pengecualian"}
+              </span>
             </div>
           ))}
         </div>
@@ -296,22 +285,18 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
       <dialog
         ref={dialogRef}
         className="confirm-dialog"
-        aria-labelledby="hitl-confirm-title"
+        aria-labelledby="approval-confirm-title"
         onClose={handleDialogClose}
       >
         <div className="dialog-body">
-          <h2 id="hitl-confirm-title">Konfirmasi Eksekusi Aksi Tier 3</h2>
+          <h2 id="approval-confirm-title">Konfirmasi Keputusan</h2>
           {confirmTarget && (
             <div className="stack-sm">
               <p className="text-sm">
-                Anda akan menyetujui dan mengeksekusi:{" "}
-                <strong>{confirmTarget.title}</strong>.
+                Anda akan menyetujui dan mengeksekusi: <strong>{confirmTarget.title}</strong>.
               </p>
-              <div className="card-elevated text-xs mono">
-                Tool: {confirmTarget.toolName} · IDEMP: {confirmTarget.idempotencyKey.slice(0, 18)}
-              </div>
               <p className="text-xs muted">
-                Aksi dicatat di Immutable Audit Log dan tetap menyediakan tombol Rollback.
+                Seluruh keputusan tercatat di Riwayat Audit dan dapat dibatalkan kapan saja bila diperlukan.
               </p>
             </div>
           )}
@@ -319,8 +304,8 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
             <button type="submit" value="cancel" className="btn" autoFocus>
               Batal
             </button>
-            <button type="submit" value="confirm" className="btn btn-brand">
-              Ya, Eksekusi Sekarang
+            <button type="submit" value="confirm" className="btn btn-emerald">
+              Ya, Konfirmasi
             </button>
           </form>
         </div>

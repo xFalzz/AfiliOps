@@ -2,57 +2,59 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { CampaignRecord } from "@/db/types";
+import {
+  ROLE_ORDER,
+  ROLE_PROFILES,
+  type AppRole,
+  type WorkspaceSection,
+} from "@/lib/roles";
 import { ApprovalsTab } from "./ApprovalsTab";
 import { ComplianceTab } from "./ComplianceTab";
-import { OverviewTab } from "./OverviewTab";
+import { CreatorWorkspace } from "./CreatorWorkspace";
+import { DeveloperConsoleTab } from "./DeveloperConsoleTab";
+import { ExecutiveOverview } from "./ExecutiveOverview";
 import { PayoutsTab } from "./PayoutsTab";
 import { PoliciesTab } from "./PoliciesTab";
-import type { DashboardBootstrapState, WorkspaceTab } from "./types";
+import type { DashboardBootstrapState } from "./types";
 
 interface AfiliOpsDashboardAppProps {
   readonly initialData: DashboardBootstrapState;
+  readonly initialRole?: AppRole;
 }
 
-const NAV_ITEMS: readonly {
-  readonly id: WorkspaceTab;
-  readonly label: string;
-  readonly icon: "dashboard" | "video" | "ledger" | "shield" | "sliders";
-}[] = [
-  { id: "overview", label: "Dashboard AI", icon: "dashboard" },
-  { id: "compliance", label: "Audit Video", icon: "video" },
-  { id: "payouts", label: "Rekonsiliasi", icon: "ledger" },
-  { id: "approvals", label: "Antrean HITL", icon: "shield" },
-  { id: "policies", label: "Kebijakan & Audit", icon: "sliders" },
-];
-
-function NavIcon({ kind }: { readonly kind: (typeof NAV_ITEMS)[number]["icon"] }) {
-  if (kind === "dashboard") {
+function SectionIcon({
+  kind,
+}: {
+  readonly kind: "home" | "video" | "wallet" | "check" | "sliders" | "terminal";
+}) {
+  if (kind === "home") {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="3" width="8" height="8" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="3" y="3" width="8" height="8" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
         <rect x="13" y="3" width="8" height="5" rx="2" stroke="currentColor" strokeWidth="1.8" />
-        <rect x="13" y="10" width="8" height="11" rx="2" stroke="currentColor" strokeWidth="1.8" />
-        <rect x="3" y="13" width="8" height="8" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="13" y="10" width="8" height="11" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="3" y="13" width="8" height="8" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
       </svg>
     );
   }
   if (kind === "video") {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="5" width="14" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="3" y="5" width="14" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
         <path d="M17 10L21 7.5V16.5L17 14" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
       </svg>
     );
   }
-  if (kind === "ledger") {
+  if (kind === "wallet") {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M4 6H20M4 12H20M4 18H14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="18" cy="18" r="2.5" stroke="currentColor" strokeWidth="1.8" />
+        <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M15 12H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="15" cy="12" r="1.5" fill="currentColor" />
       </svg>
     );
   }
-  if (kind === "shield") {
+  if (kind === "check") {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -61,7 +63,15 @@ function NavIcon({ kind }: { readonly kind: (typeof NAV_ITEMS)[number]["icon"] }
           strokeWidth="1.8"
           strokeLinejoin="round"
         />
-        <path d="M9.5 12L11.2 13.7L14.8 10.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9.5 12L11.2 13.7L14.8 10.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  if (kind === "terminal") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M7.5 9.5L10.5 12L7.5 14.5M12.5 14.5H16.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     );
   }
@@ -125,8 +135,15 @@ function applySchemeMeta(setting: "dark" | "light" | "system"): void {
   }
 }
 
-export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps) {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>("overview");
+export function AfiliOpsDashboardApp({
+  initialData,
+  initialRole = "creator",
+}: AfiliOpsDashboardAppProps) {
+  const [role, setRole] = useState<AppRole>(initialRole);
+  const [activeSection, setActiveSection] = useState<WorkspaceSection>(
+    ROLE_PROFILES[initialRole].navItems[0]?.id ?? "overview",
+  );
+  const [activeCreatorHandle, setActiveCreatorHandle] = useState<string>("@nadia.glow");
   const [state, setState] = useState<DashboardBootstrapState>(initialData);
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>(
     initialData.submissions[0]?.id ?? "",
@@ -137,6 +154,8 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const profile = ROLE_PROFILES[role];
 
   const themeSetting = useSyncExternalStore<"dark" | "light" | "system">(
     subscribeThemeStorage,
@@ -153,7 +172,6 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
     applySchemeMeta(themeSetting);
   }, [themeSetting]);
 
-  // Close mobile drawer on Escape
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -170,6 +188,37 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
     setToast(msg);
   }, []);
 
+  function switchRole(nextRole: AppRole) {
+    setRole(nextRole);
+    const defaultSec = ROLE_PROFILES[nextRole].navItems[0]?.id ?? "overview";
+    setActiveSection(defaultSec);
+    setMobileMenuOpen(false);
+    setGlobalQuery("");
+    if (typeof window !== "undefined") {
+      try {
+        window.history.replaceState(null, "", ROLE_PROFILES[nextRole].routePath);
+      } catch {
+        // Ignore history restriction
+      }
+    }
+  }
+
+  function navigateTo(section: WorkspaceSection, submissionId?: string) {
+    if (submissionId) setSelectedSubmissionId(submissionId);
+    // Ensure section is permitted or adapt cleanly
+    const allowed = profile.navItems.some((i) => i.id === section);
+    if (allowed) {
+      setActiveSection(section);
+    } else if (role === "owner" && section === "clips") {
+      // Owners inspecting clips seamlessly enter Studio Review
+      setActiveSection("clips");
+    } else {
+      setActiveSection(section);
+    }
+    setMobileMenuOpen(false);
+    setGlobalQuery("");
+  }
+
   const refreshOperationalData = useCallback(
     async (opts?: { includeLiveAi?: boolean }) => {
       try {
@@ -183,7 +232,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
         ]);
 
         if (!campRes.ok || !subRes.ok || !payRes.ok || !appRes.ok) {
-          throw new Error("Sebagian endpoint API gagal dimuat.");
+          throw new Error("Sebagian data gagal dimuat ulang.");
         }
 
         const [campJson, subJson, payJson, appJson, excJson, logJson] =
@@ -244,9 +293,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             : submissions[0]?.id ?? "",
         );
       } catch (err) {
-        setLoadError(
-          err instanceof Error ? err.message : "Gagal menyegarkan data AfiliOps.",
-        );
+        setLoadError(err instanceof Error ? err.message : "Gagal menyegarkan data.");
       }
     },
     [state.companion, state.latestRun, state.summary],
@@ -273,24 +320,17 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
     notifyThemeListeners();
   }
 
-  function navigateTo(tab: WorkspaceTab, submissionId?: string) {
-    if (submissionId) setSelectedSubmissionId(submissionId);
-    setActiveTab(tab);
-    setMobileMenuOpen(false);
-    setGlobalQuery("");
-  }
-
   async function handleRefreshAi() {
     setIsAnalyzingAi(true);
     try {
       await refreshOperationalData({ includeLiveAi: true });
-      showToast("Analisis AI live diperbarui dari data operasional terbaru.");
+      showToast("Ringkasan analisis AI diperbarui dari data kampanye terbaru.");
     } finally {
       setIsAnalyzingAi(false);
     }
   }
 
-  async function handleResetSandbox() {
+  async function handleResetAndSeed() {
     setIsResetting(true);
     try {
       const res = await fetch("/api/sandbox/seed", { method: "POST" });
@@ -302,8 +342,8 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
         }
         showToast(
           data.supabaseSynced
-            ? `Data sandbox direset dan disinkronkan ke ${data.tablesSeeded} tabel Supabase PostgreSQL.`
-            : "Data sandbox dikembalikan ke kondisi awal (GlowSerum Q1, 201 order, 3 antrean HITL).",
+            ? `Data uji direset dan disinkronkan ke ${data.tablesSeeded} tabel Supabase PostgreSQL.`
+            : "Data uji berhasil dikembalikan ke kondisi awal.",
         );
       }
     } finally {
@@ -320,7 +360,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
     });
     if (res.ok) {
       await refreshOperationalData();
-      showToast(`Preset Brand Rulebook diganti ke ${presetId}.`);
+      showToast("Standar panduan kampanye diperbarui.");
     }
   }
 
@@ -329,7 +369,6 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
     showToast(message);
   }
 
-  // Real interactive quick-search results across submissions, approvals, and payout batches
   const searchResults = useMemo(() => {
     const q = globalQuery.trim().toLowerCase();
     if (q.length < 2) return [];
@@ -337,7 +376,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
       readonly id: string;
       readonly label: string;
       readonly meta: string;
-      readonly tab: WorkspaceTab;
+      readonly section: WorkspaceSection;
       readonly subId?: string;
     }> = [];
 
@@ -349,63 +388,60 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
         hits.push({
           id: `sub-${sub.id}`,
           label: `${sub.creatorHandle} (v${sub.version})`,
-          meta: `Audit Video · Skor ${sub.complianceScore ?? "-"}`,
-          tab: "compliance",
+          meta: `Klip Video · Skor ${sub.complianceScore ?? "-"}`,
+          section: "clips",
           subId: sub.id,
         });
       }
     }
 
-    for (const app of state.approvals) {
-      if (
-        app.title.toLowerCase().includes(q) ||
-        app.creatorHandle.toLowerCase().includes(q) ||
-        app.toolName.toLowerCase().includes(q)
-      ) {
-        hits.push({
-          id: `app-${app.id}`,
-          label: app.title,
-          meta: `Antrean HITL · ${app.status}`,
-          tab: "approvals",
-        });
+    if (role !== "creator") {
+      for (const app of state.approvals) {
+        if (
+          app.title.toLowerCase().includes(q) ||
+          app.creatorHandle.toLowerCase().includes(q)
+        ) {
+          hits.push({
+            id: `app-${app.id}`,
+            label: app.title,
+            meta: "Pusat Persetujuan",
+            section: "approvals",
+          });
+        }
       }
     }
 
     for (const b of state.batches) {
-      if (
-        b.creatorHandle.toLowerCase().includes(q) ||
-        b.anomalies.some((a) => a.code.toLowerCase().includes(q))
-      ) {
+      if (b.creatorHandle.toLowerCase().includes(q)) {
         hits.push({
           id: `pay-${b.id}`,
-          label: `Payout ${b.creatorHandle}`,
-          meta: `Rekonsiliasi · ${b.status}`,
-          tab: "payouts",
+          label: `Komisi ${b.creatorHandle}`,
+          meta: "Keuangan & Komisi",
+          section: "finance",
         });
       }
     }
 
     return hits.slice(0, 6);
-  }, [globalQuery, state.approvals, state.batches, state.submissions]);
+  }, [globalQuery, role, state.approvals, state.batches, state.submissions]);
 
-  const pendingHitlCount = state.approvals.filter(
+  const pendingApprovalsCount = state.approvals.filter(
     (a) => a.status === "WAITING_HUMAN_APPROVAL",
   ).length;
 
   return (
     <div className="app-shell">
-      {/* Mobile Drawer Backdrop */}
       <div
         className={`mobile-drawer-backdrop ${mobileMenuOpen ? "is-open" : ""}`}
         onClick={() => setMobileMenuOpen(false)}
         aria-hidden="true"
       />
 
-      {/* Left Executive Sidebar */}
+      {/* Left Clean Commercial Sidebar */}
       <aside
         id="app-sidebar"
         className={`sidebar ${mobileMenuOpen ? "is-open" : ""}`}
-        aria-label="Navigasi ruang kerja AfiliOps"
+        aria-label="Navigasi workspace AfiliOps"
       >
         <div className="sidebar-top">
           <a
@@ -413,7 +449,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             className="brand-lockup"
             onClick={(e) => {
               e.preventDefault();
-              navigateTo("overview");
+              navigateTo(profile.navItems[0]?.id ?? "overview");
             }}
           >
             <span className="brand-mark" aria-hidden="true">
@@ -428,32 +464,32 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             </span>
             <span className="brand-meta">
               <span className="brand-name">AfiliOps</span>
-              <span className="brand-sub">AI Finishing &amp; Escrow</span>
+              <span className="brand-sub">{profile.label}</span>
             </span>
           </a>
 
-          <nav aria-label="Utama">
-            <div className="sidebar-section-label">Ruang Kerja</div>
+          <nav aria-label="Menu utama">
+            <div className="sidebar-section-label">Menu {profile.shortLabel}</div>
             <ul className="sidebar-nav-list">
-              {NAV_ITEMS.map((item) => (
+              {profile.navItems.map((item) => (
                 <li key={item.id}>
                   <button
                     type="button"
                     className="sidebar-nav-btn"
-                    aria-current={activeTab === item.id ? "page" : undefined}
+                    aria-current={activeSection === item.id ? "page" : undefined}
                     onClick={() => navigateTo(item.id)}
                   >
                     <span className="sidebar-nav-left">
-                      <NavIcon kind={item.icon} />
+                      <SectionIcon kind={item.icon} />
                       <span>{item.label}</span>
                     </span>
                     {item.id === "approvals" && (
                       <span
-                        className={`nav-count-badge ${pendingHitlCount === 0 ? "is-zero" : ""}`}
+                        className={`nav-count-badge ${pendingApprovalsCount === 0 ? "is-zero" : ""}`}
                         aria-live="polite"
-                        aria-label={`${pendingHitlCount} antrean menunggu persetujuan`}
+                        aria-label={`${pendingApprovalsCount} persetujuan menunggu`}
                       >
-                        {pendingHitlCount}
+                        {pendingApprovalsCount}
                       </span>
                     )}
                   </button>
@@ -463,48 +499,44 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
           </nav>
         </div>
 
-        {/* Live System Telemetry Card */}
-        <div className="sidebar-telemetry" aria-label="Status mesin dan database">
-          <div className="sidebar-section-label" style={{ paddingInline: 0, marginBlockEnd: "0.2rem" }}>
-            Status Engine
-          </div>
-          <div className="telemetry-row">
-            <span className="muted">AI Agent</span>
-            <span className="mono row-wrap" style={{ gap: "0.35rem" }}>
-              <span
-                className={`status-dot ${
-                  state.systemStatus.aiProvider === "gemini" ? "is-live" : "is-warn"
-                }`}
-              />
-              {state.systemStatus.aiProvider === "gemini" ? "Gemini Live" : "Sandbox"}
+        {/* Profile & Multi-Role Workspace Switcher */}
+        <div className="profile-card">
+          <div className="row-wrap" style={{ gap: "0.65rem" }}>
+            <span className="avatar-circle" aria-hidden="true">
+              {profile.personaInitials}
             </span>
+            <div className="stack-xs" style={{ minWidth: 0 }}>
+              <strong className="text-sm" style={{ lineHeight: 1.15 }}>
+                {profile.personaName}
+              </strong>
+              <span className="text-xs muted" style={{ lineHeight: 1.2 }}>
+                {profile.personaTitle}
+              </span>
+            </div>
           </div>
-          <div className="telemetry-row">
-            <span className="muted">Database</span>
-            <span className="mono row-wrap" style={{ gap: "0.35rem" }}>
-              <span
-                className={`status-dot ${
-                  state.systemStatus.databaseMode === "postgresql-drizzle" ? "is-live" : "is-warn"
-                }`}
-              />
-              {state.systemStatus.databaseMode === "postgresql-drizzle"
-                ? "Supabase PG"
-                : "In-Memory"}
+
+          <div className="stack-xs">
+            <span className="text-xs muted" style={{ fontWeight: 600 }}>
+              Ganti Ruang Kerja Peran
             </span>
-          </div>
-          <div className="telemetry-row">
-            <span className="muted">Luna Studio</span>
-            <span className="mono row-wrap" style={{ gap: "0.35rem" }}>
-              <span
-                className={`status-dot ${state.companion?.available ? "is-live" : ""}`}
-              />
-              {state.companion?.available ? "Lokal :8000" : "Cloud Mode"}
-            </span>
+            <div className="role-grid" role="group" aria-label="Pilih peran workspace">
+              {ROLE_ORDER.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="role-switch-btn"
+                  aria-pressed={role === r}
+                  onClick={() => switchRole(r)}
+                >
+                  {ROLE_PROFILES[r].shortLabel}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </aside>
 
-      {/* Right Main Column */}
+      {/* Main Column */}
       <div className="shell-main-col">
         <header className="topbar">
           <div className="topbar-left">
@@ -528,7 +560,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
 
             <div className="topbar-search-wrap">
               <label htmlFor="global-search" className="sr-only">
-                Cari kreator, antrean HITL, atau anomali payout
+                Cari kreator, klip, atau pencairan
               </label>
               <svg
                 className="topbar-search-icon"
@@ -545,7 +577,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
                 id="global-search"
                 type="search"
                 className="topbar-search"
-                placeholder="Cari @kreator, anomali, atau antrean HITL..."
+                placeholder="Cari klip, @kreator, atau komisi..."
                 value={globalQuery}
                 onChange={(e) => setGlobalQuery(e.target.value)}
               />
@@ -556,7 +588,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
                       key={hit.id}
                       type="button"
                       className="search-result-btn"
-                      onClick={() => navigateTo(hit.tab, hit.subId)}
+                      onClick={() => navigateTo(hit.section, hit.subId)}
                     >
                       <span style={{ fontWeight: 600 }}>{hit.label}</span>
                       <span className="text-xs muted">{hit.meta}</span>
@@ -568,26 +600,27 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
           </div>
 
           <div className="topbar-right">
-            <span className="campaign-pill">
-              <span className="status-dot is-live" aria-hidden="true" />
-              <span>{state.campaign?.name ?? "GlowSerum Q1"}</span>
-            </span>
-
-            <button
-              type="button"
-              className="btn btn-sm btn-brand hide-xs"
-              onClick={() => void handleRefreshAi()}
-              disabled={isAnalyzingAi}
-            >
-              {isAnalyzingAi ? "Menganalisis..." : "Analisis AI"}
-            </button>
+            {/* Fitonist-inspired Floating Top Pill Role Bar */}
+            <div className="role-pill-bar" role="group" aria-label="Beralih portal peran">
+              {ROLE_ORDER.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="role-pill-item"
+                  aria-pressed={role === r}
+                  onClick={() => switchRole(r)}
+                >
+                  {ROLE_PROFILES[r].shortLabel}
+                </button>
+              ))}
+            </div>
 
             <button
               type="button"
               className="btn btn-sm"
               onClick={handleToggleTheme}
               aria-label={
-                effectiveScheme === "dark" ? "Ganti ke tema terang" : "Ganti ke tema gelap"
+                effectiveScheme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"
               }
             >
               <span aria-hidden="true">{effectiveScheme === "dark" ? "☀" : "☾"}</span>
@@ -602,7 +635,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
               className="alert-box alert-safe"
               role="status"
               aria-live="polite"
-              style={{ marginBottom: "1rem" }}
+              style={{ marginBottom: "1.1rem" }}
             >
               <span>{toast}</span>
               <button type="button" className="btn btn-sm" onClick={() => setToast(null)}>
@@ -612,7 +645,7 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
           )}
 
           {loadError && (
-            <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1rem" }}>
+            <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1.1rem" }}>
               <span>{loadError}</span>
               <button
                 type="button"
@@ -624,31 +657,45 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             </div>
           )}
 
-          {activeTab === "overview" && state.summary && (
-            <OverviewTab
+          {/* CREATOR (CLIPPER & AFILIATOR) WORKSPACE */}
+          {role === "creator" && (activeSection === "overview" || activeSection === "finance") && (
+            <CreatorWorkspace
+              section={activeSection}
+              campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
+              submissions={state.submissions}
+              batches={state.batches}
+              activeCreatorHandle={activeCreatorHandle}
+              onChangeCreatorHandle={setActiveCreatorHandle}
+              onNavigate={navigateTo}
+            />
+          )}
+
+          {/* ADMIN / OWNER / DEV ANALYTICS OVERVIEW */}
+          {role !== "creator" && activeSection === "overview" && state.summary && (
+            <ExecutiveOverview
+              role={role}
               summary={state.summary}
-              companion={state.companion}
               campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
               submissions={state.submissions}
               batches={state.batches}
               payoutSummary={state.payoutSummary}
               approvals={state.approvals}
-              auditLogs={state.auditLogs}
               isAnalyzing={isAnalyzingAi}
-              isResetting={isResetting}
               onRefreshAi={() => void handleRefreshAi()}
-              onResetSandbox={() => void handleResetSandbox()}
               onNavigate={navigateTo}
             />
           )}
 
-          {activeTab === "compliance" && state.campaign && (
+          {/* STUDIO KLIP (Role-aware: Creator vs Admin/Dev) */}
+          {activeSection === "clips" && state.campaign && (
             <ComplianceTab
+              role={role}
               campaign={state.campaign}
               rulebooks={state.rulebooks}
               submissions={state.submissions}
               selectedSubmissionId={selectedSubmissionId}
               initialRun={state.latestRun}
+              activeCreatorHandle={role === "creator" ? activeCreatorHandle : undefined}
               onSelectSubmission={setSelectedSubmissionId}
               onChangeRulebook={handleChangeRulebook}
               onDataMutated={handleDataMutated}
@@ -656,7 +703,8 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             />
           )}
 
-          {activeTab === "payouts" && state.campaign && (
+          {/* FINANCE & PAYOUTS (Admin & Owner) */}
+          {role !== "creator" && activeSection === "finance" && state.campaign && (
             <PayoutsTab
               campaignId={state.campaign.id}
               policy={state.campaign.autonomyPolicy}
@@ -667,11 +715,13 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
             />
           )}
 
-          {activeTab === "approvals" && (
+          {/* APPROVAL CENTER (Admin & Owner) */}
+          {activeSection === "approvals" && (
             <ApprovalsTab approvals={state.approvals} onDataMutated={handleDataMutated} />
           )}
 
-          {activeTab === "policies" && state.campaign && (
+          {/* GOVERNANCE & AUDIT (Owner & Developer) */}
+          {activeSection === "governance" && state.campaign && (
             <PoliciesTab
               campaign={state.campaign}
               exceptions={state.exceptions}
@@ -682,15 +732,29 @@ export function AfiliOpsDashboardApp({ initialData }: AfiliOpsDashboardAppProps)
               onDataMutated={handleDataMutated}
             />
           )}
+
+          {/* DEVELOPER CONSOLE (Developer Only) */}
+          {activeSection === "developer" && state.campaign && (
+            <DeveloperConsoleTab
+              systemStatus={state.systemStatus}
+              companion={state.companion}
+              submissions={state.submissions}
+              latestRun={state.latestRun}
+              campaignId={state.campaign.id}
+              isResetting={isResetting}
+              onResetAndSeedSupabase={() => void handleResetAndSeed()}
+              onDataMutated={handleDataMutated}
+            />
+          )}
         </main>
 
         <footer className="site-footer">
           <div className="footer-inner">
             <span>
-              <strong>AfiliOps</strong> · Engine 2: AI Finishing Trainer &amp; Main Operations Dashboard (Tech League GDGoC IPB 2026/2027)
+              <strong>AfiliOps</strong> · Platform Manajemen Clipper, Afiliator &amp; Komisi Otomatis
             </span>
-            <span className="mono">
-              Pre-screening Copilot (Bukan Putusan Hukum Regulator) · Zero LLM Arithmetic
+            <span className="text-xs muted">
+              Portal aktif: {profile.label} ({profile.routePath})
             </span>
           </div>
         </footer>

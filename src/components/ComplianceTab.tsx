@@ -7,34 +7,49 @@ import type {
   SubmissionRecord,
   ToolCallTraceEntry,
 } from "@/db/types";
+import type { AppRole, WorkspaceSection } from "@/lib/roles";
 import { StoryboardCanvas } from "./StoryboardCanvas";
-import type { RevisionGuideDto, RulebookSummaryDto, WorkspaceTab } from "./types";
+import type { RevisionGuideDto, RulebookSummaryDto } from "./types";
 
 interface ComplianceTabProps {
+  readonly role: AppRole;
   readonly campaign: CampaignRecord;
   readonly rulebooks: readonly RulebookSummaryDto[];
   readonly submissions: readonly SubmissionRecord[];
   readonly selectedSubmissionId: string;
   readonly initialRun: AgentRunRecord | null;
+  readonly activeCreatorHandle?: string;
   readonly onSelectSubmission: (id: string) => void;
   readonly onChangeRulebook: (presetId: CampaignRecord["rulebookPreset"]) => Promise<void>;
   readonly onDataMutated: (toastMessage: string) => Promise<void>;
-  readonly onNavigate: (tab: WorkspaceTab) => void;
+  readonly onNavigate: (section: WorkspaceSection) => void;
 }
 
 export function ComplianceTab({
+  role,
   campaign,
   rulebooks,
   submissions,
   selectedSubmissionId,
   initialRun,
+  activeCreatorHandle,
   onSelectSubmission,
   onChangeRulebook,
   onDataMutated,
   onNavigate,
 }: ComplianceTabProps) {
+  const isCreatorView = role === "creator";
+  const isDevView = role === "developer";
+
+  const scopedSubmissions = isCreatorView && activeCreatorHandle
+    ? submissions.filter(
+        (s) => s.creatorHandle.toLowerCase() === activeCreatorHandle.toLowerCase(),
+      )
+    : submissions;
+  const visibleSubmissions = scopedSubmissions.length > 0 ? scopedSubmissions : submissions;
+
   const activeSubmission =
-    submissions.find((s) => s.id === selectedSubmissionId) ?? submissions[0] ?? null;
+    visibleSubmissions.find((s) => s.id === selectedSubmissionId) ?? visibleSubmissions[0] ?? null;
 
   const [currentSec, setCurrentSec] = useState(
     activeSubmission?.violations[0]?.timestampSec ?? 0,
@@ -55,9 +70,9 @@ export function ComplianceTab({
       ? guideState.data
       : null;
 
-  const [uploadHandle, setUploadHandle] = useState("@nadia.glow");
+  const [uploadHandle, setUploadHandle] = useState(activeCreatorHandle || "@nadia.glow");
   const [uploadCaption, setUploadCaption] = useState(
-    "Review GlowSerum Niacinamide 5% membantu mencerahkan kulit secara bertahap. Kode GLOW15 #ad",
+    "Review GlowSerum Niacinamide 5% membantu mencerahkan tampilan kulit secara bertahap. Kode GLOW15 #ad",
   );
   const [uploadTranscript, setUploadTranscript] = useState(
     "Halo semuanya, pemakaian rutin GlowSerum Niacinamide 5 persen membantu kulit tampak lebih cerah dan lembap. Pakai kode GLOW15 ya!",
@@ -88,7 +103,7 @@ export function ComplianceTab({
 
   function handleSelectSub(nextId: string) {
     onSelectSubmission(nextId);
-    const nextSub = submissions.find((s) => s.id === nextId);
+    const nextSub = visibleSubmissions.find((s) => s.id === nextId);
     setCurrentSec(nextSub?.violations[0]?.timestampSec ?? 0);
     setAuditError(null);
   }
@@ -107,7 +122,7 @@ export function ComplianceTab({
 
       if (!res.ok || !res.body) {
         const errJson = await res.json().catch(() => null);
-        throw new Error(errJson?.message || "Gagal menjalankan stream audit AI.");
+        throw new Error(errJson?.message || "Gagal menjalankan pemeriksaan klip AI.");
       }
 
       const reader = res.body.getReader();
@@ -132,16 +147,16 @@ export function ComplianceTab({
           if (evtName === "tool_call") {
             setLiveTrace((prev) => [...prev, payload as ToolCallTraceEntry]);
           } else if (evtName === "error") {
-            setAuditError(payload.message || "Terjadi kesalahan saat streaming audit.");
+            setAuditError(payload.message || "Terjadi kendala saat memeriksa klip.");
           }
         }
       }
 
       await onDataMutated(
-        `Audit SSE selesai untuk ${activeSubmission.creatorHandle}. Jejak tool dan status kepatuhan diperbarui.`,
+        `Pemeriksaan klip selesai untuk ${activeSubmission.creatorHandle}. Skor kelayakan dan catatan revisi diperbarui.`,
       );
     } catch (err) {
-      setAuditError(err instanceof Error ? err.message : "Audit gagal dijalankan.");
+      setAuditError(err instanceof Error ? err.message : "Pemeriksaan gagal dijalankan.");
     } finally {
       setIsAuditing(false);
     }
@@ -157,7 +172,7 @@ export function ComplianceTab({
       if (uploadFile) {
         const formData = new FormData();
         formData.set("campaignId", campaign.id);
-        formData.set("creatorHandle", uploadHandle);
+        formData.set("creatorHandle", isCreatorView && activeCreatorHandle ? activeCreatorHandle : uploadHandle);
         formData.set("caption", uploadCaption);
         formData.set("transcript", uploadTranscript);
         formData.set("durationSec", "15");
@@ -169,7 +184,7 @@ export function ComplianceTab({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             campaignId: campaign.id,
-            creatorHandle: uploadHandle,
+            creatorHandle: isCreatorView && activeCreatorHandle ? activeCreatorHandle : uploadHandle,
             caption: uploadCaption,
             transcript: uploadTranscript,
             durationSec: 15,
@@ -179,34 +194,16 @@ export function ComplianceTab({
       }
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Unggahan draf video ditolak.");
+      if (!res.ok) throw new Error(data.message || "Pengajuan klip video ditolak.");
 
       const newSub = data.submission as SubmissionRecord;
       setUploadFile(null);
       handleSelectSub(newSub.id);
-      await onDataMutated(`Draf baru ${newSub.creatorHandle} v${newSub.version} tersimpan dan siap diaudit.`);
+      await onDataMutated(`Klip baru ${newSub.creatorHandle} v${newSub.version} berhasil diajukan.`);
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : "Gagal mengunggah draf.");
+      setUploadError(err instanceof Error ? err.message : "Gagal mengunggah klip.");
     } finally {
       setIsUploading(false);
-    }
-  }
-
-  async function testInvalidMagicBytes() {
-    setUploadError(null);
-    const invalidFile = new File([new Uint8Array(64)], "file-rusak-bukan-mp4.mp4", {
-      type: "video/mp4",
-    });
-    const formData = new FormData();
-    formData.set("campaignId", campaign.id);
-    formData.set("creatorHandle", uploadHandle);
-    formData.set("caption", "Pengujian keamanan magic bytes");
-    formData.set("file", invalidFile);
-
-    const res = await fetch("/api/submissions/upload", { method: "POST", body: formData });
-    const data = await res.json();
-    if (!res.ok) {
-      setUploadError(`${data.code}: ${data.message}`);
     }
   }
 
@@ -223,45 +220,56 @@ export function ComplianceTab({
 
   if (!activeSubmission) {
     return (
-      <section className="empty-state" aria-label="Belum ada draf video">
-        <h2>Belum ada draf video di kampanye ini</h2>
-        <p className="muted">Unggah draf video kreator atau reset data sandbox untuk memulai audit Fase A.</p>
+      <section className="empty-state" aria-label="Belum ada klip">
+        <h2>Belum ada klip video</h2>
+        <p className="text-sm muted">Ajukan klip video pertama Anda untuk mulai pemeriksaan otomatis.</p>
       </section>
     );
   }
 
   const score = activeSubmission.complianceScore;
   const scoreClass =
-    score === null ? "" : score >= 90 ? "chip-safe" : score >= 70 ? "chip-hitl" : "chip-crit";
+    score === null ? "" : score >= 90 ? "chip-safe" : score >= 70 ? "chip-warn" : "chip-crit";
 
   return (
-    <section className="stack-lg" aria-labelledby="compliance-heading">
+    <section className="stack-lg" aria-labelledby="clips-heading">
       <div className="row-between">
         <div className="stack-xs">
-          <h1 id="compliance-heading">Studio Audit Video Pra-Tayang (Fase A)</h1>
+          <h1 id="clips-heading">
+            {isCreatorView ? "Klip & Pengajuan Saya" : "Studio Review Klip Video"}
+          </h1>
           <p className="text-sm muted">
-            Evaluasi hibrida (Rulebook BPOM, semantik bahasa gaul, cek brief wajib, dan Brand Exception Memory) dengan streaming SSE tool trace dan panduan Luna Studio.
+            {isCreatorView
+              ? "Periksa skor kelayakan video sebelum tayang, lihat saran perbaikan per detik, dan ajukan versi revisi Anda."
+              : "Tinjau pratinjau klip per detik, jalankan pemeriksaan kepatuhan otomatis AI, dan kirim panduan edit ringan ke kreator."}
           </p>
         </div>
         <div className="row-wrap">
           <button
             type="button"
-            className="btn btn-brand"
+            className="btn btn-emerald"
             onClick={runSseAudit}
             disabled={isAuditing}
           >
-            {isAuditing ? "Streaming SSE Audit..." : "Jalankan Audit AI (SSE Live)"}
+            {isAuditing
+              ? "Memeriksa Klip..."
+              : isCreatorView
+                ? "Cek Kelayakan Klip (AI)"
+                : "Jalankan Pemeriksaan AI"}
           </button>
-          <button type="button" className="btn" onClick={() => onNavigate("approvals")}>
-            Lihat Antrean HITL
-          </button>
+          {!isCreatorView && (
+            <button type="button" className="btn" onClick={() => onNavigate("approvals")}>
+              Pusat Persetujuan
+            </button>
+          )}
         </div>
       </div>
 
+      {/* Controls Strip */}
       <div className="card row-between">
         <div className="field-group" style={{ minWidth: "240px", flex: "1 1 260px" }}>
           <label htmlFor="submission-select" className="field-label">
-            Pilih Draf Video Kreator
+            {isCreatorView ? "Pilih Versi Klip Anda" : "Pilih Klip Kreator"}
           </label>
           <select
             id="submission-select"
@@ -269,34 +277,36 @@ export function ComplianceTab({
             value={activeSubmission.id}
             onChange={(e) => handleSelectSub(e.target.value)}
           >
-            {submissions.map((sub) => (
+            {visibleSubmissions.map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.creatorHandle} (v{sub.version}) | Skor:{" "}
-                {sub.complianceScore !== null ? `${sub.complianceScore}/100` : "Belum"} | {sub.status}
+                {sub.complianceScore !== null ? `${sub.complianceScore}/100` : "Menunggu"}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="field-group" style={{ minWidth: "240px", flex: "1 1 260px" }}>
-          <label htmlFor="rulebook-select" className="field-label">
-            Preset Brand Rulebook Aktif
-          </label>
-          <select
-            id="rulebook-select"
-            className="select"
-            value={campaign.rulebookPreset}
-            onChange={(e) =>
-              void onChangeRulebook(e.target.value as CampaignRecord["rulebookPreset"])
-            }
-          >
-            {rulebooks.map((rb) => (
-              <option key={rb.presetId} value={rb.presetId}>
-                {rb.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!isCreatorView && (
+          <div className="field-group" style={{ minWidth: "240px", flex: "1 1 260px" }}>
+            <label htmlFor="rulebook-select" className="field-label">
+              Standar Panduan Kampanye
+            </label>
+            <select
+              id="rulebook-select"
+              className="select"
+              value={campaign.rulebookPreset}
+              onChange={(e) =>
+                void onChangeRulebook(e.target.value as CampaignRecord["rulebookPreset"])
+              }
+            >
+              {rulebooks.map((rb) => (
+                <option key={rb.presetId} value={rb.presetId}>
+                  {rb.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {auditError && (
@@ -309,12 +319,13 @@ export function ComplianceTab({
       )}
 
       <div className="split-studio">
+        {/* Left: Storyboard + Findings + Upload Form */}
         <div className="stack-md">
           <div className="card stack-md">
             <div className="row-between">
-              <h2>Pratinjau &amp; Timeline Pelanggaran</h2>
+              <h2>Pratinjau &amp; Penanda Waktu</h2>
               <span className={`chip mono ${scoreClass}`}>
-                Skor: {score !== null ? `${score}/100` : "Pending"}
+                Skor Kelayakan: {score !== null ? `${score}/100` : "Menunggu"}
               </span>
             </div>
 
@@ -325,16 +336,18 @@ export function ComplianceTab({
             />
 
             <div className="card-elevated stack-xs">
-              <span className="text-xs mono muted">CAPTION DRAF KREATOR</span>
+              <span className="text-xs muted" style={{ fontWeight: 700 }}>
+                Caption Video
+              </span>
               <p className="text-sm">{activeSubmission.caption}</p>
             </div>
 
             <div className="stack-sm">
-              <h3>Temuan Kepatuhan ({activeSubmission.violations.length})</h3>
+              <h3>Catatan Review ({activeSubmission.violations.length})</h3>
               {activeSubmission.violations.length === 0 ? (
                 <div className="alert-box alert-safe">
                   <span>
-                    Tidak ditemukan pelanggaran aturan maupun poin brief yang terlewat. Konten siap tayang.
+                    Seluruh poin brief dan keamanan klaim terpenuhi. Klip ini layak dipublikasikan.
                   </span>
                 </div>
               ) : (
@@ -347,25 +360,24 @@ export function ComplianceTab({
                           className="btn btn-sm mono"
                           onClick={() => setCurrentSec(v.timestampSec)}
                         >
-                          Lompat {v.timestampLabel}
+                          Detik {v.timestampLabel}
                         </button>
                         <span
                           className={`chip ${
-                            v.severity === "CRITICAL" ? "chip-crit" : "chip-hitl"
+                            v.severity === "CRITICAL" ? "chip-crit" : "chip-warn"
                           }`}
                         >
-                          {v.severity} · {v.ruleCode}
+                          {v.severity === "CRITICAL" ? "Wajib Diperbaiki" : "Saran Revisi"}
                         </span>
-                        <span className="chip mono">{v.detectionSource}</span>
                       </div>
-                      <span className="text-xs mono muted">Potong: {v.suggestedCutRange}</span>
+                      <span className="text-xs mono muted">Rentang edit: {v.suggestedCutRange}</span>
                     </div>
                     <p className="text-sm">
-                      <strong>Kutipan:</strong> &ldquo;{v.violationQuote}&rdquo;
+                      <strong>Terdeteksi:</strong> &ldquo;{v.violationQuote}&rdquo;
                     </p>
                     <p className="text-xs muted">{v.reason}</p>
-                    <p className="text-xs" style={{ color: "var(--safe-fg)" }}>
-                      <strong>Saran Aman:</strong> {v.safeSubtitleReplacement}
+                    <p className="text-xs" style={{ color: "var(--safe-fg)", fontWeight: 600 }}>
+                      Rekomendasi kalimat aman: &ldquo;{v.safeSubtitleReplacement}&rdquo;
                     </p>
                   </div>
                 ))
@@ -373,16 +385,13 @@ export function ComplianceTab({
             </div>
           </div>
 
+          {/* Submit New / Revised Clip Form */}
           <form className="card stack-md" onSubmit={handleUploadSubmit}>
-            <div className="row-between">
-              <h2>Unggah Draf Baru / Revisi vNext</h2>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={testInvalidMagicBytes}
-              >
-                Uji Validasi File Rusak
-              </button>
+            <div className="stack-xs">
+              <h2>{isCreatorView ? "Ajukan Klip Baru / Versi Revisi" : "Unggah Draf Klip Baru"}</h2>
+              <p className="text-xs muted">
+                Format video yang didukung: MP4 atau WebM (maksimal 12 MB).
+              </p>
             </div>
 
             {uploadError && (
@@ -392,19 +401,21 @@ export function ComplianceTab({
             )}
 
             <div className="split-even">
-              <div className="field-group">
-                <label htmlFor="upload-handle" className="field-label">
-                  Handle Kreator
-                </label>
-                <input
-                  id="upload-handle"
-                  className="input"
-                  value={uploadHandle}
-                  onChange={(e) => setUploadHandle(e.target.value)}
-                  required
-                />
-              </div>
-              <div className="field-group">
+              {!isCreatorView && (
+                <div className="field-group">
+                  <label htmlFor="upload-handle" className="field-label">
+                    Akun Kreator
+                  </label>
+                  <input
+                    id="upload-handle"
+                    className="input"
+                    value={uploadHandle}
+                    onChange={(e) => setUploadHandle(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+              <div className="field-group" style={{ gridColumn: isCreatorView ? "1 / -1" : undefined }}>
                 <label htmlFor="upload-video" className="field-label">
                   File Video MP4/WebM (Opsional, maks 12 MB)
                 </label>
@@ -420,7 +431,7 @@ export function ComplianceTab({
 
             <div className="field-group">
               <label htmlFor="upload-transcript" className="field-label">
-                Transkrip Audio / Kalimat Utama Video
+                Naskah / Ucapan Utama di Video
               </label>
               <textarea
                 id="upload-transcript"
@@ -433,7 +444,7 @@ export function ComplianceTab({
 
             <div className="field-group">
               <label htmlFor="upload-caption" className="field-label">
-                Caption Unggahan
+                Caption Postingan
               </label>
               <input
                 id="upload-caption"
@@ -444,33 +455,73 @@ export function ComplianceTab({
               />
             </div>
 
-            <div className="row-wrap">
-              <button type="submit" className="btn btn-brand" disabled={isUploading}>
-                {isUploading ? "Menyimpan Draf..." : "Simpan Draf vNext"}
-              </button>
-              <span className="text-xs muted">
-                File biner diverifikasi via MP4/WebM magic bytes dan batas ketat 12 MB.
-              </span>
-            </div>
+            <button type="submit" className="btn btn-primary" disabled={isUploading}>
+              {isUploading ? "Mengirim Klip..." : "Ajukan Klip untuk Review"}
+            </button>
           </form>
         </div>
 
+        {/* Right: Friendly Edit Guide for Clipper/Admin + Technical JSON/Trace for Developer */}
         <div className="stack-md">
           <div className="card stack-md">
             <div className="row-between">
-              <h2>Glass-Box Live Agent Trace</h2>
-              <span className="chip mono">
-                {isAuditing ? "Streaming SSE..." : `${liveTrace.length} langkah tool`}
-              </span>
+              <h2>Panduan Edit Cepat (Tanpa Reshoot)</h2>
+              {!isCreatorView && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={copyDirectiveJson}
+                  disabled={!guide}
+                >
+                  {copiedDirective ? "Tersalin" : "Salin Panduan Luna"}
+                </button>
+              )}
             </div>
             <p className="text-xs muted">
-              Eksekusi tool calling agen dicatat lengkap beserta Tier otonomi, hash SHA-256 argumen, dan intersep Policy Gate.
+              {guide?.summary ??
+                "Panduan potong dan perbaikan subtitle otomatis agar kreator cukup edit ringan di editor klip."}
             </p>
+
+            {guide && guide.actionItems.length > 0 ? (
+              <div className="stack-sm">
+                {guide.actionItems.map((item, idx) => (
+                  <div key={`${item.timestamp}-${idx}`} className="card-elevated stack-xs">
+                    <div className="row-between">
+                      <span className="chip mono">Detik {item.suggestedCutRange}</span>
+                      <span className="text-xs muted">{item.lunaToolRecommendation}</span>
+                    </div>
+                    <p className="text-xs text-secondary">
+                      <strong>Ganti dengan:</strong> {item.safeSubtitleReplacement}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="alert-box alert-safe">
+                <span>Tidak ada langkah revisi diperlukan untuk klip ini.</span>
+              </div>
+            )}
+
+            {isDevView && guide && (
+              <pre className="code-block">
+                {JSON.stringify(guide.cutFixDirective, null, 2)}
+              </pre>
+            )}
+          </div>
+
+          {/* Step-by-Step AI Review Progress */}
+          <div className="card stack-md">
+            <div className="row-between">
+              <h2>{isDevView ? "Live Tool Trace (SSE)" : "Riwayat Pemeriksaan Otomatis"}</h2>
+              <span className="chip mono">
+                {isAuditing ? "Memproses..." : `${liveTrace.length} tahap`}
+              </span>
+            </div>
 
             {liveTrace.length === 0 ? (
               <div className="empty-state">
-                <p className="text-sm muted">
-                  Klik &ldquo;Jalankan Audit AI (SSE Live)&rdquo; untuk melihat eksekusi tool calling agen secara langsung.
+                <p className="text-xs muted">
+                  Klik &ldquo;{isCreatorView ? "Cek Kelayakan Klip (AI)" : "Jalankan Pemeriksaan AI"}&rdquo; untuk menjalankan evaluasi terbaru.
                 </p>
               </div>
             ) : (
@@ -483,69 +534,23 @@ export function ComplianceTab({
                     }`}
                   >
                     <div className="row-between">
-                      <span className="mono text-sm" style={{ fontWeight: 600 }}>
-                        #{entry.sequenceNo} {entry.toolName}
+                      <span className="text-xs" style={{ fontWeight: 700 }}>
+                        {isDevView ? `#${entry.sequenceNo} ${entry.toolName}` : `Tahap ${entry.sequenceNo}`}
                       </span>
                       <span
-                        className={`chip mono ${
-                          entry.executionStatus === "INTERCEPTED_HITL"
-                            ? "chip-hitl"
-                            : "chip-safe"
+                        className={`chip ${
+                          entry.executionStatus === "INTERCEPTED_HITL" ? "chip-warn" : "chip-safe"
                         }`}
                       >
-                        {entry.tier} · {entry.executionStatus}
+                        {entry.executionStatus === "INTERCEPTED_HITL"
+                          ? "Diteruskan ke Persetujuan"
+                          : "Selesai"}
                       </span>
                     </div>
                     <p className="text-xs text-secondary">{entry.summary}</p>
-                    <div className="row-between text-xs mono muted">
-                      <span>SHA256: {entry.argsSha256.slice(0, 14)}</span>
-                      <span>{entry.latencyMs} ms</span>
-                    </div>
                   </li>
                 ))}
               </ol>
-            )}
-          </div>
-
-          <div className="card stack-md">
-            <div className="row-between">
-              <h2>Panduan Edit Luna Studio (CutFixDirective)</h2>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={copyDirectiveJson}
-                disabled={!guide}
-              >
-                {copiedDirective ? "JSON Tersalin" : "Salin JSON Directive"}
-              </button>
-            </div>
-            <p className="text-xs muted">
-              Kontrak lintas-engine menuju <strong>BE-Local-Engine / Luna Local Studio</strong> untuk edit ringan tanpa reshoot total.
-            </p>
-
-            {guide ? (
-              <>
-                <div className="row-wrap">
-                  <span className="chip mono">Mode: {guide.companionMode}</span>
-                  <span className="chip mono">
-                    Operasi: {guide.cutFixDirective.operations.length}
-                  </span>
-                  <span
-                    className={`chip ${
-                      guide.cutFixDirective.approvedByHuman ? "chip-safe" : "chip-hitl"
-                    }`}
-                  >
-                    {guide.cutFixDirective.approvedByHuman
-                      ? "Disetujui Manusia"
-                      : "Menunggu HITL"}
-                  </span>
-                </div>
-                <pre className="code-block">
-                  {JSON.stringify(guide.cutFixDirective, null, 2)}
-                </pre>
-              </>
-            ) : (
-              <p className="text-sm muted">Memuat panduan edit Luna Studio...</p>
             )}
           </div>
         </div>
