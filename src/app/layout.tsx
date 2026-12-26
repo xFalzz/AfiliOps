@@ -24,9 +24,9 @@ const monoFont = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AfiliOps: Dashboard AI Kepatuhan Kreator & Escrow Komisi UMKM",
+  title: "AfiliOps: AI Compliance & Commission Escrow Dashboard",
   description:
-    "Engine AI Finishing Trainer dan Dashboard Utama AfiliOps untuk audit video afiliasi pra-tayang, rekonsiliasi komisi deterministik, dan kendali Human-in-the-Loop.",
+    "Dashboard eksekutif AI AfiliOps untuk audit kepatuhan video kreator pra-tayang, rekonsiliasi komisi deterministik, dan kendali Human-in-the-Loop UMKM.",
 };
 
 export const viewport: Viewport = {
@@ -34,7 +34,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`;
+const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"||s==="light dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -48,7 +48,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <meta name="color-scheme" content="light dark" />
+        <meta name="color-scheme" content="dark" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
       </head>
       <body>

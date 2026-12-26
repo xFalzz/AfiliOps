@@ -1,5 +1,9 @@
 import { AfiliOpsDashboardApp } from "@/components/AfiliOpsDashboardApp";
+import { getInitialDashboardBootstrap } from "@/lib/bootstrap";
 
-export default function DashboardPage() {
-  return <AfiliOpsDashboardApp />;
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  const initialData = await getInitialDashboardBootstrap();
+  return <AfiliOpsDashboardApp initialData={initialData} />;
 }

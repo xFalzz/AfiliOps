@@ -13,9 +13,9 @@ interface PoliciesTabProps {
   readonly campaign: CampaignRecord;
   readonly exceptions: readonly BrandExceptionRecord[];
   readonly auditLogs: readonly AuditLogRecord[];
-  readonly themeSetting: "system" | "light" | "dark";
+  readonly themeSetting: "dark" | "light" | "system";
   readonly systemScheme: "light" | "dark";
-  readonly onChangeThemeSetting: (next: "system" | "light" | "dark") => void;
+  readonly onChangeThemeSetting: (next: "dark" | "light" | "system") => void;
   readonly onDataMutated: (toastMessage: string) => Promise<void>;
 }
 
@@ -106,17 +106,16 @@ export function PoliciesTab({
 
   return (
     <section className="stack-lg" aria-labelledby="policies-heading">
-      <div className="stack-sm">
+      <div className="stack-xs">
         <h1 id="policies-heading">Kebijakan Otonomi, Memori Brand &amp; Audit Log</h1>
-        <p className="muted">
-          Sesuaikan batas kewenangan agen AI secara transparan. Setiap perubahan kebijakan, override pengecualian, dan keputusan HITL tercatat permanen dengan opsi Rollback.
+        <p className="text-sm muted">
+          Kendalikan batas kewenangan agen AI secara transparan. Setiap perubahan kebijakan, override pengecualian, dan keputusan HITL tercatat permanen dengan tombol Rollback.
         </p>
       </div>
 
       <div className="split-even">
-        {/* Left: Autonomy Policy Sliders + 3-State Theme Selector */}
         <div className="stack-md">
-          <form className="surface-card stack-md" onSubmit={savePolicy}>
+          <form className="card stack-md" onSubmit={savePolicy}>
             <h2>Slider Kebijakan Otonomi Agen</h2>
 
             <div className="field-group">
@@ -188,7 +187,7 @@ export function PoliciesTab({
             <label
               htmlFor="chk-phase-a"
               className="row-wrap"
-              style={{ alignItems: "center", fontWeight: 600, fontSize: "0.875rem" }}
+              style={{ alignItems: "center", fontWeight: 600, fontSize: "0.84375rem" }}
             >
               <input
                 id="chk-phase-a"
@@ -209,20 +208,19 @@ export function PoliciesTab({
             </button>
           </form>
 
-          {/* 3-State Color Scheme Settings Surface (modern-web-guidance: dark-mode-toggle) */}
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <h2>Preferensi Tampilan (Tema)</h2>
-            <p className="text-sm muted">
-              Atur tema permanen untuk ruang kerja ini atau ikuti preferensi sistem perangkat Anda.
+            <p className="text-xs muted">
+              Tema bawaan adalah Gelap (Obsidian Command). Anda tetap bisa beralih ke Terang atau mengikuti Sistem kapan saja.
             </p>
-            <div className="filter-bar" role="radiogroup" aria-label="Pilih skema warna antarmuka">
+            <div className="segmented-group" role="radiogroup" aria-label="Pilih skema warna antarmuka">
               {[
+                { value: "dark" as const, label: "Gelap (Bawaan)" },
+                { value: "light" as const, label: "Terang" },
                 {
                   value: "system" as const,
-                  label: `Sistem (Saat ini ${systemScheme === "dark" ? "Gelap" : "Terang"})`,
+                  label: `Sistem (${systemScheme === "dark" ? "Gelap" : "Terang"})`,
                 },
-                { value: "light" as const, label: "Terang" },
-                { value: "dark" as const, label: "Gelap" },
               ].map((opt) => (
                 <button
                   key={opt.value}
@@ -239,25 +237,24 @@ export function PoliciesTab({
           </div>
         </div>
 
-        {/* Right: Brand Exception Memory + Immutable Audit Log */}
         <div className="stack-md">
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <h2>Brand Exception Memory ({exceptions.length})</h2>
-            <p className="text-sm muted">
-              Pola frasa yang disetujui manusia dibaca ulang oleh agen pada audit berikutnya agar tidak memicu false positive berulang.
+            <p className="text-xs muted">
+              Frasa yang disetujui manusia dibaca ulang oleh agen pada audit berikutnya agar menekan false positive.
             </p>
 
             {exceptions.length === 0 ? (
               <div className="empty-state">
-                <p className="muted">Belum ada pengecualian brand aktif.</p>
+                <p className="text-sm muted">Belum ada pengecualian brand aktif.</p>
               </div>
             ) : (
               <div className="stack-sm">
                 {exceptions.map((exc) => (
-                  <div key={exc.id} className="surface-subtle row-between">
-                    <div className="stack-sm" style={{ gap: "0.2rem" }}>
+                  <div key={exc.id} className="card-elevated row-between">
+                    <div className="stack-xs">
                       <div className="row-wrap">
-                        <span className="status-chip mono">{exc.ruleCode}</span>
+                        <span className="chip mono">{exc.ruleCode}</span>
                         <strong className="text-sm">&ldquo;{exc.exceptionPattern}&rdquo;</strong>
                       </div>
                       <span className="text-xs muted">{exc.rationale}</span>
@@ -330,18 +327,17 @@ export function PoliciesTab({
             </form>
           </div>
 
-          {/* Immutable Audit Log + Rollback */}
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <h2>Immutable Audit Log ({auditLogs.length})</h2>
             <div className="stack-sm">
               {auditLogs.slice(0, 12).map((log) => (
-                <div key={log.id} className="surface-subtle row-between">
-                  <div className="stack-sm" style={{ gap: "0.2rem", flex: "1 1 220px" }}>
+                <div key={log.id} className="card-elevated row-between">
+                  <div className="stack-xs" style={{ flex: "1 1 220px" }}>
                     <div className="row-wrap">
-                      <span className="status-chip mono">{log.actorType}</span>
+                      <span className="chip mono">{log.actorType}</span>
                       <span className="text-xs mono muted">{log.eventType}</span>
                     </div>
-                    <p className="text-sm">{log.summary}</p>
+                    <p className="text-xs text-secondary">{log.summary}</p>
                     <span className="text-xs mono muted">
                       {new Date(log.createdAt).toLocaleTimeString("id-ID")} · {log.actorId}
                     </span>
@@ -356,9 +352,7 @@ export function PoliciesTab({
                       {busyAuditId === log.id ? "Membatalkan..." : "Rollback"}
                     </button>
                   )}
-                  {log.rolledBack && (
-                    <span className="status-chip mono">Sudah Di-Rollback</span>
-                  )}
+                  {log.rolledBack && <span className="chip mono">Sudah Di-Rollback</span>}
                 </div>
               ))}
             </div>

@@ -55,7 +55,6 @@ export function ComplianceTab({
       ? guideState.data
       : null;
 
-  // Upload form state
   const [uploadHandle, setUploadHandle] = useState("@nadia.glow");
   const [uploadCaption, setUploadCaption] = useState(
     "Review GlowSerum Niacinamide 5% membantu mencerahkan kulit secara bertahap. Kode GLOW15 #ad",
@@ -163,10 +162,7 @@ export function ComplianceTab({
         formData.set("transcript", uploadTranscript);
         formData.set("durationSec", "15");
         formData.set("file", uploadFile);
-        res = await fetch("/api/submissions/upload", {
-          method: "POST",
-          body: formData,
-        });
+        res = await fetch("/api/submissions/upload", { method: "POST", body: formData });
       } else {
         res = await fetch("/api/submissions/upload", {
           method: "POST",
@@ -183,13 +179,11 @@ export function ComplianceTab({
       }
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Unggahan draf video ditolak.");
-      }
+      if (!res.ok) throw new Error(data.message || "Unggahan draf video ditolak.");
 
       const newSub = data.submission as SubmissionRecord;
       setUploadFile(null);
-      onSelectSubmission(newSub.id);
+      handleSelectSub(newSub.id);
       await onDataMutated(`Draf baru ${newSub.creatorHandle} v${newSub.version} tersimpan dan siap diaudit.`);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Gagal mengunggah draf.");
@@ -198,10 +192,9 @@ export function ComplianceTab({
     }
   }
 
-  async function testOversizedUploadError() {
+  async function testInvalidMagicBytes() {
     setUploadError(null);
-    const fakeHeader = new Uint8Array(64);
-    const invalidFile = new File([fakeHeader], "file-rusak-bukan-mp4.mp4", {
+    const invalidFile = new File([new Uint8Array(64)], "file-rusak-bukan-mp4.mp4", {
       type: "video/mp4",
     });
     const formData = new FormData();
@@ -239,15 +232,15 @@ export function ComplianceTab({
 
   const score = activeSubmission.complianceScore;
   const scoreClass =
-    score === null ? "" : score >= 90 ? "status-safe" : score >= 70 ? "status-hitl" : "status-crit";
+    score === null ? "" : score >= 90 ? "chip-safe" : score >= 70 ? "chip-hitl" : "chip-crit";
 
   return (
     <section className="stack-lg" aria-labelledby="compliance-heading">
       <div className="row-between">
-        <div className="stack-sm">
+        <div className="stack-xs">
           <h1 id="compliance-heading">Studio Audit Video Pra-Tayang (Fase A)</h1>
-          <p className="muted">
-            Evaluasi hibrida (Rulebook BPOM, semantik bahasa gaul, cek brief wajib, dan Brand Exception Memory) dengan jejak tool SSE live dan panduan edit Luna Studio.
+          <p className="text-sm muted">
+            Evaluasi hibrida (Rulebook BPOM, semantik bahasa gaul, cek brief wajib, dan Brand Exception Memory) dengan streaming SSE tool trace dan panduan Luna Studio.
           </p>
         </div>
         <div className="row-wrap">
@@ -257,20 +250,15 @@ export function ComplianceTab({
             onClick={runSseAudit}
             disabled={isAuditing}
           >
-            {isAuditing ? "Menjalankan Audit SSE..." : "Jalankan Audit AI (SSE Live)"}
+            {isAuditing ? "Streaming SSE Audit..." : "Jalankan Audit AI (SSE Live)"}
           </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => onNavigate("approvals")}
-          >
+          <button type="button" className="btn" onClick={() => onNavigate("approvals")}>
             Lihat Antrean HITL
           </button>
         </div>
       </div>
 
-      {/* Controls Strip: Sample Switcher & Rulebook Preset */}
-      <div className="surface-card row-between">
+      <div className="card row-between">
         <div className="field-group" style={{ minWidth: "240px", flex: "1 1 260px" }}>
           <label htmlFor="submission-select" className="field-label">
             Pilih Draf Video Kreator
@@ -284,8 +272,7 @@ export function ComplianceTab({
             {submissions.map((sub) => (
               <option key={sub.id} value={sub.id}>
                 {sub.creatorHandle} (v{sub.version}) | Skor:{" "}
-                {sub.complianceScore !== null ? `${sub.complianceScore}/100` : "Belum"} |{" "}
-                {sub.status}
+                {sub.complianceScore !== null ? `${sub.complianceScore}/100` : "Belum"} | {sub.status}
               </option>
             ))}
           </select>
@@ -321,14 +308,12 @@ export function ComplianceTab({
         </div>
       )}
 
-      {/* Main Studio Split */}
       <div className="split-studio">
-        {/* Left: Storyboard Player + Violations + Upload Form */}
         <div className="stack-md">
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <div className="row-between">
-              <h2>Pratinjau & Timeline Pelanggaran</h2>
-              <span className={`status-chip mono ${scoreClass}`}>
+              <h2>Pratinjau &amp; Timeline Pelanggaran</h2>
+              <span className={`chip mono ${scoreClass}`}>
                 Skor: {score !== null ? `${score}/100` : "Pending"}
               </span>
             </div>
@@ -339,12 +324,11 @@ export function ComplianceTab({
               onSeek={setCurrentSec}
             />
 
-            <div className="surface-subtle stack-sm">
+            <div className="card-elevated stack-xs">
               <span className="text-xs mono muted">CAPTION DRAF KREATOR</span>
               <p className="text-sm">{activeSubmission.caption}</p>
             </div>
 
-            {/* Interactive Violations List */}
             <div className="stack-sm">
               <h3>Temuan Kepatuhan ({activeSubmission.violations.length})</h3>
               {activeSubmission.violations.length === 0 ? (
@@ -355,7 +339,7 @@ export function ComplianceTab({
                 </div>
               ) : (
                 activeSubmission.violations.map((v) => (
-                  <div key={v.id} className="surface-subtle stack-sm">
+                  <div key={v.id} className="card-elevated stack-xs">
                     <div className="row-between">
                       <div className="row-wrap">
                         <button
@@ -366,22 +350,22 @@ export function ComplianceTab({
                           Lompat {v.timestampLabel}
                         </button>
                         <span
-                          className={`status-chip ${
-                            v.severity === "CRITICAL" ? "status-crit" : "status-hitl"
+                          className={`chip ${
+                            v.severity === "CRITICAL" ? "chip-crit" : "chip-hitl"
                           }`}
                         >
                           {v.severity} · {v.ruleCode}
                         </span>
-                        <span className="status-chip mono">{v.detectionSource}</span>
+                        <span className="chip mono">{v.detectionSource}</span>
                       </div>
                       <span className="text-xs mono muted">Potong: {v.suggestedCutRange}</span>
                     </div>
                     <p className="text-sm">
                       <strong>Kutipan:</strong> &ldquo;{v.violationQuote}&rdquo;
                     </p>
-                    <p className="text-sm muted">{v.reason}</p>
-                    <p className="text-sm">
-                      <strong>Saran Kalimat Aman:</strong> {v.safeSubtitleReplacement}
+                    <p className="text-xs muted">{v.reason}</p>
+                    <p className="text-xs" style={{ color: "var(--safe-fg)" }}>
+                      <strong>Saran Aman:</strong> {v.safeSubtitleReplacement}
                     </p>
                   </div>
                 ))
@@ -389,14 +373,13 @@ export function ComplianceTab({
             </div>
           </div>
 
-          {/* Upload New Draft Form (tests real API + magic-bytes / 12 MB guardrail) */}
-          <form className="surface-card stack-md" onSubmit={handleUploadSubmit}>
+          <form className="card stack-md" onSubmit={handleUploadSubmit}>
             <div className="row-between">
               <h2>Unggah Draf Baru / Revisi vNext</h2>
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={testOversizedUploadError}
+                onClick={testInvalidMagicBytes}
               >
                 Uji Validasi File Rusak
               </button>
@@ -462,32 +445,31 @@ export function ComplianceTab({
             </div>
 
             <div className="row-wrap">
-              <button type="submit" className="btn btn-primary" disabled={isUploading}>
+              <button type="submit" className="btn btn-brand" disabled={isUploading}>
                 {isUploading ? "Menyimpan Draf..." : "Simpan Draf vNext"}
               </button>
               <span className="text-xs muted">
-                File biner divalidasi dengan MP4/WebM magic bytes dan batas ketat 12 MB di server.
+                File biner diverifikasi via MP4/WebM magic bytes dan batas ketat 12 MB.
               </span>
             </div>
           </form>
         </div>
 
-        {/* Right: SSE Glass-Box Live Trace + Luna Studio CutFixDirective */}
         <div className="stack-md">
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <div className="row-between">
               <h2>Glass-Box Live Agent Trace</h2>
-              <span className="status-chip mono">
+              <span className="chip mono">
                 {isAuditing ? "Streaming SSE..." : `${liveTrace.length} langkah tool`}
               </span>
             </div>
-            <p className="text-sm muted">
-              Setiap pemanggilan tool agen dicatat berurutan beserta Tier otonomi, hash SHA-256 argumen, dan intersep Policy Gate.
+            <p className="text-xs muted">
+              Eksekusi tool calling agen dicatat lengkap beserta Tier otonomi, hash SHA-256 argumen, dan intersep Policy Gate.
             </p>
 
             {liveTrace.length === 0 ? (
               <div className="empty-state">
-                <p className="muted">
+                <p className="text-sm muted">
                   Klik &ldquo;Jalankan Audit AI (SSE Live)&rdquo; untuk melihat eksekusi tool calling agen secara langsung.
                 </p>
               </div>
@@ -496,7 +478,7 @@ export function ComplianceTab({
                 {liveTrace.map((entry) => (
                   <li
                     key={entry.id}
-                    className={`trace-item stack-sm ${
+                    className={`trace-item stack-xs ${
                       entry.executionStatus === "INTERCEPTED_HITL" ? "is-hitl" : ""
                     }`}
                   >
@@ -505,16 +487,16 @@ export function ComplianceTab({
                         #{entry.sequenceNo} {entry.toolName}
                       </span>
                       <span
-                        className={`status-chip mono ${
+                        className={`chip mono ${
                           entry.executionStatus === "INTERCEPTED_HITL"
-                            ? "status-hitl"
-                            : "status-safe"
+                            ? "chip-hitl"
+                            : "chip-safe"
                         }`}
                       >
                         {entry.tier} · {entry.executionStatus}
                       </span>
                     </div>
-                    <p className="text-sm">{entry.summary}</p>
+                    <p className="text-xs text-secondary">{entry.summary}</p>
                     <div className="row-between text-xs mono muted">
                       <span>SHA256: {entry.argsSha256.slice(0, 14)}</span>
                       <span>{entry.latencyMs} ms</span>
@@ -525,8 +507,7 @@ export function ComplianceTab({
             )}
           </div>
 
-          {/* Luna Companion Revision Guide & CutFixDirective */}
-          <div className="surface-card stack-md">
+          <div className="card stack-md">
             <div className="row-between">
               <h2>Panduan Edit Luna Studio (CutFixDirective)</h2>
               <button
@@ -538,27 +519,25 @@ export function ComplianceTab({
                 {copiedDirective ? "JSON Tersalin" : "Salin JSON Directive"}
               </button>
             </div>
-            <p className="text-sm muted">
-              Kontrak lintas-engine menuju <strong>BE-Local-Engine / Luna Local Studio</strong>: kreator cukup bisukan segmen terlarang dan pasang subtitle aman tanpa reshoot total.
+            <p className="text-xs muted">
+              Kontrak lintas-engine menuju <strong>BE-Local-Engine / Luna Local Studio</strong> untuk edit ringan tanpa reshoot total.
             </p>
 
             {guide ? (
               <>
                 <div className="row-wrap">
-                  <span className="status-chip mono">
-                    Mode: {guide.companionMode}
-                  </span>
-                  <span className="status-chip mono">
+                  <span className="chip mono">Mode: {guide.companionMode}</span>
+                  <span className="chip mono">
                     Operasi: {guide.cutFixDirective.operations.length}
                   </span>
                   <span
-                    className={`status-chip ${
-                      guide.cutFixDirective.approvedByHuman ? "status-safe" : "status-hitl"
+                    className={`chip ${
+                      guide.cutFixDirective.approvedByHuman ? "chip-safe" : "chip-hitl"
                     }`}
                   >
                     {guide.cutFixDirective.approvedByHuman
                       ? "Disetujui Manusia"
-                      : "Menunggu Persetujuan HITL"}
+                      : "Menunggu HITL"}
                   </span>
                 </div>
                 <pre className="code-block">

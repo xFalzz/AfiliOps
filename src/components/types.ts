@@ -77,6 +77,13 @@ export interface RevisionGuideDto {
   readonly cutFixDirective: CutFixDirective;
 }
 
+export interface SystemRuntimeStatus {
+  readonly aiProvider: "gemini" | "sandbox";
+  readonly model: string;
+  readonly liteModel: string;
+  readonly databaseMode: "postgresql-drizzle" | "sandbox-in-memory";
+}
+
 export interface DashboardBootstrapState {
   readonly campaign: CampaignRecord | null;
   readonly rulebooks: readonly RulebookSummaryDto[];
@@ -89,9 +96,17 @@ export interface DashboardBootstrapState {
   readonly exceptions: readonly BrandExceptionRecord[];
   readonly auditLogs: readonly AuditLogRecord[];
   readonly latestRun: AgentRunRecord | null;
+  readonly systemStatus: SystemRuntimeStatus;
 }
 
 export function formatRp(raw: string | number): string {
   const n = typeof raw === "number" ? raw : Number(raw || "0");
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
+}
+
+export function formatRpCompact(raw: string | number): string {
+  const n = typeof raw === "number" ? raw : Number(raw || "0");
+  if (n >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(2)} jt`;
+  if (n >= 1_000) return `Rp ${Math.round(n / 1_000)} rb`;
+  return `Rp ${Math.round(n)}`;
 }

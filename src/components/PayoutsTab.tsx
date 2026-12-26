@@ -19,10 +19,10 @@ interface PayoutsTabProps {
 }
 
 const STATUS_META: Record<PayoutStatus, { label: string; cls: string }> = {
-  AUTO_QUEUE_READY: { label: "Siap Auto-Queue", cls: "status-safe" },
-  WAITING_HUMAN_APPROVAL: { label: "Menunggu HITL", cls: "status-hitl" },
-  HELD_ANOMALY: { label: "Ditahan Anomali", cls: "status-crit" },
-  SETTLED: { label: "Dicairkan", cls: "status-safe" },
+  AUTO_QUEUE_READY: { label: "Siap Auto-Queue", cls: "chip-safe" },
+  WAITING_HUMAN_APPROVAL: { label: "Menunggu HITL", cls: "chip-hitl" },
+  HELD_ANOMALY: { label: "Ditahan Anomali", cls: "chip-crit" },
+  SETTLED: { label: "Dicairkan", cls: "chip-safe" },
 };
 
 export function PayoutsTab({
@@ -85,9 +85,7 @@ export function PayoutsTab({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "CSV Seller Center tidak valid.");
-      await onDataMutated(
-        `File CSV '${file.name}' berhasil direkonsiliasi secara deterministik.`,
-      );
+      await onDataMutated(`File CSV '${file.name}' berhasil direkonsiliasi secara deterministik.`);
     } catch (err) {
       setReconcileError(err instanceof Error ? err.message : "Gagal membaca CSV.");
     } finally {
@@ -99,12 +97,12 @@ export function PayoutsTab({
   return (
     <section className="stack-lg" aria-labelledby="payouts-heading">
       <div className="row-between">
-        <div className="stack-sm">
-          <h1 id="payouts-heading">Rekonsiliasi CSV & Escrow Komisi (Fase B)</h1>
-          <p className="muted">
+        <div className="stack-xs">
+          <h1 id="payouts-heading">Rekonsiliasi CSV &amp; Escrow Komisi (Fase B)</h1>
+          <p className="text-sm muted">
             Kalkulator BigInt murni tanpa aritmetika LLM. Ambang aktif: Auto-Queue maks{" "}
-            <strong className="mono">{formatRp(policy.maxAutoQueuePayoutIdr)}</strong>, batas retur{" "}
-            <strong className="mono">{policy.maxReturnRatePct}%</strong>.
+            <strong className="mono text-secondary">{formatRp(policy.maxAutoQueuePayoutIdr)}</strong>, batas retur{" "}
+            <strong className="mono text-secondary">{policy.maxReturnRatePct}%</strong>.
           </p>
         </div>
         <div className="row-wrap">
@@ -126,32 +124,35 @@ export function PayoutsTab({
         </div>
       </div>
 
-      {/* Focal Leakage Prevented Banner */}
       {summary && (
-        <div className="focal-banner" role="region" aria-label="Ringkasan kebocoran komisi yang dicegah">
-          <div className="stack-sm">
-            <span className="text-sm" style={{ fontWeight: 600, color: "var(--safe-fg)" }}>
-              TOTAL KEBOCORAN KOMISI YANG DICEGAH
+        <div className="hero-split" role="region" aria-label="Ringkasan proteksi dana komisi">
+          <div className="card stack-sm" style={{ borderColor: "var(--safe-border)" }}>
+            <span className="text-xs mono" style={{ color: "var(--safe-fg)", fontWeight: 700 }}>
+              TOTAL KEBOCORAN KOMISI DICEGAH
             </span>
-            <div className="focal-amount">{formatRp(summary.totalPreventedLeakageIdr)}</div>
-            <p className="text-sm">
-              Terdiri dari <strong className="mono">{formatRp(summary.directReturnDeductionsIdr)}</strong>{" "}
+            <div className="focal-money">{formatRp(summary.totalPreventedLeakageIdr)}</div>
+            <p className="text-sm muted">
+              <strong className="mono text-secondary">{formatRp(summary.directReturnDeductionsIdr)}</strong>{" "}
               potongan retur/batal otomatis ditambah{" "}
-              <strong className="mono">{formatRp(summary.heldEscrowIdr)}</strong> dana ditahan di escrow karena anomali &amp; konten Fase A belum lulus.
+              <strong className="mono text-secondary">{formatRp(summary.heldEscrowIdr)}</strong> escrow ditahan karena anomali &amp; konten Fase A belum lulus.
             </p>
           </div>
-          <div className="surface-card stack-sm">
+          <div className="card stack-sm">
             <div className="row-between text-sm">
               <span className="muted">Total Order Diproses</span>
               <strong className="mono">{summary.totalOrders} order</strong>
             </div>
             <div className="row-between text-sm">
               <span className="muted">Order Valid (COMPLETED)</span>
-              <strong className="mono">{summary.totalValidOrders} order</strong>
+              <strong className="mono" style={{ color: "var(--safe-fg)" }}>
+                {summary.totalValidOrders} order
+              </strong>
             </div>
             <div className="row-between text-sm">
               <span className="muted">Order Dibuang (Retur/Batal)</span>
-              <strong className="mono">{summary.totalDroppedOrders} order</strong>
+              <strong className="mono" style={{ color: "var(--crit-fg)" }}>
+                {summary.totalDroppedOrders} order
+              </strong>
             </div>
             <div className="row-between text-sm">
               <span className="muted">Total Net Payout Bersih</span>
@@ -167,15 +168,14 @@ export function PayoutsTab({
         </div>
       )}
 
-      {/* Upload Custom CSV + Search & Filter Toolbar */}
-      <div className="surface-card stack-md">
+      <div className="card stack-md">
         <div className="row-between">
-          <div className="filter-bar" role="group" aria-label="Filter status payout">
+          <div className="segmented-group" role="group" aria-label="Filter status payout">
             {[
               { id: "ALL", label: `Semua (${batches.length})` },
-              { id: "AUTO_QUEUE_READY", label: "Siap Auto-Queue" },
-              { id: "WAITING_HUMAN_APPROVAL", label: "Menunggu HITL" },
-              { id: "HELD_ANOMALY", label: "Ditahan Anomali" },
+              { id: "AUTO_QUEUE_READY", label: "Auto-Queue" },
+              { id: "WAITING_HUMAN_APPROVAL", label: "HITL" },
+              { id: "HELD_ANOMALY", label: "Anomali" },
               { id: "SETTLED", label: "Dicairkan" },
             ].map((item) => (
               <button
@@ -220,11 +220,10 @@ export function PayoutsTab({
           </div>
         </div>
 
-        {/* Responsive Container Table */}
         {filteredBatches.length === 0 ? (
           <div className="empty-state">
-            <h3>Tidak ada batch payout yang cocok dengan filter</h3>
-            <p className="muted">
+            <h3>Tidak ada batch payout yang cocok</h3>
+            <p className="text-sm muted">
               Ubah kata kunci pencarian atau tampilkan semua status payout.
             </p>
             <button
@@ -268,7 +267,7 @@ export function PayoutsTab({
                   return (
                     <tr key={batch.id}>
                       <th scope="row">
-                        <div className="stack-sm" style={{ gap: "0.15rem" }}>
+                        <div className="stack-xs">
                           <span className="mono">{batch.creatorHandle}</span>
                           <span className="text-xs muted">{batch.creatorTier}</span>
                           <span className="text-xs mono muted">
@@ -288,8 +287,8 @@ export function PayoutsTab({
                         {formatRp(batch.netPayoutIdr)}
                       </td>
                       <td>
-                        <div className="stack-sm" style={{ gap: "0.25rem" }}>
-                          <span className={`status-chip ${meta.cls}`}>{meta.label}</span>
+                        <div className="stack-xs">
+                          <span className={`chip ${meta.cls}`}>{meta.label}</span>
                           {batch.anomalies.map((a) => (
                             <span key={a.code} className="text-xs muted">
                               {a.code}: {a.message}

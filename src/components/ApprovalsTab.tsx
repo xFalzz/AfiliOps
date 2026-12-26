@@ -57,15 +57,10 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Gagal memproses keputusan HITL.");
-      }
+      if (!res.ok) throw new Error(data.message || "Gagal memproses keputusan HITL.");
 
       if (decision === "REJECT_WITH_FEEDBACK") {
-        setDraftEdits((prev) => ({
-          ...prev,
-          [approval.id]: data.approval.draftMessage,
-        }));
+        setDraftEdits((prev) => ({ ...prev, [approval.id]: data.approval.draftMessage }));
         setReplanOpenId(null);
         await onDataMutated(
           data.replanSummary ||
@@ -103,22 +98,22 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
   return (
     <section className="stack-lg" aria-labelledby="approvals-heading">
       <div className="row-between">
-        <div className="stack-sm">
+        <div className="stack-xs">
           <h1 id="approvals-heading">Antrean Persetujuan Human-in-the-Loop (HITL)</h1>
-          <p className="muted">
-            Seluruh aksi Tier 3 dicegat secara deterministik oleh Policy Gate di backend. Anda memegang keputusan akhir: Setujui, Override ke Memori Brand, atau Tolak untuk memicu Agent Re-Planning.
+          <p className="text-sm muted">
+            Seluruh aksi Tier 3 dicegat secara deterministik oleh Policy Gate. Setujui, Override ke Memori Brand, atau Tolak untuk memicu AI Re-Planning.
           </p>
         </div>
-        <div className="filter-bar" role="group" aria-label="Filter tipe antrean HITL">
+        <div className="segmented-group" role="group" aria-label="Filter tipe antrean HITL">
           {[
             { id: "ALL", label: `Semua (${pendingApprovals.length})` },
             {
               id: "CONTENT",
-              label: `Konten Fase A (${pendingApprovals.filter((a) => a.type === "CONTENT").length})`,
+              label: `Konten (${pendingApprovals.filter((a) => a.type === "CONTENT").length})`,
             },
             {
               id: "PAYOUT",
-              label: `Payout Fase B (${pendingApprovals.filter((a) => a.type === "PAYOUT").length})`,
+              label: `Payout (${pendingApprovals.filter((a) => a.type === "PAYOUT").length})`,
             },
           ].map((f) => (
             <button
@@ -143,8 +138,8 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
       {filteredPending.length === 0 ? (
         <div className="empty-state">
           <h2>Antrean HITL bersih</h2>
-          <p className="muted">
-            Tidak ada aksi krusial yang menunggu persetujuan pada filter ini. Anda dapat menguji audit ulang di Fase A atau reset sandbox di Dashboard Utama.
+          <p className="text-sm muted">
+            Tidak ada aksi krusial yang menunggu persetujuan pada filter ini.
           </p>
         </div>
       ) : (
@@ -154,19 +149,19 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
             const isReplanOpen = replanOpenId === card.id;
             const isBusy = busyId === card.id;
             return (
-              <article key={card.id} className="surface-card stack-md">
+              <article key={card.id} className="card stack-md">
                 <div className="row-between">
                   <div className="row-wrap">
-                    <span className="status-chip status-hitl">{card.gateType}</span>
-                    <span className="status-chip mono">{card.toolName}</span>
-                    <span className="status-chip mono">Iterasi #{card.iteration}</span>
+                    <span className="chip chip-hitl">{card.gateType}</span>
+                    <span className="chip mono">{card.toolName}</span>
+                    <span className="chip mono">Iterasi #{card.iteration}</span>
                   </div>
                   <span className="mono text-xs muted">
                     IDEMP: {card.idempotencyKey.slice(0, 18)}
                   </span>
                 </div>
 
-                <div className="stack-sm">
+                <div className="stack-xs">
                   <h2>{card.title}</h2>
                   <p className="text-sm" style={{ color: "var(--crit-fg)", fontWeight: 600 }}>
                     {card.riskSummary}
@@ -175,11 +170,11 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                 </div>
 
                 <div className="split-even">
-                  <div className="surface-subtle stack-sm">
+                  <div className="card-elevated stack-xs">
                     <span className="text-xs mono muted">SEBELUM TINDAKAN</span>
                     <strong className="text-sm">{card.beforeLabel}</strong>
                   </div>
-                  <div className="surface-subtle stack-sm">
+                  <div className="card-elevated stack-xs">
                     <span className="text-xs mono muted">SESUDAH TINDAKAN</span>
                     <strong className="text-sm" style={{ color: "var(--safe-fg)" }}>
                       {card.afterLabel}
@@ -202,7 +197,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                 </div>
 
                 {card.cutFixDirective && (
-                  <details className="surface-subtle">
+                  <details className="card-elevated">
                     <summary className="text-sm" style={{ fontWeight: 600 }}>
                       Pratinjau CutFixDirective ({card.cutFixDirective.operations.length} operasi Luna Studio)
                     </summary>
@@ -241,7 +236,7 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                 </div>
 
                 {isReplanOpen && (
-                  <div className="surface-subtle stack-sm">
+                  <div className="card-elevated stack-sm">
                     <label htmlFor={`replan-${card.id}`} className="field-label">
                       Arahan Koreksi Baru untuk Agent Re-Planning (Iterasi #{card.iteration + 1})
                     </label>
@@ -282,23 +277,22 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
       )}
 
       {decidedApprovals.length > 0 && (
-        <div className="surface-card stack-sm">
+        <div className="card stack-sm">
           <h2>Riwayat Keputusan Sesi Ini ({decidedApprovals.length})</h2>
           {decidedApprovals.map((item) => (
-            <div key={item.id} className="surface-subtle row-between">
-              <div className="stack-sm" style={{ gap: "0.2rem" }}>
-                <strong>{item.title}</strong>
+            <div key={item.id} className="card-elevated row-between">
+              <div className="stack-xs">
+                <strong className="text-sm">{item.title}</strong>
                 <span className="text-xs muted">
                   Diputuskan oleh {item.decidedBy} · Iterasi #{item.iteration}
                 </span>
               </div>
-              <span className="status-chip status-safe">{item.status}</span>
+              <span className="chip chip-safe">{item.status}</span>
             </div>
           ))}
         </div>
       )}
 
-      {/* Native <dialog> Confirmation (no role="dialog" / aria-modal per modern-web-guidance) */}
       <dialog
         ref={dialogRef}
         className="confirm-dialog"
@@ -313,11 +307,11 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                 Anda akan menyetujui dan mengeksekusi:{" "}
                 <strong>{confirmTarget.title}</strong>.
               </p>
-              <div className="surface-subtle text-xs mono">
+              <div className="card-elevated text-xs mono">
                 Tool: {confirmTarget.toolName} · IDEMP: {confirmTarget.idempotencyKey.slice(0, 18)}
               </div>
               <p className="text-xs muted">
-                Aksi ini dicatat di Immutable Audit Log dan tetap menyediakan tombol Rollback jika perlu dibatalkan.
+                Aksi dicatat di Immutable Audit Log dan tetap menyediakan tombol Rollback.
               </p>
             </div>
           )}
