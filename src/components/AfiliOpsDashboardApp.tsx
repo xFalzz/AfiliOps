@@ -15,7 +15,19 @@ import { DeveloperConsoleTab } from "./DeveloperConsoleTab";
 import { ExecutiveOverview } from "./ExecutiveOverview";
 import { PayoutsTab } from "./PayoutsTab";
 import { PoliciesTab } from "./PoliciesTab";
+import { QuickGuideDialog } from "./QuickGuideDialog";
 import type { DashboardBootstrapState } from "./types";
+
+const ROLE_QUICK_HINT: Readonly<Record<AppRole, string>> = {
+  creator:
+    "Portal Clipper & Afiliator: pantau status klip video, panduan revisi per detik, dan estimasi komisi bersih.",
+  admin:
+    "Portal Admin Operasional: jalankan pemeriksaan AI klip, proses persetujuan revisi (HITL), dan rekonsiliasi order CSV.",
+  owner:
+    "Portal Pemilik Brand: pantau dana terlindungi dari retur, setujui pencairan besar, dan atur batas otomatisasi.",
+  developer:
+    "Portal Developer & Teknis: pantau live tool calling SSE, sinkronisasi 9 tabel Supabase, dan koneksi BE-Local-Engine.",
+};
 
 interface AfiliOpsDashboardAppProps {
   readonly initialData: DashboardBootstrapState;
@@ -149,6 +161,8 @@ export function AfiliOpsDashboardApp({
     initialData.submissions[0]?.id ?? "",
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [showOrientationBar, setShowOrientationBar] = useState(true);
   const [globalQuery, setGlobalQuery] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
@@ -192,6 +206,25 @@ export function AfiliOpsDashboardApp({
     setRole(nextRole);
     const defaultSec = ROLE_PROFILES[nextRole].navItems[0]?.id ?? "overview";
     setActiveSection(defaultSec);
+    setMobileMenuOpen(false);
+    setGlobalQuery("");
+    if (typeof window !== "undefined") {
+      try {
+        window.history.replaceState(null, "", ROLE_PROFILES[nextRole].routePath);
+      } catch {
+        // Ignore history restriction
+      }
+    }
+  }
+
+  function jumpToRoleAndSection(
+    nextRole: AppRole,
+    section: WorkspaceSection,
+    submissionId?: string,
+  ) {
+    setRole(nextRole);
+    setActiveSection(section);
+    if (submissionId) setSelectedSubmissionId(submissionId);
     setMobileMenuOpen(false);
     setGlobalQuery("");
     if (typeof window !== "undefined") {
@@ -600,7 +633,7 @@ export function AfiliOpsDashboardApp({
           </div>
 
           <div className="topbar-right">
-            {/* Fitonist-inspired Floating Top Pill Role Bar */}
+            {/* Floating Top Pill Role Bar */}
             <div className="role-pill-bar" role="group" aria-label="Beralih portal peran">
               {ROLE_ORDER.map((r) => (
                 <button
@@ -608,12 +641,22 @@ export function AfiliOpsDashboardApp({
                   type="button"
                   className="role-pill-item"
                   aria-pressed={role === r}
+                  title={ROLE_QUICK_HINT[r]}
                   onClick={() => switchRole(r)}
                 >
                   {ROLE_PROFILES[r].shortLabel}
                 </button>
               ))}
             </div>
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setGuideOpen(true)}
+              aria-label="Buka panduan cepat dan tur demo 3 menit"
+            >
+              <span>Panduan</span>
+            </button>
 
             <button
               type="button"
@@ -631,6 +674,32 @@ export function AfiliOpsDashboardApp({
         </header>
 
         <main id="main-content" className="app-main">
+          {showOrientationBar && (
+            <div className="orientation-bar" role="region" aria-label="Orientasi portal aktif">
+              <div className="orientation-bar-copy">
+                <span className="chip mono">{profile.routePath}</span>
+                <span className="text-xs text-secondary">{ROLE_QUICK_HINT[role]}</span>
+              </div>
+              <div className="row-wrap">
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => setGuideOpen(true)}
+                >
+                  Tur Juri (3 Menit)
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  aria-label="Sembunyikan bilah panduan singkat"
+                  onClick={() => setShowOrientationBar(false)}
+                >
+                  Sembunyikan
+                </button>
+              </div>
+            </div>
+          )}
+
           {toast && (
             <div
               className="alert-box alert-safe"
@@ -716,48 +785,69 @@ export function AfiliOpsDashboardApp({
 
           {/* FINANCE & PAYOUTS (Admin & Owner) */}
           {role !== "creator" && activeSection === "finance" && state.campaign && (
-            <PayoutsTab
-              campaignId={state.campaign.id}
-              policy={state.campaign.autonomyPolicy}
-              batches={state.batches}
-              summary={state.payoutSummary}
-              onDataMutated={handleDataMutated}
-              onNavigate={navigateTo}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <PayoutsTab
+                campaignId={state.campaign.id}
+                policy={state.campaign.autonomyPolicy}
+                batches={state.batches}
+                summary={state.payoutSummary}
+                onDataMutated={handleDataMutated}
+                onNavigate={navigateTo}
+              />
+            </div>
           )}
 
           {/* APPROVAL CENTER (Admin & Owner) */}
           {activeSection === "approvals" && (
-            <ApprovalsTab approvals={state.approvals} onDataMutated={handleDataMutated} />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <ApprovalsTab approvals={state.approvals} onDataMutated={handleDataMutated} />
+            </div>
           )}
 
           {/* GOVERNANCE & AUDIT (Owner & Developer) */}
           {activeSection === "governance" && state.campaign && (
-            <PoliciesTab
-              campaign={state.campaign}
-              exceptions={state.exceptions}
-              auditLogs={state.auditLogs}
-              themeSetting={themeSetting}
-              systemScheme={systemScheme}
-              onChangeThemeSetting={handleSettingsThemeChange}
-              onDataMutated={handleDataMutated}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <PoliciesTab
+                campaign={state.campaign}
+                exceptions={state.exceptions}
+                auditLogs={state.auditLogs}
+                themeSetting={themeSetting}
+                systemScheme={systemScheme}
+                onChangeThemeSetting={handleSettingsThemeChange}
+                onDataMutated={handleDataMutated}
+              />
+            </div>
           )}
 
           {/* DEVELOPER CONSOLE (Developer Only) */}
           {activeSection === "developer" && state.campaign && (
-            <DeveloperConsoleTab
-              systemStatus={state.systemStatus}
-              companion={state.companion}
-              submissions={state.submissions}
-              latestRun={state.latestRun}
-              campaignId={state.campaign.id}
-              isResetting={isResetting}
-              onResetAndSeedSupabase={() => void handleResetAndSeed()}
-              onDataMutated={handleDataMutated}
-            />
+            <div key={`${role}-${activeSection}`} className="section-enter">
+              <DeveloperConsoleTab
+                systemStatus={state.systemStatus}
+                companion={state.companion}
+                submissions={state.submissions}
+                latestRun={state.latestRun}
+                campaignId={state.campaign.id}
+                isResetting={isResetting}
+                onResetAndSeedSupabase={() => void handleResetAndSeed()}
+                onDataMutated={handleDataMutated}
+              />
+            </div>
           )}
         </main>
+
+        <QuickGuideDialog
+          open={guideOpen}
+          currentRole={role}
+          pendingApprovalsCount={pendingApprovalsCount}
+          totalSubmissionsCount={state.submissions.length}
+          companion={state.companion}
+          defaultSubmissionId={state.submissions[0]?.id}
+          isResetting={isResetting}
+          onClose={() => setGuideOpen(false)}
+          onJumpTo={jumpToRoleAndSection}
+          onResetDemo={() => void handleResetAndSeed()}
+        />
 
         <footer className="site-footer">
           <div className="footer-inner">

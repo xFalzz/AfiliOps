@@ -207,16 +207,16 @@ export function DeveloperConsoleTab({
           <span className="chip chip-safe mono">Drizzle ORM · 9 Tabel</span>
         </div>
         <div className="kpi-card">
-          <span className="text-xs muted">Engine 3 (Luna Studio)</span>
+          <span className="text-xs muted">Bridge BE Local &amp; Luna</span>
           <strong className="mono text-sm">
-            {companion?.available ? "Local Companion :8000" : "Cloud Fallback Mode"}
+            {companion?.available ? companion.engineName : "Mode Mandiri (Handoff JSON)"}
           </strong>
           <span className="chip mono">{companion?.mode ?? "cloud-sandbox"}</span>
         </div>
         <div className="kpi-card">
           <span className="text-xs muted">Kontrak API &amp; Evaluasi</span>
-          <strong className="mono text-sm">20 Rute /api/*</strong>
-          <span className="chip chip-safe mono">35/35 Vitest Pass</span>
+          <strong className="mono text-sm">22 Rute /api/*</strong>
+          <span className="chip chip-safe mono">37/37 Vitest Pass</span>
         </div>
       </div>
 

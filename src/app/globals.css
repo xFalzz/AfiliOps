@@ -1128,7 +1128,8 @@ p {
 .filter-pill:hover { color: var(--ink-primary); }
 
 .filter-pill[aria-pressed="true"],
-.filter-pill[aria-checked="true"] {
+.filter-pill[aria-checked="true"],
+.filter-pill[aria-selected="true"] {
   background: var(--brand-fill);
   color: var(--on-brand-fill);
   border-color: var(--brand-fill);
@@ -1418,6 +1419,51 @@ dialog.confirm-dialog {
   background: var(--bg-surface);
   color: var(--ink-primary);
   box-shadow: var(--shadow-dialog);
+}
+
+dialog.guide-dialog {
+  inline-size: min(94dvw, 48rem);
+  max-block-size: 88dvh;
+  overflow: auto;
+}
+
+.guide-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* Slim Dismissible Orientation Bar */
+.orientation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  margin-block-end: 1.1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.orientation-bar-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.hitl-legend {
+  padding: 0.6rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.75rem;
+  color: var(--ink-muted);
 }
 
 dialog.confirm-dialog:modal { overscroll-behavior: contain; }

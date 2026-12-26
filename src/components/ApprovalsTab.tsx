@@ -194,6 +194,10 @@ export function ApprovalsTab({ approvals, onDataMutated }: ApprovalsTabProps) {
                   />
                 </div>
 
+                <div className="hitl-legend">
+                  <strong>Pilihan Keputusan:</strong> <em>Setujui &amp; Jalankan</em> mengeksekusi tindakan secara resmi · <em>Izinkan &amp; Simpan Pengecualian</em> meloloskan &amp; mengajarkan aturan baru ke Memori Brand · <em>Minta AI Susun Ulang</em> memicu Re-Plan draf baru sesuai arahan Anda.
+                </div>
+
                 <div className="row-wrap">
                   <button
                     type="button"
