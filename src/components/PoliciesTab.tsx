@@ -1,28 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import type {
-  AuditLogRecord,
-  AutonomyPolicy,
-  BrandExceptionRecord,
-  CampaignRecord,
-} from "@/db/types";
+import type { AutonomyPolicy, BrandExceptionRecord, CampaignRecord } from "@/db/types";
+import { labelRuleCode } from "@/lib/labels";
+import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import { formatRp } from "./types";
 
 interface PoliciesTabProps {
   readonly campaign: CampaignRecord;
   readonly exceptions: readonly BrandExceptionRecord[];
-  readonly auditLogs: readonly AuditLogRecord[];
-  readonly themeSetting: "dark" | "light" | "system";
+  readonly themeSetting: "system" | "light" | "dark";
   readonly systemScheme: "light" | "dark";
-  readonly onChangeThemeSetting: (next: "dark" | "light" | "system") => void;
+  readonly onChangeThemeSetting: (next: "system" | "light" | "dark") => void;
   readonly onDataMutated: (toastMessage: string) => Promise<void>;
 }
 
 export function PoliciesTab({
   campaign,
   exceptions,
-  auditLogs,
   themeSetting,
   systemScheme,
   onChangeThemeSetting,
@@ -30,16 +25,17 @@ export function PoliciesTab({
 }: PoliciesTabProps) {
   const [policy, setPolicy] = useState<AutonomyPolicy>(campaign.autonomyPolicy);
   const [isSavingPolicy, setIsSavingPolicy] = useState(false);
+  const [policyError, setPolicyError] = useState<string | null>(null);
 
   const [newRuleCode, setNewRuleCode] = useState("SEMANTIC_HYPERBOLE_FILTER");
   const [newPattern, setNewPattern] = useState("");
   const [newRationale, setNewRationale] = useState("");
   const [excError, setExcError] = useState<string | null>(null);
   const [isAddingExc, setIsAddingExc] = useState(false);
-  const [busyAuditId, setBusyAuditId] = useState<string | null>(null);
 
   async function savePolicy(e: React.FormEvent) {
     e.preventDefault();
+    setPolicyError(null);
     setIsSavingPolicy(true);
     try {
       const res = await fetch(`/api/campaigns/${campaign.id}/policy`, {
@@ -47,10 +43,13 @@ export function PoliciesTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(policy),
       });
-      if (!res.ok) throw new Error("Gagal menyimpan pengaturan kebijakan.");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Gagal menyimpan pengaturan.");
       await onDataMutated(
-        "Kebijakan otomatisasi diperbarui dan status antrean pencairan langsung disesuaikan.",
+        "Pengaturan aturan brand diperbarui dan status komisi otomatis disesuaikan.",
       );
+    } catch (err) {
+      setPolicyError(err instanceof Error ? err.message : "Gagal menyimpan pengaturan.");
     } finally {
       setIsSavingPolicy(false);
     }
@@ -72,10 +71,10 @@ export function PoliciesTab({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Gagal menambah daftar pengecualian.");
+      if (!res.ok) throw new Error(data.message || "Gagal menambahkan pengecualian.");
       setNewPattern("");
       setNewRationale("");
-      await onDataMutated("Pengecualian aturan brand baru telah aktif.");
+      await onDataMutated("Pengecualian kalimat brand berhasil disimpan.");
     } catch (err) {
       setExcError(err instanceof Error ? err.message : "Gagal menyimpan pengecualian.");
     } finally {
@@ -88,272 +87,255 @@ export function PoliciesTab({
       method: "DELETE",
     });
     if (res.ok) {
-      await onDataMutated("Pengecualian aturan dicabut dan tercatat di Riwayat Audit.");
-    }
-  }
-
-  async function triggerRollback(auditId: string) {
-    setBusyAuditId(auditId);
-    try {
-      const res = await fetch(`/api/approvals/${auditId}/rollback`, { method: "POST" });
-      if (res.ok) {
-        await onDataMutated("Pembatalan berhasil: status dikembalikan ke kondisi sebelumnya.");
-      }
-    } finally {
-      setBusyAuditId(null);
+      await onDataMutated("Pengecualian kalimat dicabut dari aturan aktif.");
     }
   }
 
   return (
-    <section className="stack-lg" aria-labelledby="governance-heading">
-      <div className="stack-xs">
-        <h1 id="governance-heading">Kebijakan Otomatisasi &amp; Riwayat Audit</h1>
-        <p className="text-sm muted">
-          Atur ambang batas persetujuan otomatis untuk review klip dan pencairan komisi, kelola pengecualian kalimat brand, serta pantau seluruh riwayat keputusan.
-        </p>
+    <section className="dashboard-split-even" aria-label="Aturan dan preferensi brand">
+      {/* Left: Threshold Sliders & Appearance */}
+      <div className="stack-md">
+        <form className="surface-card stack-md" onSubmit={savePolicy}>
+          <div className="stack-xs">
+            <h2>Batas Persetujuan Otomatis</h2>
+            <p className="text-sm muted">
+              Tentukan kapan video boleh langsung lolos dan kapan pembayaran komisi membutuhkan
+              persetujuan Anda terlebih dahulu.
+            </p>
+          </div>
+
+          {policyError && (
+            <div className="alert-box alert-error" role="alert">
+              <span>{policyError}</span>
+            </div>
+          )}
+
+          <div className="field-group">
+            <div className="row-between">
+              <label htmlFor="slider-score" className="field-label">
+                Skor Minimum Video Lolos Otomatis
+              </label>
+              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                {policy.minAutoApproveScore} / 100
+              </span>
+            </div>
+            <input
+              id="slider-score"
+              type="range"
+              min={70}
+              max={100}
+              step={1}
+              value={policy.minAutoApproveScore}
+              onChange={(e) =>
+                setPolicy((p) => ({ ...p, minAutoApproveScore: Number(e.target.value) }))
+              }
+            />
+          </div>
+
+          <div className="field-group">
+            <div className="row-between">
+              <label htmlFor="slider-payout" className="field-label">
+                Batas Maksimal Pembayaran Otomatis
+              </label>
+              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                {formatRp(policy.maxAutoQueuePayoutIdr)}
+              </span>
+            </div>
+            <input
+              id="slider-payout"
+              type="range"
+              min={100_000}
+              max={5_000_000}
+              step={100_000}
+              value={policy.maxAutoQueuePayoutIdr}
+              onChange={(e) =>
+                setPolicy((p) => ({ ...p, maxAutoQueuePayoutIdr: Number(e.target.value) }))
+              }
+            />
+          </div>
+
+          <div className="field-group">
+            <div className="row-between">
+              <label htmlFor="slider-return" className="field-label">
+                Batas Maksimal Tingkat Retur
+              </label>
+              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                {policy.maxReturnRatePct}%
+              </span>
+            </div>
+            <input
+              id="slider-return"
+              type="range"
+              min={5}
+              max={50}
+              step={1}
+              value={policy.maxReturnRatePct}
+              onChange={(e) =>
+                setPolicy((p) => ({ ...p, maxReturnRatePct: Number(e.target.value) }))
+              }
+            />
+          </div>
+
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={policy.requireApprovedPhaseAForPayout}
+              onChange={(e) =>
+                setPolicy((p) => ({ ...p, requireApprovedPhaseAForPayout: e.target.checked }))
+              }
+            />
+            <span className="text-sm">
+              Pastikan video sudah disetujui sebelum komisi kreator boleh dicairkan
+            </span>
+          </label>
+
+          <div className="surface-subtle stack-xs">
+            <strong className="text-xs">Ringkasan Dampak Pengaturan</strong>
+            <p className="text-xs muted">
+              Video dengan skor <strong>&ge; {policy.minAutoApproveScore}</strong> lolos otomatis.
+              Pencairan hingga <strong>{formatRp(policy.maxAutoQueuePayoutIdr)}</strong> siap antre
+              cair selama retur <strong>&le; {policy.maxReturnRatePct}%</strong>
+              {policy.requireApprovedPhaseAForPayout
+                ? " dan video sudah lolos pemeriksaan."
+                : "."}
+            </p>
+            <p className="text-xs muted">
+              <strong>Standar Produk Aktif:</strong> {getRulebookPreset(campaign.rulebookPreset).name}
+            </p>
+          </div>
+
+          <button type="submit" className="btn btn-brand" disabled={isSavingPolicy}>
+            {isSavingPolicy ? "Menyimpan..." : "Simpan Pengaturan"}
+          </button>
+        </form>
+
+        <div className="surface-card stack-sm">
+          <h2>Tampilan Layar</h2>
+          <p className="text-sm muted">
+            Tema perangkat Anda saat ini: <strong>{systemScheme === "dark" ? "Gelap" : "Terang"}</strong>.
+          </p>
+          <div className="filter-bar" role="radiogroup" aria-label="Pilihan tema tampilan">
+            {(
+              [
+                { id: "system", label: "Ikuti Perangkat" },
+                { id: "light", label: "Terang" },
+                { id: "dark", label: "Gelap" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="radio"
+                className="filter-pill"
+                aria-checked={themeSetting === opt.id}
+                onClick={() => onChangeThemeSetting(opt.id)}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="split-even">
-        <div className="stack-md">
-          <form className="card stack-md" onSubmit={savePolicy}>
-            <h2>Batas Persetujuan Otomatis</h2>
+      {/* Right: Brand Phrase Exceptions */}
+      <div className="surface-card stack-md">
+        <div className="stack-xs">
+          <h2>Daftar Pengecualian Kalimat ({exceptions.length})</h2>
+          <p className="text-sm muted">
+            Tambahkan ungkapan tertentu (minimal 6 huruf) yang memang diizinkan brand Anda agar
+            tidak dianggap sebagai pelanggaran pada pemeriksaan video berikutnya.
+          </p>
+        </div>
 
-            <div className="field-group">
-              <div className="row-between">
-                <label htmlFor="slider-score" className="field-label">
-                  Skor Minimum Lolos Review Otomatis
-                </label>
-                <span className="mono" style={{ fontWeight: 600 }}>
-                  {policy.minAutoApproveScore} / 100
-                </span>
-              </div>
-              <input
-                id="slider-score"
-                type="range"
-                min={70}
-                max={100}
-                step={1}
-                value={policy.minAutoApproveScore}
-                onChange={(e) =>
-                  setPolicy((p) => ({ ...p, minAutoApproveScore: Number(e.target.value) }))
-                }
-              />
+        <form className="surface-subtle stack-sm" onSubmit={addException}>
+          {excError && (
+            <div className="alert-box alert-error" role="alert">
+              <span>{excError}</span>
             </div>
+          )}
 
-            <div className="field-group">
-              <div className="row-between">
-                <label htmlFor="slider-payout" className="field-label">
-                  Batas Nominal Pencairan Tanpa Persetujuan Manual
-                </label>
-                <span className="mono" style={{ fontWeight: 600 }}>
-                  {formatRp(policy.maxAutoQueuePayoutIdr)}
-                </span>
-              </div>
-              <input
-                id="slider-payout"
-                type="range"
-                min={100000}
-                max={2000000}
-                step={50000}
-                value={policy.maxAutoQueuePayoutIdr}
-                onChange={(e) =>
-                  setPolicy((p) => ({ ...p, maxAutoQueuePayoutIdr: Number(e.target.value) }))
-                }
-              />
-            </div>
-
-            <div className="field-group">
-              <div className="row-between">
-                <label htmlFor="slider-return" className="field-label">
-                  Ambang Peringatan Rasio Retur
-                </label>
-                <span className="mono" style={{ fontWeight: 600 }}>
-                  {policy.maxReturnRatePct}%
-                </span>
-              </div>
-              <input
-                id="slider-return"
-                type="range"
-                min={5}
-                max={50}
-                step={1}
-                value={policy.maxReturnRatePct}
-                onChange={(e) =>
-                  setPolicy((p) => ({ ...p, maxReturnRatePct: Number(e.target.value) }))
-                }
-              />
-            </div>
-
-            <label
-              htmlFor="chk-phase-a"
-              className="row-wrap"
-              style={{ alignItems: "center", fontWeight: 600, fontSize: "0.84375rem" }}
-            >
-              <input
-                id="chk-phase-a"
-                type="checkbox"
-                checked={policy.requireApprovedPhaseAForPayout}
-                onChange={(e) =>
-                  setPolicy((p) => ({
-                    ...p,
-                    requireApprovedPhaseAForPayout: e.target.checked,
-                  }))
-                }
-              />
-              <span>Wajibkan klip kreator lolos review sebelum pencairan komisi</span>
+          <div className="field-group">
+            <label htmlFor="exc-rule" className="field-label">
+              Jenis Aturan yang Dikecualikan
             </label>
+            <select
+              id="exc-rule"
+              className="select"
+              value={newRuleCode}
+              onChange={(e) => setNewRuleCode(e.target.value)}
+            >
+              <option value="SEMANTIC_HYPERBOLE_FILTER">Hiperbola &amp; Bahasa Gaul</option>
+              <option value="BPOM_OVERCLAIM_PERMANENT">Klaim Hasil Instan / Permanen</option>
+              <option value="BPOM_MEDICAL_CLAIM">Klaim Medis / Penyakit</option>
+              <option value="ANY">Semua Aturan Produk</option>
+            </select>
+          </div>
 
-            <button type="submit" className="btn btn-emerald" disabled={isSavingPolicy}>
-              {isSavingPolicy ? "Menyimpan..." : "Simpan Pengaturan"}
-            </button>
-          </form>
+          <div className="field-group">
+            <label htmlFor="exc-pattern" className="field-label">
+              Kalimat yang Diizinkan (minimal 6 huruf)
+            </label>
+            <input
+              id="exc-pattern"
+              type="text"
+              className="input"
+              placeholder="Contoh: terasa sejuk di kulit"
+              value={newPattern}
+              onChange={(e) => setNewPattern(e.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
 
-          <div className="card stack-md">
-            <h2>Preferensi Tampilan</h2>
-            <p className="text-xs muted">
-              Pilih mode warna yang paling nyaman untuk ruang kerja Anda.
-            </p>
-            <div className="segmented-group" role="radiogroup" aria-label="Pilih mode tampilan">
-              {[
-                { value: "dark" as const, label: "Gelap" },
-                { value: "light" as const, label: "Terang" },
-                {
-                  value: "system" as const,
-                  label: `Sistem (${systemScheme === "dark" ? "Gelap" : "Terang"})`,
-                },
-              ].map((opt) => (
+          <div className="field-group">
+            <label htmlFor="exc-rationale" className="field-label">
+              Alasan Diizinkan
+            </label>
+            <input
+              id="exc-rationale"
+              type="text"
+              className="input"
+              placeholder="Contoh: Sesuai gaya penyampaian kampanye ini"
+              value={newRationale}
+              onChange={(e) => setNewRationale(e.target.value)}
+              minLength={6}
+              required
+            />
+          </div>
+
+          <button type="submit" className="btn btn-brand btn-sm" disabled={isAddingExc}>
+            {isAddingExc ? "Menyimpan..." : "Tambah Pengecualian"}
+          </button>
+        </form>
+
+        {exceptions.length === 0 ? (
+          <p className="text-sm muted">
+            Belum ada pengecualian kalimat aktif pada kampanye ini.
+          </p>
+        ) : (
+          <div className="divider-list">
+            {exceptions.map((exc) => (
+              <div key={exc.id} className="divider-item row-between">
+                <div className="stack-xs">
+                  <div className="row-wrap">
+                    <span className="status-chip">{labelRuleCode(exc.ruleCode)}</span>
+                    <strong className="text-sm">&ldquo;{exc.exceptionPattern}&rdquo;</strong>
+                  </div>
+                  <p className="text-xs muted">
+                    {exc.rationale} · dicatat oleh {exc.approvedBy}
+                  </p>
+                </div>
                 <button
-                  key={opt.value}
                   type="button"
-                  role="radio"
-                  aria-checked={themeSetting === opt.value}
-                  className="filter-pill"
-                  onClick={() => onChangeThemeSetting(opt.value)}
+                  className="btn btn-danger btn-sm"
+                  onClick={() => void revokeException(exc.id)}
                 >
-                  {opt.label}
+                  Hapus
                 </button>
-              ))}
-            </div>
+              </div>
+            ))}
           </div>
-        </div>
-
-        <div className="stack-md">
-          <div className="card stack-md">
-            <h2>Daftar Pengecualian Kalimat Brand ({exceptions.length})</h2>
-            <p className="text-xs muted">
-              Frasa yang diizinkan di sini akan otomatis dikenali aman pada pemeriksaan klip berikutnya.
-            </p>
-
-            {exceptions.length === 0 ? (
-              <div className="empty-state">
-                <p className="text-sm muted">Belum ada pengecualian kalimat aktif.</p>
-              </div>
-            ) : (
-              <div className="stack-sm">
-                {exceptions.map((exc) => (
-                  <div key={exc.id} className="card-elevated row-between">
-                    <div className="stack-xs">
-                      <strong className="text-sm">&ldquo;{exc.exceptionPattern}&rdquo;</strong>
-                      <span className="text-xs muted">{exc.rationale}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      onClick={() => void revokeException(exc.id)}
-                    >
-                      Hapus
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <form className="stack-sm" onSubmit={addException}>
-              <h3>Tambah Pengecualian Baru</h3>
-              {excError && (
-                <div className="alert-box alert-error" role="alert">
-                  <span>{excError}</span>
-                </div>
-              )}
-              <div className="field-group">
-                <label htmlFor="exc-rule" className="field-label">
-                  Kategori Aturan
-                </label>
-                <select
-                  id="exc-rule"
-                  className="select"
-                  value={newRuleCode}
-                  onChange={(e) => setNewRuleCode(e.target.value)}
-                >
-                  <option value="SEMANTIC_HYPERBOLE_FILTER">Gaya Bahasa &amp; Hiperbola</option>
-                  <option value="BPOM_OVERCLAIM_PERMANENT">Klaim Manfaat Produk</option>
-                  <option value="ANY">Umum</option>
-                </select>
-              </div>
-              <div className="field-group">
-                <label htmlFor="exc-pattern" className="field-label">
-                  Frasa yang Diizinkan (min. 6 karakter)
-                </label>
-                <input
-                  id="exc-pattern"
-                  className="input"
-                  placeholder="Contoh: kulit tampak lebih glowing sehat"
-                  value={newPattern}
-                  onChange={(e) => setNewPattern(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
-              <div className="field-group">
-                <label htmlFor="exc-rationale" className="field-label">
-                  Catatan Persetujuan
-                </label>
-                <input
-                  id="exc-rationale"
-                  className="input"
-                  placeholder="Contoh: Diizinkan bila diikuti penjelasan pemakaian rutin"
-                  value={newRationale}
-                  onChange={(e) => setNewRationale(e.target.value)}
-                  required
-                  minLength={6}
-                />
-              </div>
-              <button type="submit" className="btn btn-primary btn-sm" disabled={isAddingExc}>
-                {isAddingExc ? "Menyimpan..." : "Simpan Pengecualian"}
-              </button>
-            </form>
-          </div>
-
-          <div className="card stack-md">
-            <h2>Riwayat Audit Aktivitas ({auditLogs.length})</h2>
-            <div className="stack-sm">
-              {auditLogs.slice(0, 12).map((log) => (
-                <div key={log.id} className="card-elevated row-between">
-                  <div className="stack-xs" style={{ flex: "1 1 220px" }}>
-                    <div className="row-wrap">
-                      <span className="chip">{log.actorId}</span>
-                      <span className="text-xs mono muted">
-                        {new Date(log.createdAt).toLocaleTimeString("id-ID")}
-                      </span>
-                    </div>
-                    <p className="text-xs text-secondary">{log.summary}</p>
-                  </div>
-                  {log.reversible && !log.rolledBack && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-danger"
-                      disabled={busyAuditId === log.id}
-                      onClick={() => void triggerRollback(log.id)}
-                    >
-                      {busyAuditId === log.id ? "Membatalkan..." : "Batalkan"}
-                    </button>
-                  )}
-                  {log.rolledBack && <span className="chip">Dibatalkan</span>}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        )}
       </div>
     </section>
   );

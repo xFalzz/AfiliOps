@@ -1,116 +1,116 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import type { CampaignRecord } from "@/db/types";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  ROLE_ORDER,
-  ROLE_PROFILES,
-  type AppRole,
-  type WorkspaceSection,
-} from "@/lib/roles";
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { CampaignRecord } from "@/db/types";
+import { useSupabaseRealtime, type RealtimeStatus } from "@/hooks/useSupabaseRealtime";
+import { ROLE_META } from "@/lib/roles";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { ApprovalsTab } from "./ApprovalsTab";
+import { AuditLogsTab } from "./AuditLogsTab";
 import { ComplianceTab } from "./ComplianceTab";
-import { CreatorWorkspace } from "./CreatorWorkspace";
-import { DeveloperConsoleTab } from "./DeveloperConsoleTab";
-import { ExecutiveOverview } from "./ExecutiveOverview";
+import { CreatorsTab } from "./CreatorsTab";
+import { OverviewTab } from "./OverviewTab";
 import { PayoutsTab } from "./PayoutsTab";
 import { PoliciesTab } from "./PoliciesTab";
-import { QuickGuideDialog } from "./QuickGuideDialog";
-import type { DashboardBootstrapState } from "./types";
+import { TeamTab } from "./TeamTab";
+import type { AuthUserDto, DashboardBootstrapState, WorkspaceTab } from "./types";
 
-const ROLE_QUICK_HINT: Readonly<Record<AppRole, string>> = {
-  creator:
-    "Portal Clipper & Afiliator: pantau status klip video, panduan revisi per detik, dan estimasi komisi bersih.",
-  admin:
-    "Portal Admin Operasional: jalankan pemeriksaan AI klip, proses persetujuan revisi (HITL), dan rekonsiliasi order CSV.",
-  owner:
-    "Portal Pemilik Brand: pantau dana terlindungi dari retur, setujui pencairan besar, dan atur batas otomatisasi.",
-  developer:
-    "Portal Developer & Teknis: pantau live tool calling SSE, sinkronisasi 9 tabel Supabase, dan koneksi BE-Local-Engine.",
+interface NavGroup {
+  readonly label: string;
+  readonly items: readonly {
+    readonly id: WorkspaceTab;
+    readonly label: string;
+  }[];
+}
+
+const OWNER_NAV_GROUPS: readonly NavGroup[] = [
+  {
+    label: "Utama",
+    items: [
+      { id: "overview", label: "Ringkasan Bisnis" },
+      { id: "approvals", label: "Perlu Persetujuan" },
+      { id: "payouts", label: "Laporan Komisi" },
+      { id: "compliance", label: "Pemeriksaan Video" },
+      { id: "creators", label: "Daftar Kreator" },
+    ],
+  },
+  {
+    label: "Kendali Owner",
+    items: [
+      { id: "policies", label: "Aturan Brand" },
+      { id: "team", label: "Tim & Peran" },
+      { id: "audit", label: "Riwayat Aktivitas" },
+    ],
+  },
+];
+
+const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
+  {
+    label: "Operasional Harian",
+    items: [
+      { id: "compliance", label: "Pemeriksaan Video" },
+      { id: "approvals", label: "Antrean Revisi" },
+      { id: "creators", label: "Daftar Kreator" },
+      { id: "payouts", label: "Laporan Penjualan" },
+    ],
+  },
+  {
+    label: "Pemantauan",
+    items: [
+      { id: "overview", label: "Ringkasan Kampanye" },
+      { id: "audit", label: "Riwayat Aktivitas" },
+    ],
+  },
+];
+
+const TAB_TITLES: Record<WorkspaceTab, string> = {
+  overview: "Ringkasan Kampanye",
+  compliance: "Pemeriksaan Video Kreator",
+  creators: "Daftar Kreator Afiliasi",
+  payouts: "Laporan & Pembayaran Komisi",
+  approvals: "Perlu Persetujuan Anda",
+  policies: "Aturan & Preferensi Brand",
+  team: "Manajemen Tim & Peran",
+  audit: "Riwayat Aktivitas",
 };
 
-interface AfiliOpsDashboardAppProps {
-  readonly initialData: DashboardBootstrapState;
-  readonly initialRole?: AppRole;
-}
-
-function SectionIcon({
-  kind,
-}: {
-  readonly kind: "home" | "video" | "wallet" | "check" | "sliders" | "terminal";
-}) {
-  if (kind === "home") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="3" width="8" height="8" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
-        <rect x="13" y="3" width="8" height="5" rx="2" stroke="currentColor" strokeWidth="1.8" />
-        <rect x="13" y="10" width="8" height="11" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
-        <rect x="3" y="13" width="8" height="8" rx="2.2" stroke="currentColor" strokeWidth="1.8" />
-      </svg>
-    );
-  }
-  if (kind === "video") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="5" width="14" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M17 10L21 7.5V16.5L17 14" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (kind === "wallet") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M15 12H21" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        <circle cx="15" cy="12" r="1.5" fill="currentColor" />
-      </svg>
-    );
-  }
-  if (kind === "check") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M12 3L19 6V11.5C19 16.2 16 19.8 12 21C8 19.8 5 16.2 5 11.5V6L12 3Z"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-        <path d="M9.5 12L11.2 13.7L14.8 10.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (kind === "terminal") {
-    return (
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="3" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M7.5 9.5L10.5 12L7.5 14.5M12.5 14.5H16.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M4 7H20M4 17H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-      <circle cx="9" cy="7" r="2.5" fill="var(--bg-sidebar)" stroke="currentColor" strokeWidth="1.8" />
-      <circle cx="15" cy="17" r="2.5" fill="var(--bg-sidebar)" stroke="currentColor" strokeWidth="1.8" />
-    </svg>
-  );
-}
+const EMPTY_STATE: DashboardBootstrapState = {
+  campaigns: [],
+  activeCampaign: null,
+  creators: [],
+  rulebooks: [],
+  summary: null,
+  companion: null,
+  submissions: [],
+  batches: [],
+  payoutSummary: null,
+  approvals: [],
+  exceptions: [],
+  auditLogs: [],
+  latestRun: null,
+};
 
 function getSystemScheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
-function readStoredScheme(): "dark" | "light" | "system" {
+function readStoredScheme(): "system" | "light" | "dark" {
   try {
     const val = localStorage.getItem("color-scheme");
-    if (val === "dark") return "dark";
-    if (val === "light dark") return "system";
-    if (val === "light") return "light";
+    if (val === "light" || val === "dark") return val;
   } catch {
     // Ignore storage errors
   }
-  return "light";
+  return "system";
 }
 
 function subscribeSystemScheme(onStoreChange: () => void): () => void {
@@ -139,7 +139,7 @@ function subscribeThemeStorage(onStoreChange: () => void): () => void {
   };
 }
 
-function applySchemeMeta(setting: "dark" | "light" | "system"): void {
+function applySchemeMeta(setting: "system" | "light" | "dark"): void {
   if (typeof document === "undefined") return;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) {
@@ -147,34 +147,135 @@ function applySchemeMeta(setting: "dark" | "light" | "system"): void {
   }
 }
 
+function syncStatusMeta(status: RealtimeStatus): { label: string; cls: string; live: boolean } {
+  if (status === "SUBSCRIBED") {
+    return { label: "Sinkron Langsung", cls: "status-safe", live: true };
+  }
+  if (status === "CONNECTING") {
+    return { label: "Menyambungkan...", cls: "status-hitl", live: false };
+  }
+  return { label: "Menyegarkan Manual", cls: "", live: false };
+}
+
+function NavIcon({ id }: { readonly id: WorkspaceTab }) {
+  switch (id) {
+    case "overview":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="13" y="3" width="8" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="13" y="10" width="8" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      );
+    case "compliance":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M10 9.5L15 12L10 14.5V9.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        </svg>
+      );
+    case "creators":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="9" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M3 19C3.5 15.8 6 14 9 14C12 14 14.5 15.8 15 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M16 11C17.8 11 19 9.7 19 8C19 6.3 17.8 5 16 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M17.5 14.5C19.5 15 20.8 16.5 21 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case "payouts":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M3 10H21" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M7 15H11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case "approvals":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M12 3L4 6.5V12C4 16.8 7.4 20.4 12 21.5C16.6 20.4 20 16.8 20 12V6.5L12 3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M8.5 12.2L10.8 14.5L15.8 9.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "policies":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 7H20M4 12H20M4 17H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <circle cx="9" cy="7" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="15" cy="12" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="11" cy="17" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
+        </svg>
+      );
+    case "team":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="9" cy="8" r="3" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M3 19C3.6 16 6 14.5 9 14.5C12 14.5 14.4 16 15 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M16 10H21M18.5 7.5V12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case "audit":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M7 4H17L20 7V20H4V4H7Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+          <path d="M8 11H16M8 15H13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}
+
+interface AfiliOpsDashboardAppProps {
+  readonly initialUser: AuthUserDto;
+  readonly portalRole: "owner" | "admin";
+}
+
 export function AfiliOpsDashboardApp({
-  initialData,
-  initialRole = "creator",
+  initialUser,
+  portalRole,
 }: AfiliOpsDashboardAppProps) {
-  const [role, setRole] = useState<AppRole>(initialRole);
-  const [activeSection, setActiveSection] = useState<WorkspaceSection>(
-    ROLE_PROFILES[initialRole].navItems[0]?.id ?? "overview",
+  const router = useRouter();
+  const isOwner = portalRole === "owner";
+  const navGroups = isOwner ? OWNER_NAV_GROUPS : ADMIN_NAV_GROUPS;
+  const [user] = useState<AuthUserDto>(initialUser);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(
+    isOwner ? "overview" : "compliance",
   );
-  const [activeCreatorHandle, setActiveCreatorHandle] = useState<string>("@nadia.glow");
-  const [state, setState] = useState<DashboardBootstrapState>(initialData);
-  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>(
-    initialData.submissions[0]?.id ?? "",
-  );
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [showOrientationBar, setShowOrientationBar] = useState(true);
-  const [globalQuery, setGlobalQuery] = useState("");
+  const [state, setState] = useState<DashboardBootstrapState>(EMPTY_STATE);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
+  const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>("");
+  const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
-  const [isResetting, setIsResetting] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const profile = ROLE_PROFILES[role];
+  // Sidebar & Drawer states + focus management
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const sidebarRef = useRef<HTMLElement | null>(null);
 
-  const themeSetting = useSyncExternalStore<"dark" | "light" | "system">(
+  // New Campaign Modal
+  const [campaignModalOpen, setCampaignModalOpen] = useState(false);
+  const campaignDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [newCampName, setNewCampName] = useState("");
+  const [newCampNiche, setNewCampNiche] = useState("");
+  const [newCampPreset, setNewCampPreset] =
+    useState<CampaignRecord["rulebookPreset"]>("skincare_anti_overclaim");
+  const [isCreatingCamp, setIsCreatingCamp] = useState(false);
+  const [campFormError, setCampFormError] = useState<string | null>(null);
+
+  const selectedCampaignIdRef = useRef(selectedCampaignId);
+  useEffect(() => {
+    selectedCampaignIdRef.current = selectedCampaignId;
+  }, [selectedCampaignId]);
+
+  const themeSetting = useSyncExternalStore<"system" | "light" | "dark">(
     subscribeThemeStorage,
     readStoredScheme,
-    () => "light",
+    () => "system",
   );
   const systemScheme = useSyncExternalStore<"light" | "dark">(
     subscribeSystemScheme,
@@ -182,104 +283,79 @@ export function AfiliOpsDashboardApp({
     () => "light",
   );
 
-  useEffect(() => {
-    applySchemeMeta(themeSetting);
-  }, [themeSetting]);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMobileMenuOpen(false);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [mobileMenuOpen]);
-
-  const effectiveScheme: "light" | "dark" =
-    themeSetting === "system" ? systemScheme : themeSetting;
-
   const showToast = useCallback((msg: string) => {
     setToast(msg);
   }, []);
 
-  function switchRole(nextRole: AppRole) {
-    setRole(nextRole);
-    const defaultSec = ROLE_PROFILES[nextRole].navItems[0]?.id ?? "overview";
-    setActiveSection(defaultSec);
-    setMobileMenuOpen(false);
-    setGlobalQuery("");
-    if (typeof window !== "undefined") {
+  const fetchAllData = useCallback(
+    async (opts?: { forceAiPost?: boolean; campaignIdOverride?: string }) => {
       try {
-        window.history.replaceState(null, "", ROLE_PROFILES[nextRole].routePath);
-      } catch {
-        // Ignore history restriction
-      }
-    }
-  }
-
-  function jumpToRoleAndSection(
-    nextRole: AppRole,
-    section: WorkspaceSection,
-    submissionId?: string,
-  ) {
-    setRole(nextRole);
-    setActiveSection(section);
-    if (submissionId) setSelectedSubmissionId(submissionId);
-    setMobileMenuOpen(false);
-    setGlobalQuery("");
-    if (typeof window !== "undefined") {
-      try {
-        window.history.replaceState(null, "", ROLE_PROFILES[nextRole].routePath);
-      } catch {
-        // Ignore history restriction
-      }
-    }
-  }
-
-  function navigateTo(section: WorkspaceSection, submissionId?: string) {
-    if (submissionId) setSelectedSubmissionId(submissionId);
-    // Ensure section is permitted or adapt cleanly
-    const allowed = profile.navItems.some((i) => i.id === section);
-    if (allowed) {
-      setActiveSection(section);
-    } else if (role === "owner" && section === "clips") {
-      // Owners inspecting clips seamlessly enter Studio Review
-      setActiveSection("clips");
-    } else {
-      setActiveSection(section);
-    }
-    setMobileMenuOpen(false);
-    setGlobalQuery("");
-  }
-
-  const refreshOperationalData = useCallback(
-    async (opts?: { includeLiveAi?: boolean }) => {
-      try {
-        const [campRes, subRes, payRes, appRes, excRes, logRes] = await Promise.all([
+        const [campRes, creatorRes] = await Promise.all([
           fetch("/api/campaigns", { cache: "no-store" }),
-          fetch("/api/submissions", { cache: "no-store" }),
-          fetch("/api/payout-batches", { cache: "no-store" }),
-          fetch("/api/approvals", { cache: "no-store" }),
-          fetch("/api/exceptions", { cache: "no-store" }),
-          fetch("/api/audit-logs", { cache: "no-store" }),
+          fetch("/api/creators", { cache: "no-store" }),
         ]);
 
-        if (!campRes.ok || !subRes.ok || !payRes.ok || !appRes.ok) {
-          throw new Error("Sebagian data gagal dimuat ulang.");
+        if (campRes.status === 401 || creatorRes.status === 401) {
+          router.push("/login");
+          return;
+        }
+        if (!campRes.ok || !creatorRes.ok) {
+          throw new Error("Gagal memuat data kampanye. Periksa koneksi internet Anda lalu coba lagi.");
         }
 
-        const [campJson, subJson, payJson, appJson, excJson, logJson] =
-          await Promise.all([
-            campRes.json(),
-            subRes.json(),
-            payRes.json(),
-            appRes.json(),
-            excRes.json(),
-            logRes.json(),
-          ]);
+        const [campJson, creatorJson] = await Promise.all([campRes.json(), creatorRes.json()]);
+        const campaignsList: CampaignRecord[] = campJson.campaigns ?? [];
+        const rulebooks = campJson.rulebooks ?? [];
+        const creatorsList = creatorJson.creators ?? [];
+
+        const requestedCampId = opts?.campaignIdOverride ?? selectedCampaignIdRef.current;
+        const activeCampaign =
+          campaignsList.find((c) => c.id === requestedCampId) ?? campaignsList[0] ?? null;
+
+        if (!activeCampaign) {
+          setSelectedCampaignId("");
+          setSelectedSubmissionId("");
+          setLoadError(null);
+          setState({
+            ...EMPTY_STATE,
+            campaigns: campaignsList,
+            activeCampaign: null,
+            creators: creatorsList,
+            rulebooks,
+          });
+          return;
+        }
+
+        setSelectedCampaignId(activeCampaign.id);
+        const qs = `?campaignId=${encodeURIComponent(activeCampaign.id)}`;
+
+        const [dashRes, subRes, payRes, appRes, excRes, logRes] = await Promise.all([
+          fetch(`/api/dashboard/ai-summary${qs}`, {
+            method: opts?.forceAiPost ? "POST" : "GET",
+            cache: "no-store",
+          }),
+          fetch(`/api/submissions${qs}`, { cache: "no-store" }),
+          fetch(`/api/payout-batches${qs}`, { cache: "no-store" }),
+          fetch(`/api/approvals${qs}`, { cache: "no-store" }),
+          fetch(`/api/exceptions${qs}`, { cache: "no-store" }),
+          fetch(`/api/audit-logs${qs}`, { cache: "no-store" }),
+        ]);
+
+        if (!dashRes.ok || !subRes.ok || !payRes.ok || !appRes.ok) {
+          throw new Error("Sebagian data gagal dimuat. Klik Muat Ulang untuk mencoba kembali.");
+        }
+
+        const [dashJson, subJson, payJson, appJson, excJson, logJson] = await Promise.all([
+          dashRes.json(),
+          subRes.json(),
+          payRes.json(),
+          appRes.json(),
+          excRes.json(),
+          logRes.json(),
+        ]);
 
         const submissions = subJson.submissions ?? [];
-        let latestRun = state.latestRun;
+        let latestRun = null;
         if (submissions[0]?.id) {
           const detailRes = await fetch(`/api/submissions/${submissions[0].id}`, {
             cache: "no-store",
@@ -290,35 +366,22 @@ export function AfiliOpsDashboardApp({
           }
         }
 
-        let summary = state.summary;
-        let companion = state.companion;
-        if (opts?.includeLiveAi) {
-          const dashRes = await fetch("/api/dashboard/ai-summary", {
-            method: "POST",
-            cache: "no-store",
-          });
-          if (dashRes.ok) {
-            const dashJson = await dashRes.json();
-            summary = dashJson.summary ?? summary;
-            companion = dashJson.companion ?? companion;
-          }
-        }
-
         setLoadError(null);
-        setState((prev) => ({
-          ...prev,
-          campaign: campJson.campaigns?.[0] ?? prev.campaign,
-          rulebooks: campJson.rulebooks ?? prev.rulebooks,
-          summary,
-          companion,
+        setState({
+          campaigns: campaignsList,
+          activeCampaign,
+          creators: creatorsList,
+          rulebooks,
+          summary: dashJson.summary ?? null,
+          companion: dashJson.companion ?? null,
           submissions,
-          batches: payJson.batches ?? prev.batches,
-          payoutSummary: payJson.summary ?? prev.payoutSummary,
-          approvals: appJson.approvals ?? prev.approvals,
-          exceptions: excJson.exceptions ?? prev.exceptions,
-          auditLogs: logJson.auditLogs ?? prev.auditLogs,
+          batches: payJson.batches ?? [],
+          payoutSummary: payJson.summary ?? null,
+          approvals: appJson.approvals ?? [],
+          exceptions: excJson.exceptions ?? [],
+          auditLogs: logJson.auditLogs ?? [],
           latestRun,
-        }));
+        });
 
         setSelectedSubmissionId((prev) =>
           prev && submissions.some((s: { id: string }) => s.id === prev)
@@ -326,16 +389,108 @@ export function AfiliOpsDashboardApp({
             : submissions[0]?.id ?? "",
         );
       } catch (err) {
-        setLoadError(err instanceof Error ? err.message : "Gagal menyegarkan data.");
+        setLoadError(
+          err instanceof Error ? err.message : "Gagal memuat data dasbor. Silakan coba lagi.",
+        );
+      } finally {
+        setIsLoading(false);
       }
     },
-    [state.companion, state.latestRun, state.summary],
+    [router],
   );
 
-  function handleToggleTheme() {
-    const next: "dark" | "light" = effectiveScheme === "dark" ? "light" : "dark";
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      if (active) void fetchAllData();
+    }, 0);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [fetchAllData]);
+
+  const { status: realtimeStatus } = useSupabaseRealtime({
+    enabled: true,
+    onDatabaseChange: () => {
+      void fetchAllData();
+    },
+  });
+
+  useEffect(() => {
+    applySchemeMeta(themeSetting);
+  }, [themeSetting]);
+
+  // Mobile drawer initial focus, Escape close, and Tab focus trap
+  useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+
+    const focusables = Array.from(
+      sidebar.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), select:not(:disabled), input:not(:disabled)',
+      ),
+    ).filter((el) => el.offsetParent !== null);
+
+    focusables[0]?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMobileDrawerOpen(false);
+        mobileMenuBtnRef.current?.focus();
+        return;
+      }
+      if (e.key === "Tab" && focusables.length > 0) {
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileDrawerOpen]);
+
+  useEffect(() => {
+    const dlg = campaignDialogRef.current;
+    if (!dlg) return;
+    if (campaignModalOpen && !dlg.open) {
+      dlg.showModal();
+    } else if (!campaignModalOpen && dlg.open) {
+      dlg.close();
+    }
+  }, [campaignModalOpen]);
+
+  const effectiveScheme: "light" | "dark" =
+    themeSetting === "system" ? systemScheme : themeSetting;
+
+  function handleHeaderThemeToggle() {
+    const target: "light" | "dark" = effectiveScheme === "dark" ? "light" : "dark";
+    const sys = getSystemScheme();
     try {
-      localStorage.setItem("color-scheme", next);
+      if (target === sys) {
+        localStorage.removeItem("color-scheme");
+        applySchemeMeta("system");
+      } else {
+        localStorage.setItem("color-scheme", target);
+        applySchemeMeta(target);
+      }
+    } catch {
+      // Ignore
+    }
+    notifyThemeListeners();
+  }
+
+  function handleSettingsThemeChange(next: "system" | "light" | "dark") {
+    try {
+      if (next === "system") localStorage.removeItem("color-scheme");
+      else localStorage.setItem("color-scheme", next);
     } catch {
       // Ignore
     }
@@ -343,146 +498,121 @@ export function AfiliOpsDashboardApp({
     notifyThemeListeners();
   }
 
-  function handleSettingsThemeChange(next: "dark" | "light" | "system") {
-    try {
-      localStorage.setItem("color-scheme", next === "system" ? "light dark" : next);
-    } catch {
-      // Ignore
+  function navigateTo(tab: WorkspaceTab, submissionId?: string) {
+    if (submissionId) {
+      setSelectedSubmissionId(submissionId);
     }
-    applySchemeMeta(next);
-    notifyThemeListeners();
+    setActiveTab(tab);
+    setMobileDrawerOpen(false);
   }
 
   async function handleRefreshAi() {
     setIsAnalyzingAi(true);
-    try {
-      await refreshOperationalData({ includeLiveAi: true });
-      showToast("Ringkasan analisis AI diperbarui dari data kampanye terbaru.");
-    } finally {
-      setIsAnalyzingAi(false);
-    }
+    await fetchAllData({ forceAiPost: true });
+    setIsAnalyzingAi(false);
+    showToast("Ringkasan kampanye berhasil diperbarui.");
   }
 
-  async function handleResetAndSeed() {
-    setIsResetting(true);
+  async function handleSwitchCampaign(nextCampaignId: string) {
+    setSelectedCampaignId(nextCampaignId);
+    setSelectedSubmissionId("");
+    setIsLoading(true);
+    await fetchAllData({ campaignIdOverride: nextCampaignId });
+  }
+
+  async function handleCreateCampaign(e: React.FormEvent) {
+    e.preventDefault();
+    setCampFormError(null);
+    setIsCreatingCamp(true);
     try {
-      const res = await fetch("/api/sandbox/seed", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        await refreshOperationalData({ includeLiveAi: false });
-        if (data.summary) {
-          setState((prev) => ({ ...prev, summary: data.summary }));
-        }
-        showToast(
-          data.supabaseSynced
-            ? `Data uji direset dan disinkronkan ke ${data.tablesSeeded} tabel Supabase PostgreSQL.`
-            : "Data uji berhasil dikembalikan ke kondisi awal.",
-        );
+      const res = await fetch("/api/campaigns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newCampName.trim(),
+          niche: newCampNiche.trim() || "Produk Umum",
+          rulebookPreset: newCampPreset,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.message || "Gagal membuat kampanye baru.");
       }
+      setNewCampName("");
+      setNewCampNiche("");
+      setCampaignModalOpen(false);
+      await fetchAllData({ campaignIdOverride: data.campaign.id });
+      showToast(`Kampanye '${data.campaign.name}' berhasil dibuat.`);
+    } catch (err) {
+      setCampFormError(err instanceof Error ? err.message : "Gagal membuat kampanye.");
     } finally {
-      setIsResetting(false);
+      setIsCreatingCamp(false);
     }
   }
 
   async function handleChangeRulebook(presetId: CampaignRecord["rulebookPreset"]) {
-    if (!state.campaign) return;
-    const res = await fetch(`/api/campaigns/${state.campaign.id}/policy`, {
+    if (!state.activeCampaign) return;
+    const res = await fetch(`/api/campaigns/${state.activeCampaign.id}/policy`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ rulebookPreset: presetId }),
     });
     if (res.ok) {
-      await refreshOperationalData();
-      showToast("Standar panduan kampanye diperbarui.");
+      await fetchAllData();
+      showToast("Standar pemeriksaan produk berhasil diperbarui.");
+    }
+  }
+
+  async function handleSignOut() {
+    setIsSigningOut(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (supabase) {
+        await supabase.auth.signOut();
+      }
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      router.push("/login");
+      router.refresh();
     }
   }
 
   async function handleDataMutated(message: string) {
-    await refreshOperationalData({ includeLiveAi: false });
+    await fetchAllData();
     showToast(message);
   }
 
-  const searchResults = useMemo(() => {
-    const q = globalQuery.trim().toLowerCase();
-    if (q.length < 2) return [];
-    const hits: Array<{
-      readonly id: string;
-      readonly label: string;
-      readonly meta: string;
-      readonly section: WorkspaceSection;
-      readonly subId?: string;
-    }> = [];
-
-    for (const sub of state.submissions) {
-      if (
-        sub.creatorHandle.toLowerCase().includes(q) ||
-        sub.caption.toLowerCase().includes(q)
-      ) {
-        hits.push({
-          id: `sub-${sub.id}`,
-          label: `${sub.creatorHandle} (v${sub.version})`,
-          meta: `Klip Video · Skor ${sub.complianceScore ?? "-"}`,
-          section: "clips",
-          subId: sub.id,
-        });
-      }
-    }
-
-    if (role !== "creator") {
-      for (const app of state.approvals) {
-        if (
-          app.title.toLowerCase().includes(q) ||
-          app.creatorHandle.toLowerCase().includes(q)
-        ) {
-          hits.push({
-            id: `app-${app.id}`,
-            label: app.title,
-            meta: "Pusat Persetujuan",
-            section: "approvals",
-          });
-        }
-      }
-    }
-
-    for (const b of state.batches) {
-      if (b.creatorHandle.toLowerCase().includes(q)) {
-        hits.push({
-          id: `pay-${b.id}`,
-          label: `Komisi ${b.creatorHandle}`,
-          meta: "Keuangan & Komisi",
-          section: "finance",
-        });
-      }
-    }
-
-    return hits.slice(0, 6);
-  }, [globalQuery, role, state.approvals, state.batches, state.submissions]);
-
-  const pendingApprovalsCount = state.approvals.filter(
+  const pendingHitlCount = state.approvals.filter(
     (a) => a.status === "WAITING_HUMAN_APPROVAL",
   ).length;
+  const syncBadge = syncStatusMeta(realtimeStatus);
 
   return (
-    <div className="app-shell">
-      <div
-        className={`mobile-drawer-backdrop ${mobileMenuOpen ? "is-open" : ""}`}
-        onClick={() => setMobileMenuOpen(false)}
-        aria-hidden="true"
-      />
+    <div
+      className={`dashboard-shell ${sidebarCollapsed ? "is-sidebar-collapsed" : ""} ${
+        mobileDrawerOpen ? "is-drawer-open" : ""
+      }`}
+    >
+      {mobileDrawerOpen && (
+        <div
+          className="drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => {
+            setMobileDrawerOpen(false);
+            mobileMenuBtnRef.current?.focus();
+          }}
+        />
+      )}
 
-      {/* Left Clean Commercial Sidebar */}
-      <aside
-        id="app-sidebar"
-        className={`sidebar ${mobileMenuOpen ? "is-open" : ""}`}
-        aria-label="Navigasi workspace AfiliOps"
-      >
-        <div className="sidebar-top">
+      {/* Persistent Left Sidebar */}
+      <aside ref={sidebarRef} className="app-sidebar" aria-label="Menu navigasi AfiliOps">
+        <div className="sidebar-brand-row">
           <a
             href="#main-content"
             className="brand-lockup"
             onClick={(e) => {
               e.preventDefault();
-              navigateTo(profile.navItems[0]?.id ?? "overview");
+              navigateTo("overview");
             }}
           >
             <span className="brand-mark" aria-hidden="true">
@@ -490,95 +620,166 @@ export function AfiliOpsDashboardApp({
                 <path
                   d="M4 18L10 6L15 15L18 10L21 18H4Z"
                   stroke="currentColor"
-                  strokeWidth="2.3"
+                  strokeWidth="2.2"
                   strokeLinejoin="round"
                 />
               </svg>
             </span>
-            <span className="brand-meta">
-              <span className="brand-name">AfiliOps</span>
-              <span className="brand-sub">{profile.label}</span>
-            </span>
+            <span className="sidebar-label-text brand-name">AfiliOps</span>
           </a>
 
-          <nav aria-label="Menu utama">
-            <div className="sidebar-section-label">Menu {profile.shortLabel}</div>
-            <ul className="sidebar-nav-list">
-              {profile.navItems.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="sidebar-nav-btn"
-                    aria-current={activeSection === item.id ? "page" : undefined}
-                    onClick={() => navigateTo(item.id)}
-                  >
-                    <span className="sidebar-nav-left">
-                      <SectionIcon kind={item.icon} />
-                      <span>{item.label}</span>
-                    </span>
-                    {item.id === "approvals" && (
-                      <span
-                        className={`nav-count-badge ${pendingApprovalsCount === 0 ? "is-zero" : ""}`}
-                        aria-live="polite"
-                        aria-label={`${pendingApprovalsCount} persetujuan menunggu`}
-                      >
-                        {pendingApprovalsCount}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            aria-expanded={!sidebarCollapsed}
+            aria-label={sidebarCollapsed ? "Perluas menu samping" : "Ciutkan menu samping"}
+            onClick={() => setSidebarCollapsed((c) => !c)}
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d={sidebarCollapsed ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            className="sidebar-close-mobile-btn"
+            aria-label="Tutup menu"
+            onClick={() => {
+              setMobileDrawerOpen(false);
+              mobileMenuBtnRef.current?.focus();
+            }}
+          >
+            Tutup
+          </button>
         </div>
 
-        {/* Profile & Multi-Role Workspace Switcher */}
-        <div className="profile-card">
-          <div className="row-wrap" style={{ gap: "0.65rem" }}>
-            <span className="avatar-circle" aria-hidden="true">
-              {profile.personaInitials}
+        {/* Active Campaign Switcher */}
+        <div className="sidebar-campaign-box">
+          <div className="sidebar-group-title">Kampanye Aktif</div>
+          {state.campaigns.length > 0 ? (
+            <>
+              <label htmlFor="sidebar-campaign-select" className="sr-only">
+                Pilih kampanye aktif
+              </label>
+              <select
+                id="sidebar-campaign-select"
+                className="select select-compact"
+                value={state.activeCampaign?.id ?? ""}
+                onChange={(e) => void handleSwitchCampaign(e.target.value)}
+              >
+                {state.campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : (
+            <p className="text-xs muted">Belum ada kampanye aktif.</p>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm btn-block"
+            onClick={() => {
+              setCampFormError(null);
+              setCampaignModalOpen(true);
+            }}
+          >
+            + Buat Kampanye
+          </button>
+        </div>
+
+        {/* Grouped Navigation */}
+        <nav className="sidebar-nav" aria-label="Navigasi utama">
+          {navGroups.map((group) => (
+            <div key={group.label} className="sidebar-nav-group">
+              <div className="sidebar-group-title">{group.label}</div>
+              <ul className="sidebar-nav-list">
+                {group.items.map((item) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className="sidebar-nav-btn"
+                        aria-current={isActive ? "page" : undefined}
+                        aria-label={item.label}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        onClick={() => navigateTo(item.id)}
+                      >
+                        <span className="sidebar-nav-icon">
+                          <NavIcon id={item.id} />
+                        </span>
+                        <span className="sidebar-label-text">{item.label}</span>
+                        {item.id === "approvals" && (
+                          <span
+                            className={`nav-badge ${pendingHitlCount === 0 ? "is-zero" : ""}`}
+                            aria-live="polite"
+                            aria-label={`${pendingHitlCount} item menunggu persetujuan`}
+                          >
+                            {pendingHitlCount}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        {/* Account Footer */}
+        <div className="sidebar-user-footer">
+          <div className="sidebar-user-meta">
+            <span className="user-initials" aria-hidden="true">
+              {user.displayName.slice(0, 2).toUpperCase()}
             </span>
-            <div className="stack-xs" style={{ minWidth: 0 }}>
-              <strong className="text-sm" style={{ lineHeight: 1.15 }}>
-                {profile.personaName}
-              </strong>
-              <span className="text-xs muted" style={{ lineHeight: 1.2 }}>
-                {profile.personaTitle}
+            <div className="sidebar-user-text sidebar-label-text">
+              <strong className="text-sm">{user.displayName}</strong>
+              <span className="text-xs muted">
+                {ROLE_META[portalRole].label} · {user.email}
               </span>
             </div>
           </div>
-
-          <div className="stack-xs">
-            <span className="text-xs muted" style={{ fontWeight: 600 }}>
-              Ganti Ruang Kerja Peran
+          {user.role === "developer" && (
+            <Link href="/dashboard/developer" className="btn btn-sm btn-block">
+              <span className="sidebar-label-text">Developer Console</span>
+              {sidebarCollapsed && <span aria-hidden="true">Dev</span>}
+            </Link>
+          )}
+          <button
+            type="button"
+            className="btn btn-sm btn-block"
+            onClick={() => void handleSignOut()}
+            disabled={isSigningOut}
+            aria-label="Keluar dari akun"
+          >
+            <span className="sidebar-label-text">
+              {isSigningOut ? "Keluar..." : "Keluar"}
             </span>
-            <div className="role-grid" role="group" aria-label="Pilih peran workspace">
-              {ROLE_ORDER.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className="role-switch-btn"
-                  aria-pressed={role === r}
-                  onClick={() => switchRole(r)}
-                >
-                  {ROLE_PROFILES[r].shortLabel}
-                </button>
-              ))}
-            </div>
-          </div>
+            {sidebarCollapsed && <span aria-hidden="true">Out</span>}
+          </button>
         </div>
       </aside>
 
-      {/* Main Column */}
-      <div className="shell-main-col">
-        <header className="topbar">
+      {/* Main Content Area */}
+      <div className="app-workspace">
+        <header className="app-topbar">
           <div className="topbar-left">
             <button
+              ref={mobileMenuBtnRef}
               type="button"
               className="mobile-menu-trigger"
-              aria-expanded={mobileMenuOpen}
-              aria-controls="app-sidebar"
-              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileDrawerOpen}
+              aria-label="Buka menu navigasi"
+              onClick={() => setMobileDrawerOpen(true)}
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
@@ -591,121 +792,78 @@ export function AfiliOpsDashboardApp({
               <span>Menu</span>
             </button>
 
-            <div className="topbar-search-wrap">
-              <label htmlFor="global-search" className="sr-only">
-                Cari kreator, klip, atau pencairan
-              </label>
-              <svg
-                className="topbar-search-icon"
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
-                <path d="M20 20L16.65 16.65" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              <input
-                id="global-search"
-                type="search"
-                className="topbar-search"
-                placeholder="Cari klip, @kreator, atau komisi..."
-                value={globalQuery}
-                onChange={(e) => setGlobalQuery(e.target.value)}
-              />
-              {searchResults.length > 0 && (
-                <div className="search-popover" role="listbox" aria-label="Hasil pencarian cepat">
-                  {searchResults.map((hit) => (
-                    <button
-                      key={hit.id}
-                      type="button"
-                      className="search-result-btn"
-                      onClick={() => navigateTo(hit.section, hit.subId)}
-                    >
-                      <span style={{ fontWeight: 600 }}>{hit.label}</span>
-                      <span className="text-xs muted">{hit.meta}</span>
-                    </button>
-                  ))}
-                </div>
+            <div className="topbar-title-group">
+              <h1 className="topbar-title">{TAB_TITLES[activeTab]}</h1>
+              {state.activeCampaign && !sidebarCollapsed && (
+                <span className="topbar-subtitle muted text-xs">
+                  {state.activeCampaign.name} ({state.activeCampaign.niche})
+                </span>
               )}
             </div>
+
+            {sidebarCollapsed && state.campaigns.length > 0 && (
+              <div className="topbar-campaign-picker">
+                <label htmlFor="topbar-campaign-select" className="sr-only">
+                  Ganti kampanye aktif
+                </label>
+                <select
+                  id="topbar-campaign-select"
+                  className="select select-compact"
+                  value={state.activeCampaign?.id ?? ""}
+                  onChange={(e) => void handleSwitchCampaign(e.target.value)}
+                >
+                  {state.campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <div className="topbar-right">
-            {/* Floating Top Pill Role Bar */}
-            <div className="role-pill-bar" role="group" aria-label="Beralih portal peran">
-              {ROLE_ORDER.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  className="role-pill-item"
-                  aria-pressed={role === r}
-                  title={ROLE_QUICK_HINT[r]}
-                  onClick={() => switchRole(r)}
-                >
-                  {ROLE_PROFILES[r].shortLabel}
-                </button>
-              ))}
-            </div>
+            <span className="status-chip">{ROLE_META[portalRole].label}</span>
+            <span className={`status-chip ${syncBadge.cls}`} role="status" aria-live="polite">
+              <span
+                className={`state-dot ${syncBadge.live ? "is-live" : "is-warn"}`}
+                aria-hidden="true"
+              />
+              <span>{syncBadge.label}</span>
+            </span>
 
             <button
               type="button"
               className="btn btn-sm"
-              onClick={() => setGuideOpen(true)}
-              aria-label="Buka panduan cepat dan tur demo 3 menit"
+              onClick={() => void fetchAllData()}
+              disabled={isLoading}
             >
-              <span>Panduan</span>
+              Segarkan
             </button>
 
             <button
               type="button"
-              className="btn btn-sm"
-              onClick={handleToggleTheme}
+              className="theme-toggle"
+              onClick={handleHeaderThemeToggle}
               aria-label={
-                effectiveScheme === "dark" ? "Ubah ke tema putih" : "Ubah ke tema hitam"
+                effectiveScheme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"
               }
             >
               <span aria-hidden="true">{effectiveScheme === "dark" ? "☀" : "☾"}</span>
-              <span className="hide-xs">{effectiveScheme === "dark" ? "Putih" : "Hitam"}</span>
+              <span className="theme-toggle-text">
+                {effectiveScheme === "dark" ? "Terang" : "Gelap"}
+              </span>
             </button>
           </div>
-          <div className="scroll-progress-bar" aria-hidden="true" />
         </header>
 
-        <main id="main-content" className="app-main">
-          {showOrientationBar && (
-            <div className="orientation-bar" role="region" aria-label="Orientasi portal aktif">
-              <div className="orientation-bar-copy">
-                <span className="chip mono">{profile.routePath}</span>
-                <span className="text-xs text-secondary">{ROLE_QUICK_HINT[role]}</span>
-              </div>
-              <div className="row-wrap">
-                <button
-                  type="button"
-                  className="btn btn-sm btn-primary"
-                  onClick={() => setGuideOpen(true)}
-                >
-                  Tur Juri (3 Menit)
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  aria-label="Sembunyikan bilah panduan singkat"
-                  onClick={() => setShowOrientationBar(false)}
-                >
-                  Sembunyikan
-                </button>
-              </div>
-            </div>
-          )}
-
+        <main id="main-content" className="app-canvas">
           {toast && (
             <div
               className="alert-box alert-safe"
               role="status"
               aria-live="polite"
-              style={{ marginBottom: "1.1rem" }}
+              style={{ marginBottom: "1rem" }}
             >
               <span>{toast}</span>
               <button type="button" className="btn btn-sm" onClick={() => setToast(null)}>
@@ -715,151 +873,316 @@ export function AfiliOpsDashboardApp({
           )}
 
           {loadError && (
-            <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1.1rem" }}>
+            <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1rem" }}>
               <span>{loadError}</span>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => void refreshOperationalData()}
-              >
+              <button type="button" className="btn btn-sm" onClick={() => void fetchAllData()}>
                 Muat Ulang
               </button>
             </div>
           )}
 
-          {/* CREATOR (CLIPPER & AFILIATOR) WORKSPACE */}
-          {role === "creator" && (activeSection === "overview" || activeSection === "finance") && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <CreatorWorkspace
-                section={activeSection}
-                campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
-                submissions={state.submissions}
-                batches={state.batches}
-                approvals={state.approvals}
-                companion={state.companion}
-                activeCreatorHandle={activeCreatorHandle}
-                onChangeCreatorHandle={setActiveCreatorHandle}
-                onNavigate={navigateTo}
-              />
-            </div>
-          )}
+          {isLoading ? (
+            <section className="surface-card stack-md" aria-label="Memuat data dasbor">
+              <p className="text-sm muted">Memuat data kampanye Anda...</p>
+              <div className="skeleton-line" style={{ maxWidth: "35%" }} />
+              <div className="skeleton-line" />
+              <div className="skeleton-line" style={{ maxWidth: "70%" }} />
+            </section>
+          ) : !state.activeCampaign && activeTab !== "creators" && activeTab !== "team" ? (
+            <section className="onboarding-grid" aria-labelledby="first-campaign-heading">
+              <div className="surface-card stack-md">
+                <div className="stack-sm">
+                  <h2 id="first-campaign-heading">Buat Kampanye Pertama Anda</h2>
+                  <p className="muted">
+                    Selamat datang, {user.displayName}. Buat kampanye afiliasi pertama untuk mulai
+                    memeriksa draf video kreator dan menghitung komisi otomatis.
+                  </p>
+                </div>
 
-          {/* ADMIN / OWNER / DEV ANALYTICS OVERVIEW */}
-          {role !== "creator" && activeSection === "overview" && state.summary && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <ExecutiveOverview
-                role={role}
-                summary={state.summary}
-                companion={state.companion}
-                campaignName={state.campaign?.name ?? "GlowSerum Niacinamide 5% Q1"}
-                submissions={state.submissions}
-                batches={state.batches}
-                payoutSummary={state.payoutSummary}
-                approvals={state.approvals}
-                isAnalyzing={isAnalyzingAi}
-                onRefreshAi={() => void handleRefreshAi()}
-                onNavigate={navigateTo}
-              />
-            </div>
-          )}
+                {campFormError && (
+                  <div className="alert-box alert-error" role="alert">
+                    <span>{campFormError}</span>
+                  </div>
+                )}
 
-          {/* STUDIO KLIP (Role-aware: Creator vs Admin/Dev) */}
-          {activeSection === "clips" && state.campaign && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <ComplianceTab
-                role={role}
-                campaign={state.campaign}
-                rulebooks={state.rulebooks}
-                submissions={state.submissions}
-                companion={state.companion}
-                selectedSubmissionId={selectedSubmissionId}
-                initialRun={state.latestRun}
-                activeCreatorHandle={role === "creator" ? activeCreatorHandle : undefined}
-                onSelectSubmission={setSelectedSubmissionId}
-                onChangeRulebook={handleChangeRulebook}
-                onDataMutated={handleDataMutated}
-                onNavigate={navigateTo}
-              />
-            </div>
-          )}
+                <form className="stack-md" onSubmit={handleCreateCampaign}>
+                  <div className="form-grid-2">
+                    <div className="field-group">
+                      <label htmlFor="onboard-camp-name" className="field-label">
+                        Nama Kampanye
+                      </label>
+                      <input
+                        id="onboard-camp-name"
+                        type="text"
+                        className="input"
+                        placeholder="Contoh: Promo Serum Wajah Ramadan"
+                        value={newCampName}
+                        onChange={(e) => setNewCampName(e.target.value)}
+                        required
+                        minLength={3}
+                      />
+                    </div>
+                    <div className="field-group">
+                      <label htmlFor="onboard-camp-niche" className="field-label">
+                        Kategori Produk
+                      </label>
+                      <input
+                        id="onboard-camp-niche"
+                        type="text"
+                        className="input"
+                        placeholder="Contoh: Perawatan Kulit, Minuman, Busana"
+                        value={newCampNiche}
+                        onChange={(e) => setNewCampNiche(e.target.value)}
+                        required
+                      />
+                    </div>
+                  </div>
 
-          {/* FINANCE & PAYOUTS (Admin & Owner) */}
-          {role !== "creator" && activeSection === "finance" && state.campaign && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <PayoutsTab
-                campaignId={state.campaign.id}
-                policy={state.campaign.autonomyPolicy}
-                batches={state.batches}
-                summary={state.payoutSummary}
-                onDataMutated={handleDataMutated}
-                onNavigate={navigateTo}
-              />
-            </div>
-          )}
+                  <div className="field-group">
+                    <label htmlFor="onboard-camp-preset" className="field-label">
+                      Standar Pemeriksaan Produk
+                    </label>
+                    <select
+                      id="onboard-camp-preset"
+                      className="select"
+                      value={newCampPreset}
+                      onChange={(e) =>
+                        setNewCampPreset(e.target.value as CampaignRecord["rulebookPreset"])
+                      }
+                    >
+                      {state.rulebooks.map((rb) => (
+                        <option key={rb.presetId} value={rb.presetId}>
+                          {rb.name}
+                        </option>
+                      ))}
+                    </select>
+                    {(() => {
+                      const selectedRb = state.rulebooks.find((r) => r.presetId === newCampPreset);
+                      return selectedRb ? (
+                        <p className="text-xs muted" style={{ marginTop: "0.25rem" }}>
+                          {selectedRb.briefSummary}
+                        </p>
+                      ) : null;
+                    })()}
+                  </div>
 
-          {/* APPROVAL CENTER (Admin & Owner) */}
-          {activeSection === "approvals" && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <ApprovalsTab approvals={state.approvals} onDataMutated={handleDataMutated} />
-            </div>
-          )}
+                  <div className="row-wrap">
+                    <button type="submit" className="btn btn-brand" disabled={isCreatingCamp}>
+                      {isCreatingCamp ? "Menyimpan..." : "Buat Kampanye Pertama"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => navigateTo("creators")}
+                    >
+                      Atur Daftar Kreator ({state.creators.length})
+                    </button>
+                    {isOwner && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => navigateTo("team")}
+                      >
+                        Kelola Tim &amp; Peran
+                      </button>
+                    )}
+                  </div>
+                </form>
+              </div>
 
-          {/* GOVERNANCE & AUDIT (Owner & Developer) */}
-          {activeSection === "governance" && state.campaign && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <PoliciesTab
-                campaign={state.campaign}
-                exceptions={state.exceptions}
-                auditLogs={state.auditLogs}
-                themeSetting={themeSetting}
-                systemScheme={systemScheme}
-                onChangeThemeSetting={handleSettingsThemeChange}
-                onDataMutated={handleDataMutated}
-              />
-            </div>
-          )}
+              <div className="surface-card stack-md">
+                <h2>Cara Kerja AfiliOps</h2>
+                <ol className="onboarding-steps">
+                  <li>
+                    <strong>Buat kampanye &amp; pilih panduan produk:</strong> Sesuaikan aturan
+                    klaim dengan kategori produk Anda (Skincare, F&amp;B Kesehatan, atau Fashion).
+                  </li>
+                  <li>
+                    <strong>Tambahkan profil kreator:</strong> Simpan nama akun kreator beserta fee
+                    tetap dan persentase komisinya.
+                  </li>
+                  <li>
+                    <strong>Periksa video &amp; hitung komisi:</strong> Unggah draf video untuk
+                    cek keamanan klaim, lalu unggah laporan penjualan agar komisi bersih terhitung
+                    otomatis.
+                  </li>
+                </ol>
+              </div>
+            </section>
+          ) : (
+            <>
+              {activeTab === "overview" && state.activeCampaign && (
+                <OverviewTab
+                  summary={state.summary}
+                  companion={state.companion}
+                  campaign={state.activeCampaign}
+                  submissions={state.submissions}
+                  isAnalyzing={isAnalyzingAi}
+                  onRefreshAi={() => void handleRefreshAi()}
+                  onOpenNewCampaign={() => setCampaignModalOpen(true)}
+                  onNavigate={navigateTo}
+                />
+              )}
 
-          {/* DEVELOPER CONSOLE (Developer Only) */}
-          {activeSection === "developer" && state.campaign && (
-            <div key={`${role}-${activeSection}`} className="section-enter">
-              <DeveloperConsoleTab
-                systemStatus={state.systemStatus}
-                companion={state.companion}
-                submissions={state.submissions}
-                latestRun={state.latestRun}
-                campaignId={state.campaign.id}
-                isResetting={isResetting}
-                onResetAndSeedSupabase={() => void handleResetAndSeed()}
-                onDataMutated={handleDataMutated}
-              />
-            </div>
+              {activeTab === "compliance" && state.activeCampaign && (
+                <ComplianceTab
+                  campaign={state.activeCampaign}
+                  rulebooks={state.rulebooks}
+                  creators={state.creators}
+                  submissions={state.submissions}
+                  selectedSubmissionId={selectedSubmissionId}
+                  initialRun={state.latestRun}
+                  onSelectSubmission={setSelectedSubmissionId}
+                  onChangeRulebook={handleChangeRulebook}
+                  onDataMutated={handleDataMutated}
+                  onNavigate={navigateTo}
+                />
+              )}
+
+              {activeTab === "creators" && (
+                <CreatorsTab
+                  creators={state.creators}
+                  onDataMutated={handleDataMutated}
+                />
+              )}
+
+              {activeTab === "payouts" && state.activeCampaign && (
+                <PayoutsTab
+                  campaignId={state.activeCampaign.id}
+                  policy={state.activeCampaign.autonomyPolicy}
+                  batches={state.batches}
+                  summary={state.payoutSummary}
+                  onDataMutated={handleDataMutated}
+                  onNavigate={navigateTo}
+                />
+              )}
+
+              {activeTab === "approvals" && (
+                <ApprovalsTab
+                  approvals={state.approvals}
+                  canApprovePayouts={isOwner}
+                  onDataMutated={handleDataMutated}
+                />
+              )}
+
+              {activeTab === "policies" && isOwner && state.activeCampaign && (
+                <PoliciesTab
+                  key={state.activeCampaign.id}
+                  campaign={state.activeCampaign}
+                  exceptions={state.exceptions}
+                  themeSetting={themeSetting}
+                  systemScheme={systemScheme}
+                  onChangeThemeSetting={handleSettingsThemeChange}
+                  onDataMutated={handleDataMutated}
+                />
+              )}
+
+              {activeTab === "team" && isOwner && (
+                <TeamTab currentUserId={user.id} onDataMutated={handleDataMutated} />
+              )}
+
+              {activeTab === "audit" && (
+                <AuditLogsTab
+                  auditLogs={state.auditLogs}
+                  canRollback={isOwner}
+                  onDataMutated={handleDataMutated}
+                />
+              )}
+            </>
           )}
         </main>
-
-        <QuickGuideDialog
-          open={guideOpen}
-          currentRole={role}
-          pendingApprovalsCount={pendingApprovalsCount}
-          totalSubmissionsCount={state.submissions.length}
-          companion={state.companion}
-          defaultSubmissionId={state.submissions[0]?.id}
-          isResetting={isResetting}
-          onClose={() => setGuideOpen(false)}
-          onJumpTo={jumpToRoleAndSection}
-          onResetDemo={() => void handleResetAndSeed()}
-        />
-
-        <footer className="site-footer">
-          <div className="footer-inner">
-            <span>
-              <strong>AfiliOps</strong> · Platform Manajemen Clipper, Afiliator &amp; Komisi Otomatis
-            </span>
-            <span className="text-xs muted">
-              Portal aktif: {profile.label} ({profile.routePath})
-            </span>
-          </div>
-        </footer>
       </div>
+
+      {/* Create Campaign Dialog */}
+      <dialog
+        ref={campaignDialogRef}
+        className="modal-dialog"
+        aria-labelledby="modal-new-campaign-title"
+        onClose={() => setCampaignModalOpen(false)}
+      >
+        <form className="stack-md" onSubmit={handleCreateCampaign}>
+          <div className="row-between">
+            <h2 id="modal-new-campaign-title">Buat Kampanye Baru</h2>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setCampaignModalOpen(false)}
+            >
+              Tutup
+            </button>
+          </div>
+
+          {campFormError && (
+            <div className="alert-box alert-error" role="alert">
+              <span>{campFormError}</span>
+            </div>
+          )}
+
+          <div className="field-group">
+            <label htmlFor="modal-camp-name" className="field-label">
+              Nama Kampanye
+            </label>
+            <input
+              id="modal-camp-name"
+              type="text"
+              className="input"
+              placeholder="Contoh: Promo Serum Wajah Ramadan"
+              value={newCampName}
+              onChange={(e) => setNewCampName(e.target.value)}
+              required
+              minLength={3}
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="modal-camp-niche" className="field-label">
+              Kategori Produk
+            </label>
+            <input
+              id="modal-camp-niche"
+              type="text"
+              className="input"
+              placeholder="Contoh: Perawatan Kulit, Minuman, Busana"
+              value={newCampNiche}
+              onChange={(e) => setNewCampNiche(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="modal-camp-preset" className="field-label">
+              Standar Pemeriksaan Produk
+            </label>
+            <select
+              id="modal-camp-preset"
+              className="select"
+              value={newCampPreset}
+              onChange={(e) =>
+                setNewCampPreset(e.target.value as CampaignRecord["rulebookPreset"])
+              }
+            >
+              {state.rulebooks.map((rb) => (
+                <option key={rb.presetId} value={rb.presetId}>
+                  {rb.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="row-wrap" style={{ justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setCampaignModalOpen(false)}
+            >
+              Batal
+            </button>
+            <button type="submit" className="btn btn-brand" disabled={isCreatingCamp}>
+              {isCreatingCamp ? "Menyimpan..." : "Simpan Kampanye"}
+            </button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

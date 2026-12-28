@@ -1,24 +1,49 @@
-import { getStore } from "@/db/store";
+import { getKreatorPortalPayload } from "@/db/rbac-repository";
+import {
+  getPayoutBatchForOwner,
+  listCampaignsForOwner,
+  listPayoutBatchesForCampaign,
+} from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 import { generatePayoutSlipCsv } from "@/services/payout/calculator";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    const { actor } = await requireAuthenticatedRole([
+      "owner",
+      "admin",
+      "kreator",
+      "developer",
+    ]);
     const { id } = await context.params;
-    const store = getStore();
+    const url = new URL(request.url);
+    const campaignIdParam = url.searchParams.get("campaignId")?.trim() || null;
 
-    const batches =
-      id === "all"
-        ? Array.from(store.payoutBatches.values())
-        : store.payoutBatches.has(id)
-          ? [store.payoutBatches.get(id)!]
-          : [];
+    let batches;
+    if (actor.role === "kreator") {
+      const portal = await getKreatorPortalPayload({
+        userId: actor.id,
+        creatorHandle: actor.creatorHandle,
+      });
+      batches = id === "all" ? portal.batches : portal.batches.filter((b) => b.id === id);
+    } else if (id === "all") {
+      let campaignId = campaignIdParam;
+      if (!campaignId) {
+        const camps = await listCampaignsForOwner(actor.id);
+        campaignId = camps[0]?.id ?? null;
+      }
+      batches = campaignId ? await listPayoutBatchesForCampaign(actor.id, campaignId) : [];
+    } else {
+      const single = await getPayoutBatchForOwner(actor.id, id);
+      batches = single ? [single] : [];
+    }
 
     if (batches.length === 0) {
-      throw new ApiError(404, "PAYOUT_BATCH_NOT_FOUND", `Batch komisi '${id}' tidak ditemukan.`);
+      throw new ApiError(404, "PAYOUT_BATCH_NOT_FOUND", `Slip komisi tidak ditemukan.`);
     }
 
     const csv = generatePayoutSlipCsv(
@@ -38,8 +63,8 @@ export async function GET(
 
     const filename =
       id === "all"
-        ? "afiliops-slip-komisi-all.csv"
-        : `afiliops-slip-${batches[0]!.creatorHandle.replace("@", "")}.csv`;
+        ? "rekap-komisi-semua.csv"
+        : `slip-komisi-${batches[0]!.creatorHandle.replace("@", "")}.csv`;
 
     return new Response(csv, {
       status: 200,

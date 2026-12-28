@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { DEFAULT_CAMPAIGN_ID, getStore } from "@/db/store";
+import {
+  createSubmissionRecord,
+  findOrCreateCreatorForOwner,
+  listSubmissionsForCampaign,
+  requireCampaignForOwner,
+} from "@/db/repository";
 import type { SubmissionRecord } from "@/db/types";
 import { ApiError, handleApiError } from "@/lib/errors";
 import {
@@ -9,46 +14,63 @@ import {
   MAX_VIDEO_BYTES,
   validateMediaMagicBytes,
 } from "@/lib/security";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 
 const jsonUploadSchema = z.object({
-  campaignId: z.string().min(1).default(DEFAULT_CAMPAIGN_ID),
-  creatorHandle: z.string().min(2).max(60).default("@nadia.glow"),
-  caption: z.string().min(3).max(1500),
-  transcript: z.string().max(4000).optional(),
-  durationSec: z.number().int().min(3).max(60).default(15),
-  parentSubmissionId: z.string().nullable().optional(),
-  sourceEngine: z.enum(["direct_upload", "luna_companion", "demo_sample"]).default("direct_upload"),
+  campaignId: z.string().uuid("campaignId wajib berupa UUID kampanye yang valid."),
+  creatorHandle: z.string().trim().min(2, "Handle kreator wajib diisi.").max(64),
+  caption: z.string().trim().min(3, "Caption konten minimal 3 karakter.").max(1500),
+  transcript: z.string().trim().min(3, "Transkrip audio minimal 3 karakter.").max(4000),
+  durationSec: z.number().int().min(3).max(600).default(15),
+  parentSubmissionId: z.string().uuid().nullable().optional(),
+  sourceEngine: z.enum(["direct_upload", "luna_companion"]).default("direct_upload"),
 });
 
 export async function POST(request: Request) {
   try {
     enforceRateLimit(request, "submission-upload");
-    const store = getStore();
+    const { actor, supabase } = await requireAuthenticatedRole([
+      "owner",
+      "admin",
+      "kreator",
+      "developer",
+    ]);
     const contentType = request.headers.get("content-type") ?? "";
 
-    let campaignId = DEFAULT_CAMPAIGN_ID;
-    let creatorHandle = "@nadia.glow";
+    const subId = randomUUID();
+    let campaignId = "";
+    let creatorHandle = "";
     let caption = "";
     let transcript = "";
     let durationSec = 15;
     let parentSubmissionId: string | null = null;
     let sourceEngine: SubmissionRecord["sourceEngine"] = "direct_upload";
     let storagePath = "";
+    let videoMimeType: string | null = null;
+    let fileSizeBytes: number | null = null;
+    let videoSignedUrl: string | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
-      campaignId = String(form.get("campaignId") || DEFAULT_CAMPAIGN_ID);
-      creatorHandle = String(form.get("creatorHandle") || "@nadia.glow").trim();
+      campaignId = String(form.get("campaignId") || "").trim();
+      creatorHandle = String(form.get("creatorHandle") || "").trim();
       caption = String(form.get("caption") || "").trim();
       transcript = String(form.get("transcript") || caption).trim();
-      durationSec = Math.min(60, Math.max(3, Number(form.get("durationSec") || 15) || 15));
+      durationSec = Math.min(600, Math.max(3, Number(form.get("durationSec") || 15) || 15));
       const rawParent = form.get("parentSubmissionId");
-      parentSubmissionId = typeof rawParent === "string" && rawParent.trim() ? rawParent.trim() : null;
+      parentSubmissionId =
+        typeof rawParent === "string" && rawParent.trim() ? rawParent.trim() : null;
       const rawSource = String(form.get("sourceEngine") || "direct_upload");
-      sourceEngine =
-        rawSource === "luna_companion" || rawSource === "demo_sample"
-          ? rawSource
-          : "direct_upload";
+      sourceEngine = rawSource === "luna_companion" ? "luna_companion" : "direct_upload";
+
+      if (!campaignId) {
+        throw new ApiError(422, "CAMPAIGN_ID_REQUIRED", "Pilih kampanye terlebih dahulu.");
+      }
+      if (!creatorHandle || creatorHandle.length < 2) {
+        throw new ApiError(422, "CREATOR_HANDLE_REQUIRED", "Handle kreator wajib diisi.");
+      }
+
+      await requireCampaignForOwner(actor.id, campaignId);
 
       const file = form.get("file");
       if (!(file instanceof File)) {
@@ -58,7 +80,7 @@ export async function POST(request: Request) {
         throw new ApiError(
           413,
           "VIDEO_TOO_LARGE",
-          `Ukuran video ${(file.size / (1024 * 1024)).toFixed(1)} MB melebihi batas maksimal 12 MB. Kompres video atau potong di Luna Studio lalu unggah ulang.`,
+          `Ukuran video ${(file.size / (1024 * 1024)).toFixed(1)} MB melebihi batas maksimal 12 MB.`,
         );
       }
 
@@ -72,93 +94,136 @@ export async function POST(request: Request) {
         );
       }
 
-      storagePath = `uploads/${randomUUID()}.${check.detectedFormat}`;
+      const ext = check.detectedFormat === "webm" ? "webm" : "mp4";
+      videoMimeType = ext === "webm" ? "video/webm" : "video/mp4";
+      fileSizeBytes = bytes.byteLength;
+      storagePath = `${actor.id}/${campaignId}/${subId}.${ext}`;
+
+      const { error: uploadErr } = await supabase.storage
+        .from("creator-videos")
+        .upload(storagePath, bytes, {
+          contentType: videoMimeType,
+          upsert: false,
+        });
+
+      if (uploadErr) {
+        throw new ApiError(
+          502,
+          "STORAGE_UPLOAD_FAILED",
+          `Gagal mengunggah video ke Supabase Storage: ${uploadErr.message}`,
+        );
+      }
+
+      const { data: signedData } = await supabase.storage
+        .from("creator-videos")
+        .createSignedUrl(storagePath, 3600);
+      videoSignedUrl = signedData?.signedUrl ?? null;
+
       if (!caption) {
-        caption = `Unggahan draf video ${creatorHandle} (${check.detectedFormat.toUpperCase()}).`;
+        caption = `Unggahan video ${creatorHandle} (${ext.toUpperCase()}).`;
+      }
+      if (!transcript) {
+        transcript = caption;
       }
     } else {
       const parsed = jsonUploadSchema.parse(await request.json());
       campaignId = parsed.campaignId;
       creatorHandle = parsed.creatorHandle;
       caption = parsed.caption;
-      transcript = parsed.transcript ?? parsed.caption;
+      transcript = parsed.transcript;
       durationSec = parsed.durationSec;
       parentSubmissionId = parsed.parentSubmissionId ?? null;
       sourceEngine = parsed.sourceEngine;
-      storagePath = `uploads/${randomUUID()}.mp4`;
+      storagePath = `text-only/${actor.id}/${campaignId}/${subId}.json`;
+      await requireCampaignForOwner(actor.id, campaignId);
     }
 
-    if (!store.campaigns.has(campaignId)) {
-      throw new ApiError(404, "CAMPAIGN_NOT_FOUND", `Kampanye '${campaignId}' tidak ditemukan.`);
-    }
+    const effectiveHandle =
+      actor.role === "kreator" && actor.creatorHandle
+        ? actor.creatorHandle
+        : creatorHandle;
 
-    const normalizedHandle = creatorHandle.startsWith("@") ? creatorHandle : `@${creatorHandle}`;
-    const matchedCreator = Array.from(store.creators.values()).find(
-      (c) => c.handle.toLowerCase() === normalizedHandle.toLowerCase(),
-    );
-    const creatorId = matchedCreator?.id ?? Array.from(store.creators.values())[0]!.id;
+    const normalizedEffective = effectiveHandle.trim().startsWith("@")
+      ? effectiveHandle.trim().toLowerCase()
+      : `@${effectiveHandle.trim().toLowerCase()}`;
+    const shouldLinkActorUser =
+      actor.role === "kreator" ||
+      (actor.role === "developer" &&
+        Boolean(actor.creatorHandle) &&
+        actor.creatorHandle!.toLowerCase() === normalizedEffective);
 
+    const creator = await findOrCreateCreatorForOwner({
+      ownerId: actor.id,
+      userId: shouldLinkActorUser ? actor.id : null,
+      handle: effectiveHandle,
+      displayName: shouldLinkActorUser ? actor.displayName : undefined,
+    });
+
+    const existingSubs = await listSubmissionsForCampaign(actor.id, campaignId);
     let version = 1;
     if (parentSubmissionId) {
-      const parent = store.submissions.get(parentSubmissionId);
-      if (parent) {
-        version = parent.version + 1;
-      }
+      const parent = existingSubs.find((s) => s.id === parentSubmissionId);
+      if (parent) version = parent.version + 1;
     } else {
-      const existingVersions = Array.from(store.submissions.values())
-        .filter((s) => s.campaignId === campaignId && s.creatorHandle.toLowerCase() === normalizedHandle.toLowerCase())
+      const sameCreatorVersions = existingSubs
+        .filter((s) => s.creatorId === creator.id)
         .map((s) => s.version);
-      if (existingVersions.length > 0) {
-        version = Math.max(...existingVersions) + 1;
+      if (sameCreatorVersions.length > 0) {
+        version = Math.max(...sameCreatorVersions) + 1;
       }
     }
 
-    const subId = randomUUID();
     const now = new Date().toISOString();
-    const submission: SubmissionRecord = {
+    const midSec = Math.min(Math.max(1, Math.floor(durationSec / 2)), durationSec);
+
+    const submission = await createSubmissionRecord({
       id: subId,
+      ownerId: actor.id,
       campaignId,
-      creatorId,
-      creatorHandle: normalizedHandle,
+      creatorId: creator.id,
+      creatorHandle: creator.handle,
       parentSubmissionId,
       version,
       sourceEngine,
       caption,
       durationSec,
       storagePath,
+      videoMimeType,
+      fileSizeBytes,
       frames: [
         {
           startSec: 0,
           endSec: Math.min(4, durationSec),
-          scene: "Opening",
-          visual: `Draf v${version} dari ${normalizedHandle}`,
-          spoken: transcript.slice(0, 120),
+          scene: "Pembuka",
+          visual: `Draf v${version} (${creator.handle})`,
+          spoken: transcript.slice(0, 140),
           severity: "safe",
         },
         {
           startSec: Math.min(5, durationSec),
           endSec: durationSec,
           scene: "Isi & CTA",
-          visual: caption.slice(0, 90),
+          visual: caption.slice(0, 120),
           spoken: transcript,
           severity: "safe",
         },
       ],
-      status: "PENDING_AUDIT",
-      complianceScore: null,
-      violations: [],
       inspectionArtifact: {
         transcript,
         onScreenTexts: [caption],
-        visualObservations: [`Video draf v${version} (${sourceEngine}) siap diaudit`],
+        visualObservations: [
+          videoMimeType
+            ? `Video ${videoMimeType} (${Math.round((fileSizeBytes ?? 0) / 1024)} KB) tersimpan di Supabase Storage`
+            : `Naskah & caption draf v${version} tersimpan di Supabase`,
+        ],
         analysisEngine: "sandbox-deterministic",
         modelId: "pending-audit",
         inspectedAt: now,
         durationMs: 0,
         segments: [
           {
-            timestampSec: Math.min(8, Math.max(1, Math.floor(durationSec / 2))),
-            timestampLabel: `00:${String(Math.min(8, Math.max(1, Math.floor(durationSec / 2)))).padStart(2, "0")}`,
+            timestampSec: midSec,
+            timestampLabel: `00:${String(midSec).padStart(2, "0")}`,
             channel: "audio",
             text: transcript,
           },
@@ -170,11 +235,12 @@ export async function POST(request: Request) {
           },
         ],
       },
-      createdAt: now,
-    };
+    });
 
-    store.submissions.set(subId, submission);
-    return NextResponse.json({ submission }, { status: 201 });
+    return NextResponse.json(
+      { submission: { ...submission, videoSignedUrl } },
+      { status: 201 },
+    );
   } catch (error) {
     return handleApiError(error);
   }

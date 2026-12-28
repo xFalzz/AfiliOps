@@ -24,9 +24,9 @@ const monoFont = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AfiliOps: Platform Manajemen Clipper, Afiliator & Komisi Otomatis",
+  title: "AfiliOps · Manajemen Konten & Komisi Afiliasi UMKM",
   description:
-    "Platform end-to-end profesional untuk clipper, afiliator, admin operasional, brand owner, dan developer dalam mengelola review klip video, integrasi editor lokal, dan pencairan komisi.",
+    "Dasbor untuk memeriksa keamanan draf video kreator sebelum tayang, menghitung komisi bersih secara otomatis, dan mengelola persetujuan kampanye afiliasi UMKM.",
 };
 
 export const viewport: Viewport = {
@@ -34,7 +34,7 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"||s==="light dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`;
+const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;}}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -48,7 +48,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
-        <meta name="color-scheme" content="light" />
+        <meta name="color-scheme" content="light dark" />
         <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
       </head>
       <body>

@@ -1,111 +1,91 @@
-export type AppRole = "creator" | "admin" | "owner" | "developer";
+export const APP_ROLES = ["owner", "admin", "kreator", "developer"] as const;
 
-export type WorkspaceSection =
-  | "overview"
-  | "clips"
-  | "finance"
-  | "approvals"
-  | "governance"
-  | "developer";
+export type AppRole = (typeof APP_ROLES)[number];
 
-export interface RoleProfile {
+export interface RoleMeta {
   readonly id: AppRole;
   readonly label: string;
   readonly shortLabel: string;
-  readonly personaName: string;
-  readonly personaTitle: string;
-  readonly personaInitials: string;
-  readonly activeCreatorHandle?: string;
-  readonly routePath: string;
-  readonly welcomeTitle: string;
-  readonly welcomeSubtitle: string;
-  readonly navItems: readonly {
-    readonly id: WorkspaceSection;
-    readonly label: string;
-    readonly icon: "home" | "video" | "wallet" | "check" | "sliders" | "terminal";
-  }[];
+  readonly dashboardPath: string;
+  readonly loginTitle: string;
+  readonly loginDescription: string;
+  readonly needsCreatorHandle: boolean;
+  readonly accentHint: string;
 }
 
-export const ROLE_PROFILES: Readonly<Record<AppRole, RoleProfile>> = {
-  creator: {
-    id: "creator",
-    label: "Clipper & Afiliator",
-    shortLabel: "Kreator",
-    personaName: "Nadia Glow",
-    personaTitle: "Clipper & Afiliator · @nadia.glow",
-    personaInitials: "NG",
-    activeCreatorHandle: "@nadia.glow",
-    routePath: "/creator",
-    welcomeTitle: "Halo, Nadia",
-    welcomeSubtitle:
-      "Pantau penghasilan komisi, status review klip video terbaru, dan panduan perbaikan cepat sebelum tayang.",
-    navItems: [
-      { id: "overview", label: "Beranda", icon: "home" },
-      { id: "clips", label: "Klip & Pengajuan", icon: "video" },
-      { id: "finance", label: "Dompet & Komisi", icon: "wallet" },
-    ],
+export const ROLE_META: Readonly<Record<AppRole, RoleMeta>> = {
+  owner: {
+    id: "owner",
+    label: "Owner Brand",
+    shortLabel: "Owner",
+    dashboardPath: "/dashboard/owner",
+    loginTitle: "Portal Owner Brand",
+    loginDescription:
+      "Kendali penuh kampanye, persetujuan pencairan komisi, aturan brand, dan manajemen peran tim.",
+    needsCreatorHandle: false,
+    accentHint: "Pengambil keputusan utama",
   },
   admin: {
     id: "admin",
     label: "Admin Operasional",
     shortLabel: "Admin",
-    personaName: "Rina Pratama",
-    personaTitle: "Affiliate Operations Admin",
-    personaInitials: "RP",
-    routePath: "/admin",
-    welcomeTitle: "Operasional Kampanye",
-    welcomeSubtitle:
-      "Kelola kurasi klip dari clipper dan afiliator, tinjau persetujuan revisi, serta proses rekonsiliasi pencairan komisi.",
-    navItems: [
-      { id: "overview", label: "Ringkasan", icon: "home" },
-      { id: "clips", label: "Studio Review Klip", icon: "video" },
-      { id: "approvals", label: "Pusat Persetujuan", icon: "check" },
-      { id: "finance", label: "Keuangan & Pencairan", icon: "wallet" },
-    ],
+    dashboardPath: "/dashboard/admin",
+    loginTitle: "Portal Admin Operasional",
+    loginDescription:
+      "Kelola pemeriksaan video harian, daftar kreator, laporan penjualan, dan persetujuan revisi konten.",
+    needsCreatorHandle: false,
+    accentHint: "Operasional harian",
   },
-  owner: {
-    id: "owner",
-    label: "Brand Owner",
-    shortLabel: "Owner",
-    personaName: "Ardian Kusuma",
-    personaTitle: "Owner · GlowSerum Indonesia",
-    personaInitials: "AK",
-    routePath: "/owner",
-    welcomeTitle: "Ringkasan Eksekutif",
-    welcomeSubtitle:
-      "Pantau performa penjualan afiliasi, perlindungan kas dari retur, persetujuan pencairan besar, dan kebijakan otomatisasi brand.",
-    navItems: [
-      { id: "overview", label: "Ringkasan", icon: "home" },
-      { id: "finance", label: "Keuangan & Proteksi Kas", icon: "wallet" },
-      { id: "approvals", label: "Persetujuan Eksekutif", icon: "check" },
-      { id: "governance", label: "Kebijakan & Audit", icon: "sliders" },
-    ],
+  kreator: {
+    id: "kreator",
+    label: "Kreator & Afiliator",
+    shortLabel: "Kreator & Afiliator",
+    dashboardPath: "/dashboard/kreator",
+    loginTitle: "Portal Kreator & Afiliator",
+    loginDescription:
+      "Unggah draf video promosi, terima panduan revisi per detik, pantau komisi bersih, dan unduh slip pembayaran Anda.",
+    needsCreatorHandle: true,
+    accentHint: "Konten video & komisi",
   },
   developer: {
     id: "developer",
-    label: "Developer Console",
+    label: "Developer",
     shortLabel: "Developer",
-    personaName: "Nawfal Engineer",
-    personaTitle: "Platform & AI Engineer",
-    personaInitials: "NE",
-    routePath: "/developer",
-    welcomeTitle: "Developer & AI Console",
-    welcomeSubtitle:
-      "Pantau telemetri Gemini Interactions API, jejak tool calling SSE, kontrak CutFixDirective Luna Studio, dan sinkronisasi 9 tabel Supabase.",
-    navItems: [
-      { id: "developer", label: "AI & Sistem", icon: "terminal" },
-      { id: "clips", label: "Inspector Review AI", icon: "video" },
-      { id: "governance", label: "Policy & Audit Log", icon: "sliders" },
-      { id: "overview", label: "Pratinjau Analitik", icon: "home" },
-    ],
+    dashboardPath: "/dashboard/developer",
+    loginTitle: "Developer Console",
+    loginDescription:
+      "Observability sistem, status koneksi database & Realtime, log eksekusi agen AI, dan diagnostik API.",
+    needsCreatorHandle: false,
+    accentHint: "Diagnostik & teknis",
   },
 };
 
-export const ROLE_ORDER: readonly AppRole[] = ["creator", "admin", "owner", "developer"];
+export function isAppRole(value: unknown): value is AppRole {
+  return typeof value === "string" && (APP_ROLES as readonly string[]).includes(value);
+}
 
-export function parseAppRole(raw: string | null | undefined, fallback: AppRole = "owner"): AppRole {
-  if (raw === "creator" || raw === "admin" || raw === "owner" || raw === "developer") {
-    return raw;
+export function normalizeAppRole(value: unknown, fallback: AppRole = "kreator"): AppRole {
+  if (typeof value === "string") {
+    const clean = value.trim().toLowerCase();
+    if (clean === "affiliator") return "kreator";
+    if (isAppRole(clean)) return clean;
   }
   return fallback;
+}
+
+export function getDashboardPathForRole(role: AppRole): string {
+  return ROLE_META[role].dashboardPath;
+}
+
+export function getRoleFromDashboardPath(pathname: string): AppRole | null {
+  if (pathname === "/dashboard/affiliator" || pathname.startsWith("/dashboard/affiliator/")) {
+    return "kreator";
+  }
+  for (const role of APP_ROLES) {
+    const prefix = ROLE_META[role].dashboardPath;
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
+      return role;
+    }
+  }
+  return null;
 }

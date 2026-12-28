@@ -1,13 +1,23 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_CAMPAIGN_ID, getStore } from "@/db/store";
+import { listAuditLogsForCampaign, listCampaignsForOwner } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   try {
+    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
     const url = new URL(request.url);
-    const campaignId = url.searchParams.get("campaignId") || DEFAULT_CAMPAIGN_ID;
-    const store = getStore();
-    const auditLogs = store.auditLogs.filter((l) => l.campaignId === campaignId);
+    let campaignId = url.searchParams.get("campaignId")?.trim() || null;
+
+    if (!campaignId) {
+      const campaigns = await listCampaignsForOwner(actor.id);
+      campaignId = campaigns[0]?.id ?? null;
+    }
+    if (!campaignId) {
+      return NextResponse.json({ auditLogs: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const auditLogs = await listAuditLogsForCampaign(actor.id, campaignId);
     return NextResponse.json({ auditLogs }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error);

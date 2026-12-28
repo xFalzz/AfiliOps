@@ -1,26 +1,41 @@
-import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { DEFAULT_CAMPAIGN_ID, getStore } from "@/db/store";
+import {
+  createExceptionForCampaign,
+  listActiveExceptionsForCampaign,
+  listCampaignsForOwner,
+  revokeExceptionForOwner,
+} from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 
 const createExceptionSchema = z.object({
-  campaignId: z.string().min(1).default(DEFAULT_CAMPAIGN_ID),
-  ruleCode: z.string().min(2).max(64).default("ANY"),
-  exceptionPattern: z.string().min(6, "Pola pengecualian minimal 6 karakter agar aman dari bypass.").max(160),
-  rationale: z.string().min(6).max(400),
-  approvedBy: z.string().min(2).max(80).default("Brand Manager"),
+  campaignId: z.string().uuid("campaignId wajib berupa UUID kampanye."),
+  ruleCode: z.string().trim().min(2).max(64).default("ANY"),
+  exceptionPattern: z
+    .string()
+    .trim()
+    .min(6, "Pola pengecualian minimal 6 karakter agar aman dari bypass.")
+    .max(160),
+  rationale: z.string().trim().min(6, "Alasan pengecualian minimal 6 karakter.").max(400),
 });
 
 export async function GET(request: Request) {
   try {
+    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
     const url = new URL(request.url);
-    const campaignId = url.searchParams.get("campaignId") || DEFAULT_CAMPAIGN_ID;
-    const store = getStore();
-    const exceptions = Array.from(store.brandExceptions.values()).filter(
-      (e) => e.campaignId === campaignId && e.isActive,
-    );
+    let campaignId = url.searchParams.get("campaignId")?.trim() || null;
+
+    if (!campaignId) {
+      const campaigns = await listCampaignsForOwner(actor.id);
+      campaignId = campaigns[0]?.id ?? null;
+    }
+    if (!campaignId) {
+      return NextResponse.json({ exceptions: [] }, { headers: { "Cache-Control": "no-store" } });
+    }
+
+    const exceptions = await listActiveExceptionsForCampaign(actor.id, campaignId);
     return NextResponse.json({ exceptions }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error);
@@ -30,42 +45,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     enforceRateLimit(request, "exceptions-write");
+    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
     const parsed = createExceptionSchema.parse(await request.json());
-    const store = getStore();
-    if (!store.campaigns.has(parsed.campaignId)) {
-      throw new ApiError(404, "CAMPAIGN_NOT_FOUND", "Kampanye tidak ditemukan.");
-    }
 
-    const rec = {
-      id: randomUUID(),
+    const exception = await createExceptionForCampaign({
+      ownerId: actor.id,
       campaignId: parsed.campaignId,
       ruleCode: parsed.ruleCode,
-      exceptionPattern: parsed.exceptionPattern.trim(),
-      rationale: parsed.rationale.trim(),
-      approvedBy: parsed.approvedBy.trim(),
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    };
-    store.brandExceptions.set(rec.id, rec);
+      exceptionPattern: parsed.exceptionPattern,
+      rationale: parsed.rationale,
+      approvedBy: `${actor.displayName} (${actor.email})`,
+    });
 
-    store.appendAudit(
-      {
-        campaignId: rec.campaignId,
-        agentRunId: null,
-        actorType: "HUMAN_HITL",
-        actorId: rec.approvedBy,
-        eventType: "exception.added",
-        summary: `Menambahkan Brand Exception Memory: "${rec.exceptionPattern}" (${rec.ruleCode}).`,
-        entityType: "brand_exception",
-        entityId: rec.id,
-        reversible: true,
-      },
-      () => {
-        store.brandExceptions.delete(rec.id);
-      },
-    );
-
-    return NextResponse.json({ exception: rec }, { status: 201 });
+    return NextResponse.json({ exception }, { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }
@@ -74,36 +66,20 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   try {
     enforceRateLimit(request, "exceptions-write");
+    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
     const url = new URL(request.url);
-    const id = url.searchParams.get("id");
+    const id = url.searchParams.get("id")?.trim();
     if (!id) {
       throw new ApiError(422, "EXCEPTION_ID_REQUIRED", "Parameter query 'id' wajib diisi.");
     }
-    const store = getStore();
-    const existing = store.brandExceptions.get(id);
-    if (!existing) {
-      throw new ApiError(404, "EXCEPTION_NOT_FOUND", "Memori pengecualian tidak ditemukan.");
-    }
-    existing.isActive = false;
 
-    store.appendAudit(
-      {
-        campaignId: existing.campaignId,
-        agentRunId: null,
-        actorType: "HUMAN_HITL",
-        actorId: "Brand Manager",
-        eventType: "exception.revoked",
-        summary: `Mencabut Brand Exception Memory: "${existing.exceptionPattern}".`,
-        entityType: "brand_exception",
-        entityId: existing.id,
-        reversible: true,
-      },
-      () => {
-        existing.isActive = true;
-      },
-    );
+    const res = await revokeExceptionForOwner({
+      ownerId: actor.id,
+      exceptionId: id,
+      actorLabel: `${actor.displayName} (${actor.email})`,
+    });
 
-    return NextResponse.json({ revoked: true, id });
+    return NextResponse.json(res);
   } catch (error) {
     return handleApiError(error);
   }

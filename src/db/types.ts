@@ -135,6 +135,9 @@ export interface SubmissionRecord {
   readonly caption: string;
   readonly durationSec: number;
   readonly storagePath: string;
+  readonly videoMimeType?: string | null;
+  readonly fileSizeBytes?: number | null;
+  readonly videoSignedUrl?: string | null;
   readonly frames: readonly StoryboardFrame[];
   status: SubmissionStatus;
   complianceScore: number | null;

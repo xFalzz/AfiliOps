@@ -16,6 +16,12 @@ export interface CompanionEnvConfig {
   readonly timeoutMs: number;
 }
 
+export interface SupabasePublicEnvConfig {
+  readonly url: string | null;
+  readonly anonKey: string | null;
+  readonly isConfigured: boolean;
+}
+
 const DEPRECATED_MODEL_PREFIXES = ["gemini-2.5", "gemini-2.0", "gemini-1.5", "gemini-1.0"];
 
 function sanitizeModelName(raw: string | undefined, fallback: string): string {
@@ -27,7 +33,12 @@ function sanitizeModelName(raw: string | undefined, fallback: string): string {
   return val;
 }
 
-export function parsePositiveInt(raw: string | undefined, fallback: number, min: number, max: number): number {
+export function parsePositiveInt(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
   if (!raw) return fallback;
   const trimmed = raw.trim();
   if (!/^\d+$/.test(trimmed)) return fallback;
@@ -38,7 +49,7 @@ export function parsePositiveInt(raw: string | undefined, fallback: number, min:
 
 export function getAiEnv(env: EnvSource = process.env): AiEnvConfig {
   const apiKey = env.GEMINI_API_KEY?.trim() || null;
-  const requested = (env.AI_PROVIDER?.trim().toLowerCase() ?? "auto");
+  const requested = env.AI_PROVIDER?.trim().toLowerCase() ?? "auto";
   const provider: "gemini" | "sandbox" =
     requested === "sandbox" ? "sandbox" : apiKey ? "gemini" : "sandbox";
 
@@ -55,6 +66,24 @@ export function getDatabaseUrl(env: EnvSource = process.env): string | null {
   return value && value.length > 0 ? value : null;
 }
 
+export function getSupabasePublicEnv(env: EnvSource = process.env): SupabasePublicEnvConfig {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim() || null;
+  const anonKey =
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ||
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ||
+    null;
+  return {
+    url,
+    anonKey,
+    isConfigured: Boolean(url && anonKey),
+  };
+}
+
+export function getSupabaseServiceRoleKey(env: EnvSource = process.env): string | null {
+  const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  return key && key.length > 0 ? key : null;
+}
+
 export function getRateLimitPerMin(env: EnvSource = process.env): number {
   return parsePositiveInt(env.RATE_LIMIT_PER_MIN, 45, 5, 1000);
 }
@@ -64,7 +93,7 @@ export function getCompanionEnv(env: EnvSource = process.env): CompanionEnvConfi
   const timeoutMs = parsePositiveInt(env.LUNA_HEALTH_TIMEOUT_MS, 800, 200, 5000);
   return {
     isCloudBlocked: isVercel,
-    lunaUrl: isVercel ? null : (env.LUNA_LOCAL_URL?.trim() || null),
+    lunaUrl: isVercel ? null : env.LUNA_LOCAL_URL?.trim() || null,
     beEngineUrl: env.BE_ENGINE_URL?.trim() || null,
     timeoutMs,
   };

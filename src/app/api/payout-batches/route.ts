@@ -1,16 +1,38 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_CAMPAIGN_ID, getStore } from "@/db/store";
+import { listCampaignsForOwner, listPayoutBatchesForCampaign } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
 import { serializePayoutBatch } from "@/lib/serialize";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   try {
+    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
     const url = new URL(request.url);
-    const campaignId = url.searchParams.get("campaignId") || DEFAULT_CAMPAIGN_ID;
-    const store = getStore();
-    const batches = Array.from(store.payoutBatches.values()).filter(
-      (b) => b.campaignId === campaignId,
-    );
+    let campaignId = url.searchParams.get("campaignId")?.trim() || null;
+
+    if (!campaignId) {
+      const campaigns = await listCampaignsForOwner(actor.id);
+      campaignId = campaigns[0]?.id ?? null;
+    }
+    if (!campaignId) {
+      return NextResponse.json(
+        {
+          batches: [],
+          summary: {
+            totalOrders: 0,
+            totalValidOrders: 0,
+            totalDroppedOrders: 0,
+            directReturnDeductionsIdr: "0",
+            heldEscrowIdr: "0",
+            totalPreventedLeakageIdr: "0",
+            totalNetPayoutIdr: "0",
+          },
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+
+    const batches = await listPayoutBatchesForCampaign(actor.id, campaignId);
 
     const totalValidOrders = batches.reduce((s, b) => s + b.orderStats.validCompletedCount, 0);
     const totalDroppedOrders = batches.reduce(

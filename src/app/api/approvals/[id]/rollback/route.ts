@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/db/store";
-import { ApiError, handleApiError } from "@/lib/errors";
+import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { rollbackAuditAction } from "@/services/agent/orchestrator";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { rollbackDbAuditAction } from "@/services/agent/db-orchestrator";
 
 export async function POST(
   request: Request,
@@ -10,23 +10,15 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "approval-rollback");
+    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
     const { id } = await context.params;
-    const store = getStore();
 
-    // Allow passing either an auditLogId directly OR an approvalId
-    const matchedLog =
-      store.auditLogs.find((l) => l.id === id) ??
-      store.auditLogs.find((l) => l.entityId === id && l.reversible && !l.rolledBack);
+    const result = await rollbackDbAuditAction({
+      ownerId: actor.id,
+      targetId: id,
+      actorLabel: `${actor.displayName} (${actor.email})`,
+    });
 
-    if (!matchedLog) {
-      throw new ApiError(
-        404,
-        "ROLLBACK_TARGET_NOT_FOUND",
-        "Tidak ditemukan aksi yang dapat di-rollback untuk ID tersebut.",
-      );
-    }
-
-    const result = rollbackAuditAction(store, matchedLog.id);
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error);

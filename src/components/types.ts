@@ -11,7 +11,37 @@ import type {
   PayoutStatus,
   SubmissionRecord,
 } from "@/db/types";
+import type { AppRole } from "@/lib/roles";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
+
+export type WorkspaceTab =
+  | "overview"
+  | "compliance"
+  | "creators"
+  | "payouts"
+  | "approvals"
+  | "policies"
+  | "team"
+  | "audit";
+
+export interface AuthUserDto {
+  readonly id: string;
+  readonly email: string;
+  readonly displayName: string;
+  readonly role: AppRole;
+  readonly creatorHandle: string | null;
+}
+
+export interface SerializedCreatorDto {
+  readonly id: string;
+  readonly handle: string;
+  readonly displayName: string;
+  readonly initials: string;
+  readonly tier: string;
+  readonly platform: string;
+  readonly defaultBaseFeeIdr: string;
+  readonly defaultCommissionBps: number;
+}
 
 export interface SerializedPayoutBatch {
   readonly id: string;
@@ -75,15 +105,10 @@ export interface RevisionGuideDto {
   readonly cutFixDirective: CutFixDirective;
 }
 
-export interface SystemRuntimeStatus {
-  readonly aiProvider: "gemini" | "sandbox";
-  readonly model: string;
-  readonly liteModel: string;
-  readonly databaseMode: "postgresql-drizzle" | "sandbox-in-memory";
-}
-
 export interface DashboardBootstrapState {
-  readonly campaign: CampaignRecord | null;
+  readonly campaigns: readonly CampaignRecord[];
+  readonly activeCampaign: CampaignRecord | null;
+  readonly creators: readonly SerializedCreatorDto[];
   readonly rulebooks: readonly RulebookSummaryDto[];
   readonly summary: AiDashboardSummary | null;
   readonly companion: CompanionStatusResponse | null;
@@ -94,17 +119,9 @@ export interface DashboardBootstrapState {
   readonly exceptions: readonly BrandExceptionRecord[];
   readonly auditLogs: readonly AuditLogRecord[];
   readonly latestRun: AgentRunRecord | null;
-  readonly systemStatus: SystemRuntimeStatus;
 }
 
 export function formatRp(raw: string | number): string {
   const n = typeof raw === "number" ? raw : Number(raw || "0");
   return `Rp ${Math.round(n).toLocaleString("id-ID")}`;
-}
-
-export function formatRpCompact(raw: string | number): string {
-  const n = typeof raw === "number" ? raw : Number(raw || "0");
-  if (n >= 1_000_000) return `Rp ${(n / 1_000_000).toFixed(2)} jt`;
-  if (n >= 1_000) return `Rp ${Math.round(n / 1_000)} rb`;
-  return `Rp ${Math.round(n)}`;
 }

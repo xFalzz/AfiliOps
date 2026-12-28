@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { SubmissionRecord } from "@/db/types";
+import { labelRuleCode, labelSeverity } from "@/lib/labels";
 
 interface StoryboardCanvasProps {
   readonly submission: SubmissionRecord;
@@ -58,45 +59,41 @@ export function StoryboardCanvas({
       (v) => Math.abs(v.timestampSec - currentSec) <= 1,
     );
 
-    // Neutral carbon studio backdrop
-    ctx.fillStyle = "#09090B";
+    ctx.fillStyle = "#121B17";
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle hairline frame border
     ctx.strokeStyle =
       activeViolation?.severity === "CRITICAL"
         ? "#FCA5A5"
         : activeViolation?.severity === "WARNING"
           ? "#FCD34D"
-          : "#27272A";
-    ctx.lineWidth = 3;
+          : "#2E3832";
+    ctx.lineWidth = 4;
     ctx.strokeRect(12, 12, w - 24, h - 24);
 
-    // Top bar: creator handle & timecode
-    ctx.fillStyle = "#141417";
+    ctx.fillStyle = "#1D2823";
     ctx.fillRect(14, 14, w - 28, 44);
-    ctx.fillStyle = "#FAFAFA";
+    ctx.fillStyle = "#F1F4EF";
     ctx.font = "600 18px sans-serif";
     ctx.fillText(
-      `${submission.creatorHandle} (v${submission.version}) · ${activeFrame?.scene ?? "Pratinjau Draf"}`,
+      `${submission.creatorHandle} (Versi ${submission.version}) · ${activeFrame?.scene ?? "Pratinjau Draf"}`,
       28,
       42,
     );
 
-    ctx.fillStyle = "#E4E4E7";
-    ctx.font = "600 18px monospace";
+    ctx.fillStyle = "#5EEAD4";
+    ctx.font = "600 18px sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(`${formatClock(currentSec)} / ${formatClock(submission.durationSec)}`, w - 28, 42);
     ctx.textAlign = "left";
 
-    // Visual description box
-    ctx.fillStyle = "#18181B";
+    ctx.fillStyle = "#1B2520";
     ctx.fillRect(28, 76, w - 56, 118);
-    ctx.fillStyle = "#A1A1AA";
-    ctx.font = "600 13px monospace";
-    ctx.fillText("FRAME VISUAL & TEKS LAYAR", 44, 102);
+    ctx.fillStyle = "#A9B6AF";
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText("Teks & Adegan Layar", 44, 102);
 
-    ctx.fillStyle = "#FAFAFA";
+    ctx.fillStyle = "#F1F4EF";
     ctx.font = "600 20px sans-serif";
     const visualText = activeFrame?.visual ?? submission.caption;
     ctx.fillText(visualText.slice(0, 58), 44, 138);
@@ -104,14 +101,13 @@ export function StoryboardCanvas({
       ctx.fillText(visualText.slice(58, 116), 44, 166);
     }
 
-    // Spoken transcript subtitle bar
-    ctx.fillStyle = "#111113";
+    ctx.fillStyle = "#0B110E";
     ctx.fillRect(28, 210, w - 56, 94);
-    ctx.fillStyle = "#A1A1AA";
-    ctx.font = "600 13px monospace";
-    ctx.fillText("TRANSKRIP AUDIO", 44, 234);
+    ctx.fillStyle = "#A9B6AF";
+    ctx.font = "600 13px sans-serif";
+    ctx.fillText("Ucapan Kreator", 44, 234);
 
-    ctx.fillStyle = "#F4F4F5";
+    ctx.fillStyle = "#F1F4EF";
     ctx.font = "500 17px sans-serif";
     const spoken = activeFrame?.spoken ?? submission.caption;
     ctx.fillText(`"${spoken.slice(0, 62)}"`, 44, 266);
@@ -119,18 +115,17 @@ export function StoryboardCanvas({
       ctx.fillText(`${spoken.slice(62, 124)}`, 44, 290);
     }
 
-    // Violation callout pill if present at current second
     if (activeViolation) {
       const isCrit = activeViolation.severity === "CRITICAL";
-      ctx.fillStyle = isCrit ? "#2A1114" : "#261E0A";
+      ctx.fillStyle = isCrit ? "#331215" : "#2D2109";
       ctx.fillRect(28, 318, w - 56, 46);
       ctx.strokeStyle = isCrit ? "#FCA5A5" : "#FCD34D";
       ctx.lineWidth = 2;
       ctx.strokeRect(28, 318, w - 56, 46);
       ctx.fillStyle = isCrit ? "#FCA5A5" : "#FCD34D";
-      ctx.font = "600 15px monospace";
+      ctx.font = "600 15px sans-serif";
       ctx.fillText(
-        `[${activeViolation.severity}] ${activeViolation.timestampLabel} ${activeViolation.ruleCode}`,
+        `${labelSeverity(activeViolation.severity)} · ${activeViolation.timestampLabel} · ${labelRuleCode(activeViolation.ruleCode)}`,
         44,
         347,
       );
@@ -145,7 +140,7 @@ export function StoryboardCanvas({
           width={760}
           height={428}
           className="player-canvas"
-          aria-label={`Pratinjau storyboard video ${submission.creatorHandle} pada detik ${formatClock(currentSec)}`}
+          aria-label={`Pratinjau draf ${submission.creatorHandle} pada detik ${formatClock(currentSec)}`}
         />
       </div>
 
@@ -156,9 +151,9 @@ export function StoryboardCanvas({
           onClick={() => setPlaying((p) => !p)}
           aria-pressed={playing}
         >
-          {playing ? "Jeda Pratinjau" : "Putar Storyboard"}
+          {playing ? "Jeda Pratinjau" : "Putar Pratinjau"}
         </button>
-        <span className="mono text-sm">
+        <span className="tabular-nums text-sm">
           {formatClock(currentSec)} / {formatClock(submission.durationSec)}
         </span>
       </div>
@@ -181,9 +176,12 @@ export function StoryboardCanvas({
         />
 
         {submission.violations.length > 0 && (
-          <div className="marker-track" aria-label="Penanda detik pelanggaran">
+          <div className="marker-track" aria-label="Penanda detik catatan">
             {submission.violations.map((v) => {
-              const pct = Math.min(92, Math.max(8, (v.timestampSec / Math.max(1, submission.durationSec)) * 100));
+              const pct = Math.min(
+                92,
+                Math.max(8, (v.timestampSec / Math.max(1, submission.durationSec)) * 100),
+              );
               return (
                 <button
                   key={v.id}
@@ -194,7 +192,7 @@ export function StoryboardCanvas({
                     setPlaying(false);
                     onSeek(v.timestampSec);
                   }}
-                  title={`Lompat ke ${v.timestampLabel}: ${v.ruleCode}`}
+                  title={`Lompat ke ${v.timestampLabel}: ${labelRuleCode(v.ruleCode)}`}
                 >
                   {v.timestampLabel}
                 </button>

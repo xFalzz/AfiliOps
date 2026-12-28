@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
-import { DEFAULT_CAMPAIGN_ID, getStore } from "@/db/store";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { buildDashboardAiSummary } from "@/services/agent/orchestrator";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { buildDbDashboardAiSummary } from "@/services/agent/db-orchestrator";
 import { checkLocalEngineStatus } from "@/services/be-bridge";
 
 async function respondWithSummary(request: Request) {
   enforceRateLimit(request, "dashboard-ai-summary");
+  const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
   const url = new URL(request.url);
-  const campaignId = url.searchParams.get("campaignId") || DEFAULT_CAMPAIGN_ID;
-  const store = getStore();
+  const campaignId = url.searchParams.get("campaignId") || null;
+
   const [summary, companion] = await Promise.all([
-    buildDashboardAiSummary({ store, campaignId }),
+    buildDbDashboardAiSummary({ ownerId: actor.id, campaignId }),
     checkLocalEngineStatus(),
   ]);
+
   return NextResponse.json(
     { summary, companion },
     { headers: { "Cache-Control": "no-store" } },

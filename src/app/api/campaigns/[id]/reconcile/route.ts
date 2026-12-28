@@ -1,18 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getStore } from "@/db/store";
 import { ApiError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit, MAX_CSV_BYTES } from "@/lib/security";
 import { serializePayoutBatch } from "@/lib/serialize";
-import {
-  buildSampleAffiliateCsv,
-  runFaseBReconciliation,
-} from "@/services/agent/orchestrator";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { runDbFaseBReconciliation } from "@/services/agent/db-orchestrator";
 
 const jsonReconcileSchema = z.object({
-  csvText: z.string().optional(),
-  useSample: z.boolean().optional(),
-  period: z.string().min(4).max(32).default("2026-12"),
+  csvText: z.string().trim().min(10, "Isi CSV transaksi wajib diisi (minimal header + 1 baris)."),
+  period: z.string().trim().min(4).max(32).default(() => new Date().toISOString().slice(0, 7)),
 });
 
 export async function POST(
@@ -21,12 +17,12 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "reconcile");
+    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
     const { id } = await context.params;
-    const store = getStore();
     const contentType = request.headers.get("content-type") ?? "";
 
     let csvText = "";
-    let period = "2026-12";
+    let period = new Date().toISOString().slice(0, 7);
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -36,25 +32,28 @@ export async function POST(
         period = rawPeriod.trim();
       }
       if (file instanceof File) {
+        if (file.size === 0) {
+          throw new ApiError(422, "CSV_EMPTY", "File CSV kosong.");
+        }
         if (file.size > MAX_CSV_BYTES) {
           throw new ApiError(413, "CSV_TOO_LARGE", "Ukuran file CSV melebihi batas 2 MB.");
         }
         csvText = await file.text();
       } else {
-        throw new ApiError(422, "CSV_FILE_REQUIRED", "File CSV wajib dilampirkan pada field 'file'.");
+        throw new ApiError(
+          422,
+          "CSV_FILE_REQUIRED",
+          "File CSV Seller Center wajib dilampirkan pada field 'file'.",
+        );
       }
     } else {
-      const raw = await request.json().catch(() => ({}));
-      const parsed = jsonReconcileSchema.parse(raw);
+      const parsed = jsonReconcileSchema.parse(await request.json());
       period = parsed.period;
-      csvText =
-        parsed.csvText && parsed.csvText.trim().length > 0
-          ? parsed.csvText
-          : buildSampleAffiliateCsv();
+      csvText = parsed.csvText;
     }
 
-    const result = runFaseBReconciliation({
-      store,
+    const result = await runDbFaseBReconciliation({
+      ownerId: actor.id,
       campaignId: id,
       csvText,
       period,

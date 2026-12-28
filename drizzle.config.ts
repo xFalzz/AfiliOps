@@ -1,11 +1,8 @@
 import { existsSync } from "node:fs";
 import { defineConfig } from "drizzle-kit";
 
-// Auto-load .env.local (and .env fallback) using Node 24 built-in loader
-for (const envFile of [".env.local", ".env"]) {
-  if (existsSync(envFile) && typeof process.loadEnvFile === "function") {
-    process.loadEnvFile(envFile);
-  }
+if (!process.env.DATABASE_URL && existsSync(".env.local") && typeof process.loadEnvFile === "function") {
+  process.loadEnvFile(".env.local");
 }
 
 export default defineConfig({

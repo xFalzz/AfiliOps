@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/db/store";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { runFaseACompliance } from "@/services/agent/orchestrator";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { runDbFaseACompliance } from "@/services/agent/db-orchestrator";
 
 export async function POST(
   request: Request,
@@ -10,8 +10,8 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "submission-audit");
+    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
     const { id } = await context.params;
-    const store = getStore();
     const url = new URL(request.url);
     const wantsStream =
       url.searchParams.get("stream") === "1" ||
@@ -27,8 +27,8 @@ export async function POST(
             );
           };
           try {
-            const outcome = await runFaseACompliance({
-              store,
+            const outcome = await runDbFaseACompliance({
+              ownerId: actor.id,
               submissionId: id,
               triggerSource: "sse_live_audit",
               onEvent: (evt) => send(evt.event, evt.data),
@@ -58,8 +58,8 @@ export async function POST(
       });
     }
 
-    const outcome = await runFaseACompliance({
-      store,
+    const outcome = await runDbFaseACompliance({
+      ownerId: actor.id,
       submissionId: id,
       triggerSource: "api_audit",
     });

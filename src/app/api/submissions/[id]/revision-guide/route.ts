@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/db/store";
+import {
+  getLatestRunForSubmission,
+  getSubmissionForOwner,
+  listApprovalsForCampaign,
+} from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
+import { requireAuthenticatedRole } from "@/lib/supabase/server";
 import { checkLocalEngineStatus } from "@/services/be-bridge";
 import { buildRevisionGuideAndDirective } from "@/services/compliance/evaluator";
 
@@ -9,21 +14,24 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
+    const { actor } = await requireAuthenticatedRole([
+      "owner",
+      "admin",
+      "developer",
+    ]);
     const { id } = await context.params;
-    const store = getStore();
-    const submission = store.submissions.get(id);
+    const submission = await getSubmissionForOwner(actor.id, id);
     if (!submission) {
       throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Submission '${id}' tidak ditemukan.`);
     }
 
-    const latestRun = Array.from(store.agentRuns.values())
-      .filter((r) => r.submissionId === id)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    const relatedApproval = Array.from(store.approvals.values()).find(
-      (a) => a.submissionId === id,
-    );
-    const companion = await checkLocalEngineStatus();
+    const [latestRun, approvalRes, companion] = await Promise.all([
+      getLatestRunForSubmission(actor.id, id),
+      listApprovalsForCampaign(actor.id, submission.campaignId),
+      checkLocalEngineStatus(),
+    ]);
 
+    const relatedApproval = approvalRes.approvals.find((a) => a.submissionId === id);
     const guide = buildRevisionGuideAndDirective(
       submission,
       latestRun?.id ?? submission.id,
