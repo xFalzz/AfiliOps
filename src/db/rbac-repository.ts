@@ -26,6 +26,14 @@ import {
   type PublicCampaignListing,
 } from "./brand-repository";
 import { ApiError } from "@/lib/errors";
+import {
+  normalizePhoneNumber,
+  sanitizeNotificationPreferences,
+  sanitizePayoutAccount,
+  sanitizeTimezone,
+  type NotificationPreferences,
+  type PayoutAccountInfo,
+} from "@/lib/profile-settings";
 import { normalizeAppRole, type AppRole } from "@/lib/roles";
 import {
   resolveSocialAccountsWithFallback,
@@ -56,8 +64,38 @@ export interface UserProfileRecord {
   readonly role: AppRole;
   readonly creatorHandle: string | null;
   readonly socialAccounts: readonly SocialAccountEntry[];
+  readonly phone: string | null;
+  readonly bio: string;
+  readonly avatarUrl: string | null;
+  readonly payoutAccount: PayoutAccountInfo | null;
+  readonly notificationPreferences: NotificationPreferences;
+  readonly timezone: string;
   readonly isPlatformDeveloper: boolean;
   readonly createdAt: string;
+}
+
+function mapUserProfileRow(row: typeof userProfiles.$inferSelect): UserProfileRecord {
+  const isDev = Boolean(row.isPlatformDeveloper);
+  return {
+    id: row.id,
+    email: row.email,
+    fullName: row.fullName,
+    role: isDev ? "developer" : normalizeAppRole(row.role, "kreator"),
+    creatorHandle: row.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      row.socialAccounts,
+      "tiktok_shop",
+      row.creatorHandle,
+    ),
+    phone: row.phone ?? null,
+    bio: row.bio ?? "",
+    avatarUrl: row.avatarUrl ?? null,
+    payoutAccount: sanitizePayoutAccount(row.payoutAccount),
+    notificationPreferences: sanitizeNotificationPreferences(row.notificationPreferences),
+    timezone: sanitizeTimezone(row.timezone),
+    isPlatformDeveloper: isDev,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 function normalizeHandle(raw: string | null | undefined): string | null {
@@ -82,21 +120,7 @@ export async function getOrSyncUserProfile(params: {
     .limit(1);
 
   if (existing[0]) {
-    const isDev = Boolean(existing[0].isPlatformDeveloper);
-    return {
-      id: existing[0].id,
-      email: existing[0].email,
-      fullName: existing[0].fullName,
-      role: isDev ? "developer" : normalizeAppRole(existing[0].role, "kreator"),
-      creatorHandle: existing[0].creatorHandle,
-      socialAccounts: resolveSocialAccountsWithFallback(
-        existing[0].socialAccounts,
-        "tiktok_shop",
-        existing[0].creatorHandle,
-      ),
-      isPlatformDeveloper: isDev,
-      createdAt: existing[0].createdAt.toISOString(),
-    };
+    return mapUserProfileRow(existing[0]);
   }
 
   // Public fallback insert can never assign developer or admin privileges.
@@ -123,21 +147,7 @@ export async function getOrSyncUserProfile(params: {
     })
     .returning();
 
-  const isDev = Boolean(inserted.isPlatformDeveloper);
-  return {
-    id: inserted.id,
-    email: inserted.email,
-    fullName: inserted.fullName,
-    role: isDev ? "developer" : normalizeAppRole(inserted.role, "kreator"),
-    creatorHandle: inserted.creatorHandle,
-    socialAccounts: resolveSocialAccountsWithFallback(
-      inserted.socialAccounts,
-      "tiktok_shop",
-      inserted.creatorHandle,
-    ),
-    isPlatformDeveloper: isDev,
-    createdAt: inserted.createdAt.toISOString(),
-  };
+  return mapUserProfileRow(inserted);
 }
 
 export async function updateOwnUserProfile(params: {
@@ -145,6 +155,12 @@ export async function updateOwnUserProfile(params: {
   readonly fullName?: string;
   readonly creatorHandle?: string | null;
   readonly socialAccounts?: readonly SocialAccountEntry[] | null;
+  readonly phone?: string | null;
+  readonly bio?: string;
+  readonly avatarUrl?: string | null;
+  readonly payoutAccount?: PayoutAccountInfo | null;
+  readonly notificationPreferences?: NotificationPreferences;
+  readonly timezone?: string;
 }): Promise<UserProfileRecord> {
   const db = getPostgresDb();
   const cleanAccounts =
@@ -170,6 +186,26 @@ export async function updateOwnUserProfile(params: {
   } else if (params.creatorHandle !== undefined) {
     values.creatorHandle = handle;
   }
+  if (params.phone !== undefined) {
+    values.phone = params.phone ? normalizePhoneNumber(params.phone) : null;
+  }
+  if (params.bio !== undefined) {
+    values.bio = params.bio.trim().slice(0, 320);
+  }
+  if (params.avatarUrl !== undefined) {
+    values.avatarUrl = params.avatarUrl;
+  }
+  if (params.payoutAccount !== undefined) {
+    values.payoutAccount = params.payoutAccount ? sanitizePayoutAccount(params.payoutAccount) : null;
+  }
+  if (params.notificationPreferences !== undefined) {
+    values.notificationPreferences = sanitizeNotificationPreferences(
+      params.notificationPreferences,
+    );
+  }
+  if (params.timezone !== undefined) {
+    values.timezone = sanitizeTimezone(params.timezone);
+  }
 
   const [updated] = await db
     .update(userProfiles)
@@ -189,28 +225,14 @@ export async function updateOwnUserProfile(params: {
     creatorUpdate.platform = cleanAccounts[0]!.platform;
   }
 
-  if (handle || (cleanAccounts && cleanAccounts.length > 0)) {
+  if (params.fullName || handle || (cleanAccounts && cleanAccounts.length > 0)) {
     await db
       .update(creators)
       .set(creatorUpdate)
       .where(eq(creators.userId, params.userId));
   }
 
-  const isDev = Boolean(updated.isPlatformDeveloper);
-  return {
-    id: updated.id,
-    email: updated.email,
-    fullName: updated.fullName,
-    role: isDev ? "developer" : normalizeAppRole(updated.role, "kreator"),
-    creatorHandle: updated.creatorHandle,
-    socialAccounts: resolveSocialAccountsWithFallback(
-      updated.socialAccounts,
-      "tiktok_shop",
-      updated.creatorHandle,
-    ),
-    isPlatformDeveloper: isDev,
-    createdAt: updated.createdAt.toISOString(),
-  };
+  return mapUserProfileRow(updated);
 }
 
 export async function listAllUserProfiles(): Promise<UserProfileRecord[]> {
@@ -219,20 +241,7 @@ export async function listAllUserProfiles(): Promise<UserProfileRecord[]> {
     .select()
     .from(userProfiles)
     .orderBy(desc(userProfiles.createdAt));
-  return rows.map((r) => ({
-    id: r.id,
-    email: r.email,
-    fullName: r.fullName,
-    role: r.isPlatformDeveloper ? "developer" : normalizeAppRole(r.role, "kreator"),
-    creatorHandle: r.creatorHandle,
-    socialAccounts: resolveSocialAccountsWithFallback(
-      r.socialAccounts,
-      "tiktok_shop",
-      r.creatorHandle,
-    ),
-    isPlatformDeveloper: Boolean(r.isPlatformDeveloper),
-    createdAt: r.createdAt.toISOString(),
-  }));
+  return rows.map(mapUserProfileRow);
 }
 
 export interface KreatorBrandRateSummary {

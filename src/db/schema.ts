@@ -21,6 +21,19 @@ export const userProfiles = pgTable(
     role: varchar("role", { length: 24 }).default("kreator").notNull(),
     creatorHandle: varchar("creator_handle", { length: 80 }),
     socialAccounts: jsonb("social_accounts").default([]).notNull(),
+    phone: varchar("phone", { length: 32 }),
+    bio: text("bio").default("").notNull(),
+    avatarUrl: text("avatar_url"),
+    payoutAccount: jsonb("payout_account"),
+    notificationPreferences: jsonb("notification_preferences")
+      .default({
+        revisionAlerts: true,
+        payoutAlerts: true,
+        applicationAlerts: true,
+        weeklyDigest: true,
+      })
+      .notNull(),
+    timezone: varchar("timezone", { length: 64 }).default("Asia/Jakarta").notNull(),
     isPlatformDeveloper: boolean("is_platform_developer").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

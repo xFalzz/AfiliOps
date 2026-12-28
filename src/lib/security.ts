@@ -3,6 +3,62 @@ import { getRateLimitPerMin, type EnvSource } from "./env";
 
 export const MAX_VIDEO_BYTES = 12 * 1024 * 1024; // 12 MB
 export const MAX_CSV_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
+
+/**
+ * Verify genuine JPEG (FF D8 FF), PNG (89 50 4E 47), or WebP (RIFF....WEBP) magic bytes.
+ */
+export function validateAvatarMagicBytes(bytes: Uint8Array, mimeType: string): {
+  readonly valid: boolean;
+  readonly ext: "jpg" | "png" | "webp" | null;
+  readonly contentType: "image/jpeg" | "image/png" | "image/webp" | null;
+  readonly reason?: string;
+} {
+  if (bytes.byteLength === 0) {
+    return { valid: false, ext: null, contentType: null, reason: "File gambar kosong." };
+  }
+  if (bytes.byteLength > MAX_AVATAR_BYTES) {
+    return {
+      valid: false,
+      ext: null,
+      contentType: null,
+      reason: `Ukuran foto ${(bytes.byteLength / (1024 * 1024)).toFixed(1)} MB melebihi batas maksimal 2 MB.`,
+    };
+  }
+  if (bytes.byteLength < 12) {
+    return { valid: false, ext: null, contentType: null, reason: "File gambar tidak valid." };
+  }
+
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  const isPng =
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+  const isWebp =
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50;
+
+  if (isJpeg && (mimeType === "image/jpeg" || mimeType === "image/jpg" || mimeType === "")) {
+    return { valid: true, ext: "jpg", contentType: "image/jpeg" };
+  }
+  if (isPng && (mimeType === "image/png" || mimeType === "")) {
+    return { valid: true, ext: "png", contentType: "image/png" };
+  }
+  if (isWebp && (mimeType === "image/webp" || mimeType === "")) {
+    return { valid: true, ext: "webp", contentType: "image/webp" };
+  }
+
+  return {
+    valid: false,
+    ext: null,
+    contentType: null,
+    reason: "Hanya gambar JPG, PNG, atau WebM/WebP valid yang diizinkan untuk foto profil.",
+  };
+}
 
 /**
  * Verify genuine MP4 (ISO BMFF 'ftyp' at byte offset 4) or WebM (EBML 1A 45 DF A3).

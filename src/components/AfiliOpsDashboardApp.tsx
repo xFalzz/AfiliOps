@@ -21,6 +21,7 @@ import { HelpGuideTrigger } from "./HelpGuideModal";
 import { OverviewTab } from "./OverviewTab";
 import { PayoutsTab } from "./PayoutsTab";
 import { PoliciesTab } from "./PoliciesTab";
+import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
 import { TeamTab } from "./TeamTab";
 import type { AuthUserDto, DashboardBootstrapState, WorkspaceTab } from "./types";
 
@@ -50,6 +51,7 @@ const OWNER_NAV_GROUPS: readonly NavGroup[] = [
       { id: "policies", label: "Aturan Brand", shortLabel: "Aturan" },
       { id: "team", label: "Tim & Undangan", shortLabel: "Tim" },
       { id: "audit", label: "Riwayat Aktivitas", shortLabel: "Riwayat" },
+      { id: "profile", label: "Pengaturan Profil", shortLabel: "Profil" },
     ],
   },
 ];
@@ -70,6 +72,7 @@ const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
       { id: "overview", label: "Ringkasan Kampanye", shortLabel: "Ringkasan" },
       { id: "team", label: "Undangan & Lamaran", shortLabel: "Lamaran" },
       { id: "audit", label: "Riwayat Aktivitas", shortLabel: "Riwayat" },
+      { id: "profile", label: "Pengaturan Profil", shortLabel: "Profil" },
     ],
   },
 ];
@@ -83,6 +86,7 @@ const TAB_TITLES: Record<WorkspaceTab, string> = {
   policies: "Aturan & Preferensi Brand",
   team: "Tim, Undangan & Lamaran",
   audit: "Riwayat Aktivitas",
+  profile: "Pengaturan Profil & Akun",
 };
 
 const EMPTY_STATE: DashboardBootstrapState = {
@@ -227,6 +231,13 @@ function NavIcon({ id }: { readonly id: WorkspaceTab }) {
           <path d="M8 11H16M8 15H13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
+    case "profile":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M4 20C4 16.7 7.6 14 12 14C16.4 14 20 16.7 20 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
   }
 }
 
@@ -244,7 +255,7 @@ export function AfiliOpsDashboardApp({
   const navGroups = isOwner ? OWNER_NAV_GROUPS : ADMIN_NAV_GROUPS;
   const flatNavItems = navGroups.flatMap((g) => g.items);
 
-  const [user] = useState<AuthUserDto>(initialUser);
+  const [user, setUser] = useState<AuthUserDto>(initialUser);
   const [availableBrands, setAvailableBrands] = useState<BrandRecord[]>(
     () => [...(initialUser.availableBrands ?? [])],
   );
@@ -844,9 +855,25 @@ export function AfiliOpsDashboardApp({
           </nav>
 
           <div className="sidebar-user-footer">
-            <div className="sidebar-user-meta">
-              <span className="user-initials" aria-hidden="true">
-                {user.displayName.slice(0, 2).toUpperCase()}
+            <button
+              type="button"
+              className="sidebar-user-meta-btn"
+              onClick={() => navigateTo("profile")}
+              title="Buka Pengaturan Profil"
+            >
+              <span className="user-initials" aria-hidden="true" style={{ overflow: "hidden" }}>
+                {user.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="profile-avatar-img"
+                  />
+                ) : (
+                  user.displayName.slice(0, 2).toUpperCase()
+                )}
               </span>
               <div className="sidebar-user-text sidebar-label-text">
                 <strong className="text-sm">{user.displayName}</strong>
@@ -854,7 +881,7 @@ export function AfiliOpsDashboardApp({
                   {ROLE_META[portalRole].label}
                 </span>
               </div>
-            </div>
+            </button>
             {(user.role === "developer" || user.isPlatformDeveloper) && (
               <Link href="/dashboard/developer" className="btn btn-sm btn-block">
                 <span className="sidebar-label-text">Developer Console</span>
@@ -964,7 +991,11 @@ export function AfiliOpsDashboardApp({
             <HelpGuideTrigger
               role={portalRole}
               featureId={
-                (!activeBrand || !state.activeCampaign) && isOwner ? "setup_brand" : activeTab
+                activeTab === "profile"
+                  ? "profile"
+                  : (!activeBrand || !state.activeCampaign) && isOwner
+                    ? "setup_brand"
+                    : activeTab
               }
               variant="topbar"
             />
@@ -992,7 +1023,11 @@ export function AfiliOpsDashboardApp({
               <HelpGuideTrigger
                 role={portalRole}
                 featureId={
-                  (!activeBrand || !state.activeCampaign) && isOwner ? "setup_brand" : activeTab
+                  activeTab === "profile"
+                    ? "profile"
+                    : (!activeBrand || !state.activeCampaign) && isOwner
+                      ? "setup_brand"
+                      : activeTab
                 }
                 variant="inline"
                 label={`Cara menggunakan fitur ${TAB_TITLES[activeTab]}`}
@@ -1037,6 +1072,16 @@ export function AfiliOpsDashboardApp({
               <div className="skeleton-line" />
               <div className="skeleton-line" style={{ maxWidth: "70%" }} />
             </section>
+          ) : activeTab === "profile" ? (
+            <ProfileSettingsPanel
+              user={{ ...user, activeBrand, availableBrands }}
+              portalRole={portalRole}
+              onSwitchBrand={handleSwitchBrand}
+              onProfileUpdated={(next, msg) => {
+                setUser(next);
+                showToast(msg);
+              }}
+            />
           ) : !activeBrand ? (
             <section className="stack-lg" aria-labelledby="first-brand-heading">
               <div className="bento-hero-grid">

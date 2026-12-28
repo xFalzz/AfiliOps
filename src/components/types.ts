@@ -15,6 +15,10 @@ import type {
   SubmissionRecord,
 } from "@/db/types";
 import type { AppRole } from "@/lib/roles";
+import type {
+  NotificationPreferences,
+  PayoutAccountInfo,
+} from "@/lib/profile-settings";
 import type { SocialAccountEntry } from "@/lib/social-platforms";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 
@@ -26,7 +30,8 @@ export type WorkspaceTab =
   | "approvals"
   | "policies"
   | "team"
-  | "audit";
+  | "audit"
+  | "profile";
 
 export interface AuthUserDto {
   readonly id: string;
@@ -37,6 +42,15 @@ export interface AuthUserDto {
   readonly isPlatformDeveloper?: boolean;
   readonly creatorHandle: string | null;
   readonly socialAccounts?: readonly SocialAccountEntry[];
+  readonly phone?: string | null;
+  readonly bio?: string;
+  readonly avatarUrl?: string | null;
+  readonly payoutAccount?: PayoutAccountInfo | null;
+  readonly notificationPreferences?: NotificationPreferences;
+  readonly timezone?: string;
+  readonly createdAt?: string;
+  readonly lastSignInAt?: string | null;
+  readonly emailConfirmedAt?: string | null;
   readonly memberships?: readonly BrandMembershipRecord[];
   readonly activeBrand?: BrandRecord | null;
   readonly activeBrandRole?: BrandRole | null;

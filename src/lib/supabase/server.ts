@@ -11,6 +11,10 @@ import { getOrSyncUserProfile } from "@/db/rbac-repository";
 import type { BrandMembershipRecord, BrandRecord, BrandRole } from "@/db/types";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { ApiError } from "@/lib/errors";
+import type {
+  NotificationPreferences,
+  PayoutAccountInfo,
+} from "@/lib/profile-settings";
 import { ROLE_META, type AppRole } from "@/lib/roles";
 import type { SocialAccountEntry } from "@/lib/social-platforms";
 
@@ -26,6 +30,15 @@ export interface AuthenticatedActor {
   readonly isPlatformDeveloper: boolean;
   readonly creatorHandle: string | null;
   readonly socialAccounts: readonly SocialAccountEntry[];
+  readonly phone: string | null;
+  readonly bio: string;
+  readonly avatarUrl: string | null;
+  readonly payoutAccount: PayoutAccountInfo | null;
+  readonly notificationPreferences: NotificationPreferences;
+  readonly timezone: string;
+  readonly createdAt: string;
+  readonly lastSignInAt: string | null;
+  readonly emailConfirmedAt: string | null;
   readonly memberships: readonly BrandMembershipRecord[];
   readonly activeBrand: BrandRecord | null;
   readonly activeBrandRole: BrandRole | null;
@@ -125,6 +138,15 @@ async function resolveVerifiedActor(user: User): Promise<AuthenticatedActor> {
     isPlatformDeveloper: profile.isPlatformDeveloper,
     creatorHandle: profile.creatorHandle,
     socialAccounts: profile.socialAccounts,
+    phone: profile.phone,
+    bio: profile.bio,
+    avatarUrl: profile.avatarUrl,
+    payoutAccount: profile.payoutAccount,
+    notificationPreferences: profile.notificationPreferences,
+    timezone: profile.timezone,
+    createdAt: profile.createdAt,
+    lastSignInAt: user.last_sign_in_at ?? null,
+    emailConfirmedAt: user.email_confirmed_at ?? null,
     memberships,
     activeBrand,
     activeBrandRole: activeMembership?.role ?? null,

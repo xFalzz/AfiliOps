@@ -12,9 +12,10 @@ import type {
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { HelpGuideTrigger } from "./HelpGuideModal";
+import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
 import type { AuthUserDto } from "./types";
 
-type DevTab = "health" | "agent_logs" | "database" | "users";
+type DevTab = "health" | "agent_logs" | "database" | "users" | "profile";
 
 interface DevUserDto {
   readonly id: string;
@@ -85,6 +86,13 @@ function DevNavIcon({ id }: { readonly id: DevTab | "portal" }) {
           <path d="M16 14.5C18.5 14.8 21 16.3 21 19" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
+    case "profile":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
+          <path d="M5 20C5 16.7 8.1 14.5 12 14.5C15.9 14.5 19 16.7 19 20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
     case "portal":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -102,6 +110,7 @@ export function DeveloperDashboardApp({
   readonly initialUser: AuthUserDto;
 }) {
   const router = useRouter();
+  const [user, setUser] = useState<AuthUserDto>(initialUser);
   const [activeTab, setActiveTab] = useState<DevTab>("health");
   const [filterBrandId, setFilterBrandId] = useState<string>("");
   const [data, setData] = useState<DeveloperPayload | null>(null);
@@ -290,6 +299,7 @@ export function DeveloperDashboardApp({
     { id: "agent_logs", label: "Agent & Tool Logs", shortLabel: "Agent Logs", subtitle: "Phase A & Phase B orchestration traces and CutFixDirective JSON" },
     { id: "database", label: "Database & Audit", shortLabel: "Audit Logs", subtitle: "Append-only public.audit_logs stream scoped by tenant" },
     { id: "users", label: "Tenants & Users", shortLabel: "Tenants", subtitle: "Active multi-tenant brands and registered accounts" },
+    { id: "profile", label: "Pengaturan Profil", shortLabel: "Profil", subtitle: "Identitas akun, foto profil, keamanan kata sandi, dan sesi aktif" },
   ];
   const activeDevMeta = devNav.find((d) => d.id === activeTab) ?? devNav[0]!;
 
@@ -406,15 +416,28 @@ export function DeveloperDashboardApp({
           </nav>
 
           <div className="sidebar-user-footer">
-            <div className="sidebar-user-meta">
-              <span className="user-initials" aria-hidden="true">
-                DV
+            <button
+              type="button"
+              className="sidebar-user-meta-btn"
+              onClick={() => {
+                setActiveTab("profile");
+                setMobileOpen(false);
+              }}
+              title="Buka Pengaturan Profil"
+            >
+              <span className="user-initials" aria-hidden="true" style={{ overflow: "hidden" }}>
+                {user.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={user.avatarUrl} alt="" width={36} height={36} className="profile-avatar-img" />
+                ) : (
+                  user.displayName.slice(0, 2).toUpperCase()
+                )}
               </span>
               <div className="sidebar-user-text sidebar-label-text">
-                <strong className="text-sm">{initialUser.displayName}</strong>
-                <span className="text-xs muted">{initialUser.email}</span>
+                <strong className="text-sm">{user.displayName}</strong>
+                <span className="text-xs muted">{user.email}</span>
               </div>
-            </div>
+            </button>
             <button
               type="button"
               className="btn btn-sm btn-block"
@@ -519,7 +542,13 @@ export function DeveloperDashboardApp({
             </div>
           )}
 
-          {isLoading || !data ? (
+          {activeTab === "profile" ? (
+            <ProfileSettingsPanel
+              user={user}
+              portalRole="developer"
+              onProfileUpdated={(next) => setUser(next)}
+            />
+          ) : isLoading || !data ? (
             <section className="surface-card stack-md">
               <p className="text-sm mono muted">Loading live Supabase &amp; multi-tenant telemetry...</p>
               <div className="skeleton-line" style={{ maxWidth: "40%" }} />

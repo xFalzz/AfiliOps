@@ -339,6 +339,41 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
         roleScopeNote:
           "Owner dapat melihat seluruh riwayat, mengekspor CSV, dan menjalankan 'Batalkan Aksi'.",
       },
+      {
+        id: "profile",
+        shortLabel: "Profil",
+        title: "Cara Mengelola Profil, Keamanan Akun & Preferensi Owner",
+        summary:
+          "Mengatur foto profil, nomor WhatsApp bisnis, bio jabatan, akun sosial media, preferensi notifikasi, kata sandi, ekspor data UU PDP, dan sesi perangkat.",
+        steps: [
+          {
+            title: "Lengkapi Identitas, Foto Profil & Nomor WhatsApp",
+            detail:
+              "Unggah foto JPG/PNG/WebP (maks. 2 MB), isi nama lengkap, nomor WhatsApp aktif, bio singkat, dan zona waktu WIB/WITA/WIT pada tab 'Identitas & Kontak'.",
+          },
+          {
+            title: "Hubungkan Akun Sosial Media & Rekening (Opsional)",
+            detail:
+              "Pada tab 'Sosial Media & Pencairan', tambahkan akun resmi Anda atau simpan data rekening jika dibutuhkan untuk koordinasi bisnis.",
+          },
+          {
+            title: "Atur Tema Tampilan & Preferensi Notifikasi",
+            detail:
+              "Pilih tema Ikuti Perangkat, Terang, atau Gelap serta aktifkan pengingat antrean persetujuan, lamaran kreator baru, dan ringkasan mingguan.",
+          },
+          {
+            title: "Jaga Keamanan Kata Sandi & Sesi Aktif",
+            detail:
+              "Buka tab 'Keamanan & Sesi' untuk mengganti kata sandi (wajib verifikasi kata sandi lama), mengunduh salinan data akun (JSON), atau keluar dari semua perangkat sekaligus.",
+          },
+        ],
+        tips: [
+          "Klik foto atau nama Anda di bagian bawah sidebar kiri kapan saja sebagai pintasan cepat menuju Pengaturan Profil.",
+          "Indikator kelengkapan profil di kartu atas membantu memastikan kontak Anda mudah dihubungi tim dan kreator.",
+        ],
+        roleScopeNote:
+          "Pengaturan Profil berlaku untuk akun pribadi Anda lintas seluruh brand yang Anda miliki atau kelola.",
+      },
     ],
   },
 
@@ -526,6 +561,40 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
         roleScopeNote:
           "Admin memiliki akses baca penuh dan ekspor CSV pada Riwayat Aktivitas brand aktif.",
       },
+      {
+        id: "profile",
+        shortLabel: "Profil",
+        title: "Cara Mengatur Profil, Kontak Operasional & Keamanan Admin",
+        summary:
+          "Memperbarui foto profil, nomor WhatsApp operasional, zona waktu, preferensi notifikasi, kata sandi, serta kontrol sesi perangkat.",
+        steps: [
+          {
+            title: "Perbarui Foto Profil & Kontak WhatsApp",
+            detail:
+              "Buka tab 'Identitas & Kontak' untuk mengganti foto profil, nama tampilan, jabatan singkat, dan nomor WhatsApp aktif agar mudah dihubungi Owner dan Kreator.",
+          },
+          {
+            title: "Cek Daftar Brand yang Anda Kelola",
+            detail:
+              "Di bagian bawah tab Identitas, lihat seluruh brand tempat Anda tergabung dan berpindah ruang kerja langsung dari satu klik.",
+          },
+          {
+            title: "Sesuaikan Notifikasi & Tema Kerja",
+            detail:
+              "Atur mode Terang/Gelap dan aktifkan peringatan revisi video maupun lamaran kreator baru pada tab 'Preferensi & Notifikasi'.",
+          },
+          {
+            title: "Ubah Kata Sandi atau Keluar Semua Perangkat",
+            detail:
+              "Buka tab 'Keamanan & Sesi' untuk memperbarui kata sandi akun, mengunduh arsip data pribadi (JSON), atau memutus sesi login di perangkat lain.",
+          },
+        ],
+        tips: [
+          "Jika Anda menggunakan komputer bersama di kantor, gunakan tombol 'Keluar Semua Perangkat' saat selesai bertugas.",
+        ],
+        roleScopeNote:
+          "Perubahan profil dan kata sandi hanya berlaku untuk akun pribadi Anda dan tidak mengubah aturan brand.",
+      },
     ],
   },
 
@@ -684,26 +753,37 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
       {
         id: "profile",
         shortLabel: "Profil",
-        title: "Cara Mengatur Profil @handle & Mengecek Tarif per Brand",
+        title: "Cara Mengatur Profil, Multi-Sosmed, Rekening Komisi & Keamanan",
         summary:
-          "Menjaga konsistensi nama akun media sosial Anda dan melihat kesepakatan fee tetap serta persen komisi tiap brand.",
+          "Satu pusat pengaturan lengkap: foto profil, WhatsApp, multi-platform sosial media, rekening bank/e-wallet pencairan komisi, tarif per brand, notifikasi, dan keamanan kata sandi.",
         steps: [
           {
-            title: "Perbarui Nama & Akun @handle",
+            title: "Lengkapi Foto Profil, Nama & WhatsApp",
             detail:
-              "Pastikan @handle di sini sama persis dengan akun TikTok/Shopee/Instagram yang Anda pakai berjualan, lalu klik 'Simpan Profil'.",
+              "Unggah foto profil (maks. 2 MB) dan isi nomor WhatsApp aktif pada tab 'Identitas & Kontak' agar tim brand mudah menghubungi Anda saat video siap tayang.",
           },
           {
-            title: "Cek Kesepakatan Tarif per Brand",
+            title: "Tambahkan Semua Akun Sosial Media & Rekening Pencairan",
             detail:
-              "Pada tabel di kanan, Anda dapat melihat nominal Fee Tetap dan Persentase Komisi yang telah ditetapkan masing-masing brand untuk Anda.",
+              "Di tab 'Sosial Media & Pencairan', pilih banyak platform (TikTok, Instagram, Shopee, YouTube, Facebook, X) dengan username akurat, lalu simpan rekening bank/e-wallet tujuan transfer komisi Anda.",
+          },
+          {
+            title: "Pantau Kesepakatan Tarif per Brand & Notifikasi",
+            detail:
+              "Periksa tabel Fee Tetap dan Persentase Komisi dari setiap brand serta aktifkan pengingat revisi video dan pencairan komisi pada tab 'Preferensi & Notifikasi'.",
+          },
+          {
+            title: "Perbarui Kata Sandi & Unduh Salinan Data Akun",
+            detail:
+              "Pada tab 'Keamanan & Sesi', ganti kata sandi secara berkala, unduh arsip data pribadi (JSON), atau keluar dari semua perangkat jika perangkat Anda hilang.",
           },
         ],
         tips: [
-          "Jika ada perbedaan kesepakatan tarif, hubungi Admin atau Owner brand terkait agar diperbarui dari menu Daftar Kreator mereka.",
+          "Semua tautan sosial media yang Anda simpan langsung dapat dikunjungi Owner dan Admin brand dengan satu klik.",
+          "Pastikan nama pemilik rekening pencairan sesuai dengan identitas resmi Anda agar proses transfer komisi berjalan lancar.",
         ],
         roleScopeNote:
-          "Anda dapat mengubah profil pribadi kapan saja; tarif komisi ditetapkan oleh masing-masing brand.",
+          "Anda memiliki kendali penuh atas profil, sosial media, rekening tujuan, dan keamanan akun; tarif komisi ditetapkan oleh masing-masing brand.",
       },
     ],
   },
@@ -804,6 +884,40 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
         ],
         roleScopeNote:
           "Akses terbatas khusus Platform Developer terverifikasi.",
+      },
+      {
+        id: "profile",
+        shortLabel: "Profil",
+        title: "Pengaturan Profil, UUID Akun & Keamanan Developer",
+        summary:
+          "Mengelola identitas akun Developer, menyalin Account UUID untuk debugging, mengatur preferensi tema/notifikasi, mengganti kata sandi, mengekspor snapshot data akun, dan mereset sesi global.",
+        steps: [
+          {
+            title: "Kelola Avatar, Kontak & Salin Account UUID",
+            detail:
+              "Pada tab 'Identitas & Kontak', unggah avatar (bucket Supabase Storage profile-avatars), perbarui kontak/bio, dan gunakan tombol 'Salin ID Akun' untuk keperluan audit database.",
+          },
+          {
+            title: "Konfigurasi Multi-Sosmed & Rekening Uji",
+            detail:
+              "Tab 'Sosial Media & Pencairan' memungkinkan Anda mengisi akun sosial media dan rekening uji saat berpindah pengujian ke Portal Kreator.",
+          },
+          {
+            title: "Verifikasi Preferensi & Notifikasi JSONB",
+            detail:
+              "Ubah tema dan toggle notifikasi pada tab 'Preferensi & Notifikasi' untuk memastikan persistensi ke kolom notification_preferences.",
+          },
+          {
+            title: "Uji Ganti Kata Sandi, Ekspor JSON & Global Sign-Out",
+            detail:
+              "Tab 'Keamanan & Sesi' menguji POST /api/auth/password, GET /api/auth/account-export (UU PDP), dan POST /api/auth/logout dengan scope global.",
+          },
+        ],
+        tips: [
+          "Avatar disimpan pada bucket publik profile-avatars dengan validasi magic bytes JPEG/PNG/WebP dan kebijakan RLS per folder auth.uid().",
+        ],
+        roleScopeNote:
+          "Tersedia seragam di seluruh portal sehingga perilaku profil identik saat menguji Owner, Admin, Kreator, maupun Developer Console.",
       },
     ],
   },

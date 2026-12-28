@@ -15,7 +15,6 @@ import {
   labelAnomalyCode,
   labelEditOperation,
   labelPayoutStatus,
-  labelPlatform,
   labelRuleCode,
   labelSeverity,
   labelSubmissionStatus,
@@ -23,13 +22,8 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
-import {
-  resolveSocialAccountsWithFallback,
-  sanitizeSocialAccounts,
-  type SocialAccountDraft,
-} from "@/lib/social-platforms";
 import { HelpGuideTrigger } from "./HelpGuideModal";
-import { SocialAccountsPicker, SocialLinksBadges } from "./SocialPlatformUi";
+import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
 import { formatRp, type AuthUserDto, type SerializedPayoutBatch } from "./types";
 
 type KreatorTab = "home" | "explore" | "upload" | "drafts" | "commissions" | "profile";
@@ -203,20 +197,6 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-
-  // Profile state
-  const [fullName, setFullName] = useState(initialUser.displayName);
-  const [socialDrafts, setSocialDrafts] = useState<SocialAccountDraft[]>(() => {
-    const resolved = resolveSocialAccountsWithFallback(
-      initialUser.socialAccounts,
-      "tiktok_shop",
-      initialUser.creatorHandle,
-    );
-    return resolved.length > 0
-      ? resolved.map((acc) => ({ platform: acc.platform, username: acc.username }))
-      : [{ platform: "tiktok_shop", username: "" }];
-  });
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Earnings simulator state
   const [simOrders, setSimOrders] = useState("25");
@@ -459,8 +439,6 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     setVideoFile(file);
   }
 
-  const primaryHandleFromDrafts = sanitizeSocialAccounts(socialDrafts)[0]?.handle ?? "";
-
   async function handleJoinByCode(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -471,7 +449,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: joinCode.trim(),
-          creatorHandle: user.creatorHandle || primaryHandleFromDrafts || null,
+          creatorHandle: user.creatorHandle || null,
         }),
       });
       const json = await res.json();
@@ -488,7 +466,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
 
   async function handleApplyPublicCampaign(targetCampaignId: string, campName: string) {
     setErrorMsg(null);
-    const activeHandle = user.creatorHandle || primaryHandleFromDrafts;
+    const activeHandle = user.creatorHandle ?? "";
     if (!activeHandle) {
       setErrorMsg("Simpan akun media sosial (@handle) Anda dulu di menu Profil sebelum melamar.");
       setActiveTab("profile");
@@ -519,7 +497,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    const activeHandle = user.creatorHandle || primaryHandleFromDrafts;
+    const activeHandle = user.creatorHandle ?? "";
     if (!activeHandle) {
       setErrorMsg("Atur akun media sosial (@handle) Anda terlebih dahulu di menu Profil.");
       setActiveTab("profile");
@@ -572,42 +550,6 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
       setErrorMsg(err instanceof Error ? err.message : "Gagal mengunggah draf video.");
     } finally {
       setIsUploading(false);
-    }
-  }
-
-  async function handleSaveProfile(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorMsg(null);
-    const cleanSocials = sanitizeSocialAccounts(socialDrafts);
-    if (cleanSocials.length === 0) {
-      setErrorMsg("Pilih minimal satu platform sosial media dan isi username Anda (minimal 2 karakter).");
-      return;
-    }
-    setIsSavingProfile(true);
-    try {
-      const res = await fetch("/api/auth/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          creatorHandle: cleanSocials[0]!.handle,
-          socialAccounts: cleanSocials,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Gagal memperbarui profil.");
-      setUser((prev) => ({
-        ...prev,
-        displayName: data.profile.fullName,
-        creatorHandle: data.profile.creatorHandle,
-        socialAccounts: data.profile.socialAccounts,
-      }));
-      setToast("Profil dan semua tautan sosial media berhasil disimpan dan disinkronkan ke seluruh brand.");
-      await loadData();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan profil.");
-    } finally {
-      setIsSavingProfile(false);
     }
   }
 
@@ -686,7 +628,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     { id: "upload", label: "Unggah Video", shortLabel: "Unggah", subtitle: "Kirim draf video baru dengan pemeriksa naskah otomatis" },
     { id: "drafts", label: "Draf & Revisi", shortLabel: "Draf", subtitle: "Pantau skor kepatuhan dan panduan edit per detik" },
     { id: "commissions", label: "Komisi & Slip", shortLabel: "Komisi", subtitle: "Rekap komisi bersih, retur, dan unduhan slip CSV" },
-    { id: "profile", label: "Profil & Tarif", shortLabel: "Profil", subtitle: "Kelola akun @handle dan kesepakatan tarif per brand" },
+    { id: "profile", label: "Pengaturan Profil", shortLabel: "Profil", subtitle: "Foto profil, multi-sosmed, rekening pencairan, tarif brand, dan keamanan akun" },
   ];
   const activeNavMeta = navItems.find((n) => n.id === activeTab) ?? navItems[0]!;
 
@@ -785,15 +727,34 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
           </nav>
 
           <div className="sidebar-user-footer">
-            <div className="sidebar-user-meta">
-              <span className="user-initials" aria-hidden="true">
-                {user.displayName.slice(0, 2).toUpperCase()}
+            <button
+              type="button"
+              className="sidebar-user-meta-btn"
+              onClick={() => {
+                setActiveTab("profile");
+                setMobileOpen(false);
+              }}
+              title="Buka Pengaturan Profil"
+            >
+              <span className="user-initials" aria-hidden="true" style={{ overflow: "hidden" }}>
+                {user.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="profile-avatar-img"
+                  />
+                ) : (
+                  user.displayName.slice(0, 2).toUpperCase()
+                )}
               </span>
               <div className="sidebar-user-text sidebar-label-text">
                 <strong className="text-sm">{user.displayName}</strong>
                 <span className="text-xs muted">{user.email}</span>
               </div>
-            </div>
+            </button>
             {(user.role === "developer" || user.isPlatformDeveloper) && (
               <Link href="/dashboard/developer" className="btn btn-sm btn-block">
                 <span className="sidebar-label-text">Developer Console</span>
@@ -2148,79 +2109,16 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
               )}
 
               {activeTab === "profile" && (
-                <section className="dashboard-split-wide">
-                  <form className="surface-card stack-md" onSubmit={handleSaveProfile}>
-                    <h2>Profil &amp; Akun Media Sosial</h2>
-                    <p className="text-sm muted">
-                      Tambahkan seluruh akun sosial media aktif Anda (TikTok, Instagram, Shopee,
-                      YouTube, Facebook, X). Owner dan Admin brand bisa langsung mengunjungi profil
-                      Anda melalui tautan terverifikasi.
-                    </p>
-                    <div className="field-group">
-                      <label htmlFor="kr-prof-name" className="field-label">
-                        Nama Lengkap
-                      </label>
-                      <input
-                        id="kr-prof-name"
-                        type="text"
-                        className="input"
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <SocialAccountsPicker
-                      idPrefix="kr-prof-social"
-                      value={socialDrafts}
-                      onChange={setSocialDrafts}
-                    />
-                    {user.socialAccounts && user.socialAccounts.length > 0 && (
-                      <div className="surface-subtle stack-xs">
-                        <span className="text-xs muted" style={{ fontWeight: 600 }}>
-                          Tautan Tersimpan Saat Ini (Terlihat oleh Owner &amp; Admin)
-                        </span>
-                        <SocialLinksBadges accounts={user.socialAccounts} />
-                      </div>
-                    )}
-                    <button type="submit" className="btn btn-primary" disabled={isSavingProfile}>
-                      {isSavingProfile ? "Menyimpan..." : "Simpan Profil & Sosial Media"}
-                    </button>
-                  </form>
-
-                  <div className="surface-card stack-md">
-                    <h2>Tarif Fee &amp; Komisi per Brand ({brandRates.length})</h2>
-                    <p className="text-xs muted">
-                      Setiap brand dapat menetapkan fee tetap dan persentase komisi yang berbeda
-                      untuk akun Anda.
-                    </p>
-                    {brandRates.length === 0 ? (
-                      <p className="text-sm muted">
-                        Anda belum tergabung ke brand mana pun. Gabung lewat menu Jelajah &amp; Gabung
-                        agar skema komisi per brand muncul di sini.
-                      </p>
-                    ) : (
-                      <div className="divider-list">
-                        {brandRates.map((rate) => (
-                          <div key={rate.brandId} className="divider-item stack-xs">
-                            <div className="row-between">
-                              <strong>{rate.brandName}</strong>
-                              <span className="status-chip">{labelPlatform(rate.platform)}</span>
-                            </div>
-                            <div className="row-between text-sm">
-                              <span className="muted">
-                                {rate.handle} · {rate.tier}
-                              </span>
-                              <strong className="mono">
-                                {formatRp(rate.defaultBaseFeeIdr)} +{" "}
-                                {(rate.defaultCommissionBps / 100).toFixed(1)}%
-                              </strong>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </section>
+                <ProfileSettingsPanel
+                  user={user}
+                  portalRole="kreator"
+                  brandRates={brandRates}
+                  onProfileUpdated={(next, msg) => {
+                    setUser(next);
+                    setToast(msg);
+                    void loadData();
+                  }}
+                />
               )}
             </>
           )}
