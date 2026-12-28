@@ -17,6 +17,7 @@ import {
   labelSubmissionStatus,
 } from "@/lib/labels";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
+import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { StoryboardCanvas } from "./StoryboardCanvas";
 import type {
   RevisionGuideDto,
@@ -30,10 +31,12 @@ interface ComplianceTabProps {
   readonly rulebooks: readonly RulebookSummaryDto[];
   readonly creators: readonly SerializedCreatorDto[];
   readonly submissions: readonly SubmissionRecord[];
+  readonly companion?: CompanionStatusResponse | null;
   readonly selectedSubmissionId: string;
   readonly initialRun: AgentRunRecord | null;
   readonly onSelectSubmission: (id: string) => void;
   readonly onChangeRulebook: (presetId: CampaignRecord["rulebookPreset"]) => Promise<void>;
+  readonly onRefreshCompanion?: () => Promise<void>;
   readonly onDataMutated: (toastMessage: string) => Promise<void>;
   readonly onNavigate: (tab: WorkspaceTab) => void;
 }
@@ -51,10 +54,12 @@ export function ComplianceTab({
   rulebooks,
   creators,
   submissions,
+  companion,
   selectedSubmissionId,
   initialRun,
   onSelectSubmission,
   onChangeRulebook,
+  onRefreshCompanion,
   onDataMutated,
   onNavigate,
 }: ComplianceTabProps) {
@@ -75,6 +80,7 @@ export function ComplianceTab({
     data: RevisionGuideDto;
   } | null>(null);
   const [copiedGuide, setCopiedGuide] = useState(false);
+  const [isCheckingCompanion, setIsCheckingCompanion] = useState(false);
 
   const guide =
     activeSubmission && guideState?.subId === activeSubmission.id
@@ -245,6 +251,41 @@ export function ComplianceTab({
     } finally {
       setIsUploading(false);
     }
+  }
+
+  async function handleCheckCompanion() {
+    if (!onRefreshCompanion) return;
+    setIsCheckingCompanion(true);
+    try {
+      await onRefreshCompanion();
+    } finally {
+      setIsCheckingCompanion(false);
+    }
+  }
+
+  function downloadRevisionDirectiveJson() {
+    if (!guide || !activeSubmission) return;
+    const payload = {
+      submissionId: guide.submissionId,
+      creatorHandle: guide.creatorHandle,
+      version: guide.version,
+      companionMode: guide.companionMode,
+      lunaStudioUrl: guide.lunaStudioUrl,
+      summary: guide.summary,
+      actionItems: guide.actionItems,
+      cutFixDirective: guide.cutFixDirective,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `panduan-edit-${activeSubmission.creatorHandle.replace("@", "")}-v${activeSubmission.version}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   async function copyCreatorGuide() {
@@ -679,9 +720,54 @@ export function ComplianceTab({
             <div className="row-between">
               <h2>Panduan Perbaikan Video</h2>
               {guide && guide.cutFixDirective.operations.length > 0 && (
-                <button type="button" className="btn btn-sm" onClick={copyCreatorGuide}>
-                  {copiedGuide ? "Tersalin" : "Salin Panduan"}
-                </button>
+                <div className="row-wrap">
+                  <button type="button" className="btn btn-sm" onClick={copyCreatorGuide}>
+                    {copiedGuide ? "Tersalin" : "Salin Panduan"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={downloadRevisionDirectiveJson}
+                  >
+                    Unduh JSON Edit
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="surface-subtle stack-xs">
+              <div className="row-between">
+                <span className={`status-chip ${companion?.available ? "status-safe" : ""}`}>
+                  {companion?.available
+                    ? "Luna Local Studio Terhubung"
+                    : "Mode Cloud Aktif (Luna Opsional)"}
+                </span>
+                {onRefreshCompanion && (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    disabled={isCheckingCompanion}
+                    onClick={() => void handleCheckCompanion()}
+                  >
+                    {isCheckingCompanion ? "Mengecek..." : "Cek Editor Lokal"}
+                  </button>
+                )}
+              </div>
+              <p className="text-xs muted">
+                {companion?.message ??
+                  "Unggah video MP4/WebM langsung di browser atau sambungkan Luna Local Studio di 127.0.0.1:8000 untuk memotong video di perangkat lokal."}
+              </p>
+              {companion?.available && companion.studioUrl && (
+                <div>
+                  <a
+                    href={companion.studioUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn-brand btn-sm"
+                  >
+                    Buka Luna Studio (Lokal)
+                  </a>
+                </div>
               )}
             </div>
 

@@ -226,13 +226,90 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
     }
   }
 
+  const mainSiteUrl = process.env.NEXT_PUBLIC_MAIN_SITE_URL?.trim() || null;
+
   return (
     <div className="auth-shell">
       <aside className="auth-aside" aria-label="Ringkasan alur kerja AfiliOps">
-        <div className="row-between">
+        <div className="auth-aside-topbar">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
+              </svg>
+            </span>
+            <span className="brand-name">AfiliOps</span>
+            <span className="brand-tag">Multi-Brand</span>
+          </div>
+          <div className="row-wrap">
+            {mainSiteUrl && (
+              <a href={mainSiteUrl} className="btn btn-sm">
+                Beranda Utama
+              </a>
+            )}
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"}
+            >
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+              <span className="theme-toggle-text">{theme === "dark" ? "Terang" : "Gelap"}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="stack-lg">
+          <div className="stack-sm">
+            <h1 className="hero-editorial">
+              Kelola afiliasi brand Anda tanpa salah bayar dan tanpa klaim berisiko.
+            </h1>
+            <p className="text-sm muted" style={{ maxWidth: "48ch" }}>
+              Satu akun untuk seluruh alur kerja. Sistem mengenali brand, peran tim, dan ruang kerja
+              Anda secara otomatis begitu Anda masuk.
+            </p>
+          </div>
+
+          <div className="auth-showcase-grid">
+            <article className="auth-bento-tile is-mint">
+              <span className="auth-bento-kicker">Pemeriksaan Pra-Tayang</span>
+              <strong>Audit Draf Video &amp; Naskah</strong>
+              <p className="text-sm">
+                Deteksi klaim berlebihan dan kelengkapan brief per detik sebelum video dipublikasikan,
+                siap disambungkan ke Luna Local Studio.
+              </p>
+            </article>
+
+            <article className="auth-bento-tile">
+              <span className="auth-bento-kicker">Isolasi Multi-Brand</span>
+              <strong>Ruang Kerja Terpisah per Brand</strong>
+              <p className="text-sm muted">
+                Data tiap brand terisolasi penuh. Kreator bisa bergabung ke banyak brand lewat kode
+                undangan atau kampanye publik.
+              </p>
+            </article>
+
+            <article className="auth-bento-tile is-obsidian">
+              <span className="auth-bento-kicker">Kendali Manusia &amp; Komisi Bersih</span>
+              <strong>Keputusan Akhir Tetap di Tangan Owner &amp; Admin</strong>
+              <p className="text-sm" style={{ opacity: 0.88 }}>
+                Revisi kreator dan pencairan komisi melewati antrean persetujuan resmi, lengkap
+                dengan pemisahan otomatis untuk pesanan batal atau retur.
+              </p>
+            </article>
+          </div>
+        </div>
+
+        <p className="text-xs muted">
+          AfiliOps untuk operasional afiliasi UMKM Indonesia: transparan untuk brand, jelas untuk kreator.
+        </p>
+      </aside>
+
+      <main id="main-content" className="auth-main">
+        <div className="auth-mobile-header">
+          <div className="brand-lockup">
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                 <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
               </svg>
             </span>
@@ -250,51 +327,6 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
           </button>
         </div>
 
-        <div className="stack-lg">
-          <div className="stack-sm">
-            <h1 className="hero-editorial">
-              Kelola afiliasi brand Anda,{" "}
-              <span className="serif-accent">tanpa salah bayar.</span>
-            </h1>
-            <p className="muted" style={{ maxWidth: "48ch" }}>
-              Satu akun cukup untuk masuk. Sistem mengenali brand, peran tim, dan ruang kerja
-              Anda secara otomatis tanpa perlu memilih portal secara manual.
-            </p>
-          </div>
-
-          <div className="auth-showcase-grid">
-            <article className="auth-bento-tile is-mint">
-              <span className="auth-bento-step">01 / PRA-TAYANG</span>
-              <strong>Periksa Draf Video & Naskah</strong>
-              <p className="text-sm">
-                Tandai kalimat klaim berlebihan dan brief wajib per detik sebelum video dipublikasikan.
-              </p>
-            </article>
-
-            <article className="auth-bento-tile">
-              <span className="auth-bento-step">02 / MULTI-BRAND</span>
-              <strong>Ruang Kerja Terpisah per Brand</strong>
-              <p className="text-sm muted">
-                Data tiap brand terisolasi penuh. Kreator bisa bergabung ke banyak brand lewat kode undangan atau kampanye publik.
-              </p>
-            </article>
-
-            <article className="auth-bento-tile is-obsidian">
-              <span className="auth-bento-step">03 / PERSETUJUAN & KOMISI BERSIH</span>
-              <strong>Keputusan Akhir Tetap di Tangan Manusia</strong>
-              <p className="text-sm" style={{ opacity: 0.85 }}>
-                Revisi kreator dan pencairan komisi melewati antrean persetujuan Owner atau Admin, lengkap dengan potongan otomatis untuk pesanan batal atau retur.
-              </p>
-            </article>
-          </div>
-        </div>
-
-        <p className="text-xs muted">
-          AfiliOps untuk operasional afiliasi UMKM Indonesia: transparan untuk brand, jelas untuk kreator.
-        </p>
-      </aside>
-
-      <main id="main-content" className="auth-main">
         <div className={`auth-card stack-md ${mode === "register" ? "auth-card-wide" : ""}`}>
           <nav className="auth-mode-tabs" aria-label="Pilih mode masuk atau daftar">
             <Link
@@ -334,7 +366,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
             </div>
           )}
 
-          <form className="stack-md" onSubmit={handleSubmit} noValidate>
+          <form className={mode === "register" ? "stack-sm" : "stack-md"} onSubmit={handleSubmit} noValidate>
             {mode === "register" && (
               <>
                 <div className="stack-xs">
@@ -349,7 +381,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                     >
                       <span className="intent-card-title">Kelola Brand / Tim Bisnis</span>
                       <span className="intent-card-desc">
-                        Buat ruang kerja brand baru atau gabung sebagai Admin tim.
+                        Buat brand baru atau gabung sebagai Admin tim.
                       </span>
                     </button>
 
@@ -360,9 +392,9 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                       className={`intent-card ${registerIntent === "creator" ? "is-selected" : ""}`}
                       onClick={() => setRegisterIntent("creator")}
                     >
-                      <span className="intent-card-title">Kreator & Afiliator</span>
+                      <span className="intent-card-title">Kreator &amp; Afiliator</span>
                       <span className="intent-card-desc">
-                        Unggah video, lamar kampanye publik, dan pantau komisi Anda.
+                        Unggah video, lamar kampanye, dan pantau komisi.
                       </span>
                     </button>
                   </div>
@@ -370,7 +402,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
 
                 {registerIntent === "business" && (
                   <div className="stack-sm">
-                    <div className="tab-segmented" role="group" aria-label="Cara bergabung tim brand">
+                    <div className="tab-segmented tab-segmented-full" role="group" aria-label="Cara bergabung tim brand">
                       <button
                         type="button"
                         className="tab-segmented-btn"
@@ -385,7 +417,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                         aria-pressed={businessFlow === "join_invite"}
                         onClick={() => setBusinessFlow("join_invite")}
                       >
-                        Punya Kode Undangan Tim
+                        Pakai Kode Undangan
                       </button>
                     </div>
 
@@ -399,7 +431,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                             id="auth-brand-name"
                             type="text"
                             className="input"
-                            placeholder="Contoh: GlowSkin Nusantara"
+                            placeholder="Contoh: GlowSkin"
                             value={brandName}
                             onChange={(e) => setBrandName(e.target.value)}
                             required
@@ -445,22 +477,6 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                   </div>
                 )}
 
-                <div className="field-group">
-                  <label htmlFor="auth-full-name" className="field-label">
-                    Nama Lengkap
-                  </label>
-                  <input
-                    id="auth-full-name"
-                    type="text"
-                    autoComplete="name"
-                    className="input"
-                    placeholder="Nama lengkap Anda"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    required
-                  />
-                </div>
-
                 {registerIntent === "creator" && (
                   <div className="form-grid-2">
                     <div className="field-group">
@@ -479,7 +495,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                     </div>
                     <div className="field-group">
                       <label htmlFor="auth-creator-invite" className="field-label">
-                        Kode Undangan Brand (opsional)
+                        Kode Undangan (opsional)
                       </label>
                       <input
                         id="auth-creator-invite"
@@ -495,22 +511,58 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
               </>
             )}
 
-            <div className="field-group">
-              <label htmlFor="auth-email" className="field-label">
-                Alamat Email
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                className="input"
-                placeholder="email@perusahaan.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
+            {mode === "register" ? (
+              <div className="form-grid-2">
+                <div className="field-group">
+                  <label htmlFor="auth-full-name" className="field-label">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    id="auth-full-name"
+                    type="text"
+                    autoComplete="name"
+                    className="input"
+                    placeholder="Nama lengkap Anda"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="field-group">
+                  <label htmlFor="auth-email" className="field-label">
+                    Alamat Email
+                  </label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="email"
+                    className="input"
+                    placeholder="email@perusahaan.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="field-group">
+                <label htmlFor="auth-email" className="field-label">
+                  Alamat Email
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  className="input"
+                  placeholder="email@perusahaan.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+            )}
 
             <div className="field-group">
               <label htmlFor="auth-password" className="field-label">
@@ -522,7 +574,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                   type={showPassword ? "text" : "password"}
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
                   className="input"
-                  placeholder={mode === "login" ? "Masukkan kata sandi Anda" : "Minimal 6 karakter"}
+                  placeholder={mode === "login" ? "Kata sandi Anda" : "Minimal 6 karakter"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

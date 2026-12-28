@@ -1,31 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Bricolage_Grotesque, DM_Sans, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-const bodyFont = Plus_Jakarta_Sans({
+const displayFont = Bricolage_Grotesque({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const bodyFont = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-body",
   display: "swap",
 });
 
-const serifFont = Instrument_Serif({
+const monoFont = IBM_Plex_Mono({
   subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
-const monoFont = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["400", "500", "600"],
   variable: "--font-mono",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "AfiliOps · Manajemen Konten & Komisi Afiliasi Multi-Brand",
+  title: "AfiliOps | Manajemen Konten & Komisi Afiliasi Multi-Brand",
   description:
     "Ruang kerja multi-brand untuk memeriksa keamanan video kreator sebelum tayang, menghitung komisi bersih secara otomatis, dan mengelola persetujuan kampanye afiliasi UMKM.",
 };
@@ -45,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${bodyFont.variable} ${serifFont.variable} ${monoFont.variable}`}
+      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
       suppressHydrationWarning
     >
       <head>

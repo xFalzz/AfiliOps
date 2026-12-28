@@ -493,6 +493,49 @@ export async function createCreatorForBrand(params: {
   });
 }
 
+export async function updateCreatorForBrand(params: {
+  readonly brandId: string;
+  readonly creatorId: string;
+  readonly displayName?: string;
+  readonly tier?: string;
+  readonly platform?: string;
+  readonly defaultBaseFeeIdr?: bigint;
+  readonly defaultCommissionBps?: number;
+}): Promise<CreatorRecord | null> {
+  const existing = await db()
+    .select()
+    .from(creators)
+    .where(and(eq(creators.brandId, params.brandId), eq(creators.id, params.creatorId)))
+    .limit(1);
+
+  if (!existing[0]) return null;
+
+  const nextDisplayName = params.displayName?.trim() || existing[0].displayName;
+  const nextInitials =
+    nextDisplayName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((s) => s[0]?.toUpperCase() ?? "")
+      .join("")
+      .slice(0, 4) || existing[0].initials;
+
+  const [updated] = await db()
+    .update(creators)
+    .set({
+      displayName: nextDisplayName,
+      initials: nextInitials,
+      tier: params.tier?.trim() || existing[0].tier,
+      platform: params.platform?.trim() || existing[0].platform,
+      defaultBaseFeeIdr: params.defaultBaseFeeIdr ?? existing[0].defaultBaseFeeIdr,
+      defaultCommissionBps: params.defaultCommissionBps ?? existing[0].defaultCommissionBps,
+    })
+    .where(and(eq(creators.brandId, params.brandId), eq(creators.id, params.creatorId)))
+    .returning();
+
+  return updated ? mapCreator(updated) : null;
+}
+
 export async function deleteCreatorForBrand(
   brandId: string,
   creatorId: string,

@@ -241,7 +241,6 @@ export function AfiliOpsDashboardApp({
   const router = useRouter();
   const isOwner = portalRole === "owner";
   const navGroups = isOwner ? OWNER_NAV_GROUPS : ADMIN_NAV_GROUPS;
-  const flatNavItems = navGroups.flatMap((g) => g.items);
 
   const [user] = useState<AuthUserDto>(initialUser);
   const [availableBrands, setAvailableBrands] = useState<BrandRecord[]>(
@@ -667,6 +666,22 @@ export function AfiliOpsDashboardApp({
     }
   }
 
+  async function handleRefreshCompanion() {
+    try {
+      const res = await fetch("/api/local-engine/status", { cache: "no-store" });
+      if (!res.ok) return;
+      const nextCompanion = await res.json();
+      setState((prev) => ({ ...prev, companion: nextCompanion }));
+      showToast(
+        nextCompanion.available
+          ? `Luna Local Studio terdeteksi di ${nextCompanion.studioUrl}.`
+          : "Mode Cloud aktif. Luna Local Studio belum menyala di mesin lokal.",
+      );
+    } catch {
+      showToast("Gagal memeriksa status Luna Local Studio.");
+    }
+  }
+
   async function handleDataMutated(message: string) {
     await fetchAllData();
     showToast(message);
@@ -860,7 +875,7 @@ export function AfiliOpsDashboardApp({
         </div>
       </aside>
 
-      {/* Main Workspace with Top Pill Bar & Brand Switcher */}
+      {/* Main Workspace with Contextual Header & Brand Switcher */}
       <div className="app-workspace">
         <header className="app-topbar">
           <div className="topbar-left">
@@ -875,8 +890,21 @@ export function AfiliOpsDashboardApp({
               Menu
             </button>
 
+            <div className="topbar-title-group">
+              <h1 className="topbar-title">{TAB_TITLES[activeTab]}</h1>
+              <span className="topbar-subtitle text-xs muted">
+                {activeBrand
+                  ? state.activeCampaign
+                    ? `${activeBrand.name} · ${state.activeCampaign.name}`
+                    : activeBrand.name
+                  : ROLE_META[portalRole].label}
+              </span>
+            </div>
+          </div>
+
+          <div className="topbar-right">
             <div className="workspace-switcher">
-              <span className="text-xs muted" style={{ fontWeight: 700 }}>
+              <span className="text-xs muted" style={{ fontWeight: 600 }}>
                 Brand:
               </span>
               {availableBrands.length > 0 ? (
@@ -898,7 +926,7 @@ export function AfiliOpsDashboardApp({
                   </select>
                 </>
               ) : (
-                <span className="text-sm" style={{ fontWeight: 700, paddingInlineEnd: "0.4rem" }}>
+                <span className="text-sm" style={{ fontWeight: 600, paddingInlineEnd: "0.35rem" }}>
                   Belum Ada Brand
                 </span>
               )}
@@ -906,7 +934,7 @@ export function AfiliOpsDashboardApp({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ minBlockSize: "34px", padding: "0.2rem 0.65rem" }}
+                  style={{ minBlockSize: "34px", padding: "0.2rem 0.6rem" }}
                   onClick={() => {
                     setBrandFormError(null);
                     setBrandModalOpen(true);
@@ -916,26 +944,7 @@ export function AfiliOpsDashboardApp({
                 </button>
               )}
             </div>
-          </div>
 
-          <nav className="topbar-pill-nav" aria-label="Navigasi cepat atas">
-            {flatNavItems.slice(0, 5).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="topbar-pill-btn"
-                aria-current={activeTab === item.id ? "page" : undefined}
-                onClick={() => navigateTo(item.id)}
-              >
-                <span>{item.shortLabel}</span>
-                {item.id === "approvals" && pendingHitlCount > 0 && (
-                  <span className="nav-badge">{pendingHitlCount}</span>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          <div className="topbar-right">
             <span className={`status-chip ${syncBadge.cls}`} role="status" aria-live="polite">
               <span
                 className={`state-dot ${syncBadge.live ? "is-live" : "is-warn"}`}
@@ -961,7 +970,6 @@ export function AfiliOpsDashboardApp({
         </header>
 
         <main id="main-content" className="app-canvas">
-          <h1 className="sr-only">{TAB_TITLES[activeTab]}</h1>
 
           {toast && (
             <div
@@ -998,8 +1006,7 @@ export function AfiliOpsDashboardApp({
               <div className="surface-card stack-md">
                 <div className="stack-xs">
                   <h2 id="first-brand-heading" className="hero-editorial">
-                    Buat ruang kerja{" "}
-                    <span className="serif-accent">brand pertama Anda.</span>
+                    Buat ruang kerja brand pertama Anda
                   </h2>
                   <p className="muted">
                     Setiap brand memiliki database kampanye, daftar kreator, laporan komisi, dan
@@ -1077,8 +1084,7 @@ export function AfiliOpsDashboardApp({
               <div className="surface-card stack-md">
                 <div className="stack-sm">
                   <h2 id="first-campaign-heading" className="hero-editorial">
-                    Siapkan kampanye pertama{" "}
-                    <span className="serif-accent">{activeBrand.name}.</span>
+                    Siapkan kampanye pertama untuk {activeBrand.name}
                   </h2>
                   <p className="muted">
                     Buat kampanye afiliasi pertama agar kreator di brand ini dapat mengunggah draf
@@ -1220,10 +1226,12 @@ export function AfiliOpsDashboardApp({
                   rulebooks={state.rulebooks}
                   creators={state.creators}
                   submissions={state.submissions}
+                  companion={state.companion}
                   selectedSubmissionId={selectedSubmissionId}
                   initialRun={state.latestRun}
                   onSelectSubmission={setSelectedSubmissionId}
                   onChangeRulebook={handleChangeRulebook}
+                  onRefreshCompanion={handleRefreshCompanion}
                   onDataMutated={handleDataMutated}
                   onNavigate={navigateTo}
                 />

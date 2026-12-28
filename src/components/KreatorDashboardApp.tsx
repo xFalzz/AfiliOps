@@ -21,6 +21,7 @@ import {
   labelSubmissionStatus,
 } from "@/lib/labels";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import { formatRp, type AuthUserDto, type SerializedPayoutBatch } from "./types";
 
@@ -165,6 +166,8 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   const [batches, setBatches] = useState<SerializedPayoutBatch[]>([]);
   const [payoutSummary, setPayoutSummary] = useState<PayoutSummaryDto | null>(null);
   const [creatorProfile, setCreatorProfile] = useState<CreatorProfileInfo | null>(null);
+  const [companion, setCompanion] = useState<CompanionStatusResponse | null>(null);
+  const [copiedRevGuide, setCopiedRevGuide] = useState(false);
   const [selectedSubId, setSelectedSubId] = useState<string>("");
   const [draftFilter, setDraftFilter] = useState<"ALL" | "REVISION" | "READY" | "PENDING">("ALL");
   const [draftSearch, setDraftSearch] = useState("");
@@ -207,13 +210,20 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   const loadData = useCallback(async () => {
     try {
       const qs = filterBrandId ? `?brandId=${encodeURIComponent(filterBrandId)}` : "";
-      const res = await fetch(`/api/portal/kreator${qs}`, { cache: "no-store" });
+      const [res, compRes] = await Promise.all([
+        fetch(`/api/portal/kreator${qs}`, { cache: "no-store" }),
+        fetch("/api/local-engine/status", { cache: "no-store" }).catch(() => null),
+      ]);
       if (res.status === 401) {
         router.push("/login");
         return;
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Gagal memuat data kreator & afiliator.");
+      if (compRes && compRes.ok) {
+        const compJson = (await compRes.json()) as CompanionStatusResponse;
+        setCompanion(compJson);
+      }
       const camps: KreatorCampaignDto[] = data.campaigns ?? [];
       const subs: KreatorSubmissionDto[] = data.submissions ?? [];
       setMemberships(data.memberships ?? []);
@@ -621,14 +631,34 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   const activeSub =
     filteredDrafts.find((s) => s.id === selectedSubId) ?? filteredDrafts[0] ?? null;
 
-  const navItems: readonly { readonly id: KreatorTab; readonly label: string; readonly shortLabel: string }[] = [
-    { id: "home", label: "Beranda", shortLabel: "Beranda" },
-    { id: "explore", label: "Jelajah & Gabung", shortLabel: "Jelajah" },
-    { id: "upload", label: "Unggah Video", shortLabel: "Unggah" },
-    { id: "drafts", label: "Draf & Revisi", shortLabel: "Draf" },
-    { id: "commissions", label: "Komisi & Slip", shortLabel: "Komisi" },
-    { id: "profile", label: "Profil & Tarif", shortLabel: "Profil" },
+  async function copyRevisionInstructions(sub: KreatorSubmissionDto) {
+    const ops = sub.approvedDirective?.operations ?? [];
+    const lines = [
+      `Panduan Revisi Draf Versi ${sub.version} (${sub.brandName ?? "Brand"})`,
+      sub.brandRevisionNote ? `Catatan Brand: ${sub.brandRevisionNote}` : "",
+      ...ops.map(
+        (op, i) =>
+          `${i + 1}. [${formatRange(op.startSec, op.endSec)}] ${labelEditOperation(op.op)}: ${op.reason}${op.replacementText ? ` -> Ganti dengan: "${op.replacementText}"` : ""}`,
+      ),
+    ].filter(Boolean);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopiedRevGuide(true);
+      window.setTimeout(() => setCopiedRevGuide(false), 2200);
+    } catch {
+      setCopiedRevGuide(false);
+    }
+  }
+
+  const navItems: readonly { readonly id: KreatorTab; readonly label: string; readonly subtitle: string }[] = [
+    { id: "home", label: "Beranda", subtitle: "Ringkasan konten, status revisi, dan komisi lintas brand" },
+    { id: "explore", label: "Jelajah & Gabung", subtitle: "Gabung brand lewat kode undangan atau lamar kampanye publik" },
+    { id: "upload", label: "Unggah Video", subtitle: "Kirim draf video baru dengan pemeriksa naskah otomatis" },
+    { id: "drafts", label: "Draf & Revisi", subtitle: "Pantau skor kepatuhan dan panduan edit per detik" },
+    { id: "commissions", label: "Komisi & Slip", subtitle: "Rekap komisi bersih, retur, dan unduhan slip CSV" },
+    { id: "profile", label: "Profil & Tarif", subtitle: "Kelola akun @handle dan kesepakatan tarif per brand" },
   ];
+  const activeNavMeta = navItems.find((n) => n.id === activeTab) ?? navItems[0]!;
 
   return (
     <div
@@ -765,9 +795,16 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
               Menu
             </button>
 
+            <div className="topbar-title-group">
+              <h1 className="topbar-title">{activeNavMeta.label}</h1>
+              <span className="topbar-subtitle text-xs muted">{activeNavMeta.subtitle}</span>
+            </div>
+          </div>
+
+          <div className="topbar-right">
             <div className="workspace-switcher">
-              <span className="text-xs muted" style={{ fontWeight: 700 }}>
-                Filter Brand:
+              <span className="text-xs muted" style={{ fontWeight: 600 }}>
+                Brand:
               </span>
               <label htmlFor="kr-brand-filter" className="sr-only">
                 Filter tampilan berdasarkan brand
@@ -778,7 +815,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                 value={filterBrandId}
                 onChange={(e) => setFilterBrandId(e.target.value)}
               >
-                <option value="">Semua Brand Saya ({memberships.length})</option>
+                <option value="">Semua Brand ({memberships.length})</option>
                 {memberships.map((m) => (
                   <option key={m.brandId} value={m.brandId}>
                     {m.brandName}
@@ -786,23 +823,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                 ))}
               </select>
             </div>
-          </div>
 
-          <nav className="topbar-pill-nav" aria-label="Navigasi cepat kreator">
-            {navItems.slice(0, 5).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="topbar-pill-btn"
-                aria-current={activeTab === item.id ? "page" : undefined}
-                onClick={() => setActiveTab(item.id)}
-              >
-                <span>{item.shortLabel}</span>
-              </button>
-            ))}
-          </nav>
-
-          <div className="topbar-right">
             <span className={`status-chip ${rtStatus === "SUBSCRIBED" ? "status-safe" : ""}`}>
               <span
                 className={`state-dot ${rtStatus === "SUBSCRIBED" ? "is-live" : "is-warn"}`}
@@ -832,7 +853,6 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
         </header>
 
         <main id="main-content" className="app-canvas">
-          <h1 className="sr-only">Portal Kreator &amp; Afiliator</h1>
 
           {toast && (
             <div className="alert-box alert-safe" role="status" style={{ marginBottom: "1rem" }}>
@@ -871,9 +891,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                           </span>
                         </div>
                         <h2 className="hero-editorial">
-                          Halo {firstName},{" "}
-                          <span className="serif-accent">ini ringkasan</span>{" "}
-                          konten &amp; komisi Anda.
+                          Halo {firstName}, ini ringkasan konten &amp; komisi Anda
                         </h2>
                         <p className="text-sm muted" style={{ maxWidth: "56ch" }}>
                           Kelola draf video lintas brand, lamar kampanye publik baru, dan pantau
@@ -1821,7 +1839,28 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                           {activeSub.approvedDirective &&
                             activeSub.approvedDirective.operations.length > 0 && (
                               <div className="stack-sm">
-                                <h3>Langkah Edit Cepat</h3>
+                                <div className="row-between">
+                                  <h3>Langkah Edit Cepat</h3>
+                                  <div className="row-wrap">
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm"
+                                      onClick={() => void copyRevisionInstructions(activeSub)}
+                                    >
+                                      {copiedRevGuide ? "Tersalin" : "Salin Panduan"}
+                                    </button>
+                                    {companion?.available && companion.studioUrl && (
+                                      <a
+                                        href={companion.studioUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="btn btn-brand btn-sm"
+                                      >
+                                        Buka Luna Studio (Lokal)
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
                                 <div className="divider-list">
                                   {activeSub.approvedDirective.operations.map((op, i) => (
                                     <div key={`${op.op}-${i}`} className="divider-item stack-xs">
@@ -1834,6 +1873,11 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                                         </span>
                                       </div>
                                       <p className="text-sm">{op.reason}</p>
+                                      {op.replacementText && (
+                                        <p className="text-xs muted">
+                                          <strong>Ganti dengan:</strong> &ldquo;{op.replacementText}&rdquo;
+                                        </p>
+                                      )}
                                     </div>
                                   ))}
                                 </div>

@@ -111,6 +111,7 @@ export function DeveloperDashboardApp({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [pingResult, setPingResult] = useState<{
+    readonly endpoint: string;
     readonly ok: boolean;
     readonly httpStatus: number;
     readonly rttMs: number;
@@ -224,14 +225,15 @@ export function DeveloperDashboardApp({
     }
   }
 
-  async function runHealthPing() {
+  async function runEndpointProbe(endpoint: "/api/health" | "/api/local-engine/status") {
     setIsPinging(true);
     const t0 = performance.now();
     try {
-      const res = await fetch("/api/health", { cache: "no-store" });
+      const res = await fetch(endpoint, { cache: "no-store" });
       const rttMs = Math.round(performance.now() - t0);
       const body = await res.json();
       setPingResult({
+        endpoint,
         ok: res.ok,
         httpStatus: res.status,
         rttMs,
@@ -239,6 +241,7 @@ export function DeveloperDashboardApp({
       });
     } catch (err) {
       setPingResult({
+        endpoint,
         ok: false,
         httpStatus: 0,
         rttMs: Math.round(performance.now() - t0),
@@ -276,12 +279,13 @@ export function DeveloperDashboardApp({
     );
   });
 
-  const devNav: readonly { readonly id: DevTab; readonly label: string; readonly shortLabel: string }[] = [
-    { id: "health", label: "System Health", shortLabel: "Health" },
-    { id: "agent_logs", label: "Agent & Tool Logs", shortLabel: "Agent Logs" },
-    { id: "database", label: "Database & Audit", shortLabel: "Audit Logs" },
-    { id: "users", label: "Tenants & Users", shortLabel: "Tenants" },
+  const devNav: readonly { readonly id: DevTab; readonly label: string; readonly subtitle: string }[] = [
+    { id: "health", label: "System Health", subtitle: "PostgreSQL pooler, Gemini API, Supabase Realtime, and BE-Local-Engine bridge" },
+    { id: "agent_logs", label: "Agent & Tool Logs", subtitle: "Phase A & Phase B orchestration traces and CutFixDirective JSON" },
+    { id: "database", label: "Database & Audit", subtitle: "Append-only public.audit_logs stream scoped by tenant" },
+    { id: "users", label: "Tenants & Users", subtitle: "Active multi-tenant brands and registered accounts" },
   ];
+  const activeDevMeta = devNav.find((d) => d.id === activeTab) ?? devNav[0]!;
 
   return (
     <div
@@ -430,8 +434,15 @@ export function DeveloperDashboardApp({
               Menu
             </button>
 
+            <div className="topbar-title-group">
+              <h1 className="topbar-title">{activeDevMeta.label}</h1>
+              <span className="topbar-subtitle text-xs muted">{activeDevMeta.subtitle}</span>
+            </div>
+          </div>
+
+          <div className="topbar-right">
             <div className="workspace-switcher">
-              <span className="text-xs mono muted" style={{ fontWeight: 700 }}>
+              <span className="text-xs mono muted" style={{ fontWeight: 600 }}>
                 Tenant:
               </span>
               <label htmlFor="dev-brand-filter" className="sr-only">
@@ -451,23 +462,7 @@ export function DeveloperDashboardApp({
                 ))}
               </select>
             </div>
-          </div>
 
-          <nav className="topbar-pill-nav" aria-label="Developer quick navigation">
-            {devNav.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="topbar-pill-btn"
-                aria-current={activeTab === item.id ? "page" : undefined}
-                onClick={() => setActiveTab(item.id)}
-              >
-                {item.shortLabel}
-              </button>
-            ))}
-          </nav>
-
-          <div className="topbar-right">
             <span
               className={`status-chip mono ${rtStatus === "SUBSCRIBED" ? "status-safe" : "status-hitl"}`}
             >
@@ -489,7 +484,6 @@ export function DeveloperDashboardApp({
         </header>
 
         <main id="main-content" className="app-canvas">
-          <h1 className="sr-only">Developer Console</h1>
 
           {errorMsg && (
             <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1rem" }}>
@@ -586,18 +580,36 @@ export function DeveloperDashboardApp({
                     <div className="stack-md sticky-side">
                       <div className="surface-card stack-md">
                         <div className="row-between">
-                          <h2>Live Health Probe</h2>
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={isPinging}
-                            onClick={() => void runHealthPing()}
-                          >
-                            {isPinging ? "Pinging..." : "Test /api/health"}
-                          </button>
+                          <h2>Live Endpoint &amp; Bridge Probes</h2>
+                          <div className="row-wrap">
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              disabled={isPinging}
+                              onClick={() => void runEndpointProbe("/api/health")}
+                            >
+                              {isPinging ? "Pinging..." : "Test /api/health"}
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={isPinging}
+                              onClick={() => void runEndpointProbe("/api/local-engine/status")}
+                            >
+                              Test Local Engine
+                            </button>
+                          </div>
                         </div>
 
                         <div className="divider-list">
+                          <div className="divider-item row-between text-xs mono">
+                            <span className="muted">Luna Local Companion</span>
+                            <strong>
+                              {data.health.companion.available
+                                ? data.health.companion.studioUrl ?? "CONNECTED"
+                                : "cloud-sandbox (fallback)"}
+                            </strong>
+                          </div>
                           <div className="divider-item row-between text-xs mono">
                             <span className="muted">Last Telemetry Pull</span>
                             <strong>{new Date(data.health.timestamp).toLocaleTimeString("id-ID")}</strong>
@@ -623,7 +635,7 @@ export function DeveloperDashboardApp({
                                 pingResult.ok ? "status-safe" : "status-crit"
                               }`}
                             >
-                              HTTP {pingResult.httpStatus} · {pingResult.rttMs} ms
+                              {pingResult.endpoint} · HTTP {pingResult.httpStatus} · {pingResult.rttMs} ms
                             </span>
                             <pre className="code-block mono">{pingResult.payload}</pre>
                           </div>

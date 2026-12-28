@@ -16,7 +16,12 @@ export async function checkLocalEngineStatus(
   fetchFn: typeof fetch = fetch,
 ): Promise<CompanionStatusResponse> {
   const cfg = getCompanionEnv(env);
-  const safeLunaUrl = cfg.isCloudBlocked ? null : parseSafeLoopbackHttpUrl(cfg.lunaUrl);
+  const isProdBlocked =
+    env.NODE_ENV === "production" && env.LUNA_ALLOW_PROD_COMPANION !== "1";
+  const safeLunaUrl =
+    cfg.isCloudBlocked || isProdBlocked
+      ? null
+      : parseSafeLoopbackHttpUrl(cfg.lunaUrl);
   const safeBeUrl = parseSafeLoopbackHttpUrl(cfg.beEngineUrl);
 
   let lunaAvailable = false;
@@ -59,7 +64,8 @@ export async function checkLocalEngineStatus(
       studioUrl: safeLunaUrl,
       beEngineConnected: beConnected,
       capabilities: ["ai-clipper", "video-studio", "subtitle-editor", "manual-trimmer"],
-      message: "Luna Local Studio aktif di mesin lokal dan siap menerima panduan edit CutFixDirective.",
+      message:
+        "Luna Local Studio aktif di mesin lokal dan siap menerima panduan revisi video.",
     };
   }
 
@@ -71,6 +77,6 @@ export async function checkLocalEngineStatus(
     beEngineConnected: beConnected,
     capabilities: [],
     message:
-      "Mode Cloud Sandbox aktif (Luna Local tidak terdeteksi). Gunakan unggah video langsung atau 3 sampel video bawaan.",
+      "Mode Cloud aktif. Anda dapat langsung mengunggah video MP4/WebM di browser atau menyalakan Luna Local Studio di 127.0.0.1:8000 untuk penyuntingan video lokal.",
   };
 }

@@ -85,9 +85,8 @@ export function OnboardingView({ user }: OnboardingViewProps) {
         </div>
 
         <div className="stack-xs">
-          <h1 className="hero-editorial" style={{ fontSize: "clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)" }}>
-            Halo {user.displayName},{" "}
-            <span className="serif-accent">siapkan ruang kerja Anda.</span>
+          <h1 className="hero-editorial" style={{ fontSize: "clamp(1.35rem, 1.15rem + 0.7vw, 1.75rem)" }}>
+            Halo {user.displayName}, siapkan ruang kerja Anda
           </h1>
           <p className="text-sm muted">
             Akun Anda ({user.email}) belum terhubung dengan brand mana pun. Pilih langkah awal di bawah ini.

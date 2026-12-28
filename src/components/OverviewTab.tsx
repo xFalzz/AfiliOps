@@ -107,7 +107,7 @@ export function OverviewTab({
                   {campaign.isPublic ? "Terbuka Publik" : "Undangan Brand"}
                 </span>
                 {companion?.available && (
-                  <span className="status-chip status-safe">Editor Video Aktif</span>
+                  <span className="status-chip status-safe">Luna Studio Lokal Aktif</span>
                 )}
               </div>
               <span className="text-xs muted tabular-nums">
@@ -116,9 +116,7 @@ export function OverviewTab({
             </div>
 
             <h2 className="hero-editorial">
-              Halo {firstName},{" "}
-              <span className="serif-accent">ini ringkasan</span>{" "}
-              kampanye Anda.
+              Halo {firstName}, ini ringkasan kampanye {campaign.name}
             </h2>
 
             <p className="executive-headline muted">{summary.executiveHeadline}</p>
