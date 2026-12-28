@@ -17,6 +17,7 @@ import { ApprovalsTab } from "./ApprovalsTab";
 import { AuditLogsTab } from "./AuditLogsTab";
 import { ComplianceTab } from "./ComplianceTab";
 import { CreatorsTab } from "./CreatorsTab";
+import { HelpGuideTrigger } from "./HelpGuideModal";
 import { OverviewTab } from "./OverviewTab";
 import { PayoutsTab } from "./PayoutsTab";
 import { PoliciesTab } from "./PoliciesTab";
@@ -960,6 +961,14 @@ export function AfiliOpsDashboardApp({
               <span>{syncBadge.label}</span>
             </span>
 
+            <HelpGuideTrigger
+              role={portalRole}
+              featureId={
+                (!activeBrand || !state.activeCampaign) && isOwner ? "setup_brand" : activeTab
+              }
+              variant="topbar"
+            />
+
             <button
               type="button"
               className="theme-toggle"
@@ -978,7 +987,17 @@ export function AfiliOpsDashboardApp({
 
         <main id="main-content" className="app-canvas">
           <div className="page-header-strip">
-            <h1 className="page-header-title">{TAB_TITLES[activeTab]}</h1>
+            <div className="page-header-left">
+              <h1 className="page-header-title">{TAB_TITLES[activeTab]}</h1>
+              <HelpGuideTrigger
+                role={portalRole}
+                featureId={
+                  (!activeBrand || !state.activeCampaign) && isOwner ? "setup_brand" : activeTab
+                }
+                variant="inline"
+                label={`Cara menggunakan fitur ${TAB_TITLES[activeTab]}`}
+              />
+            </div>
             <span className="text-xs muted">
               {activeBrand
                 ? state.activeCampaign

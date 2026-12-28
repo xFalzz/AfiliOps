@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient, getPublicSupabaseConfig } from "@/lib/supabase/client";
+import { HelpGuideTrigger } from "./HelpGuideModal";
 
 interface AuthPageViewProps {
   readonly mode: "login" | "register";
@@ -247,6 +248,12 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                 Beranda Utama
               </a>
             )}
+            <HelpGuideTrigger
+              role="auth"
+              featureId={mode}
+              variant="topbar"
+              label={mode === "login" ? "Panduan cara masuk AfiliOps" : "Panduan cara daftar AfiliOps"}
+            />
             <button
               type="button"
               className="theme-toggle"
@@ -316,15 +323,23 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
             <span className="brand-name">AfiliOps</span>
             <span className="brand-tag">Multi-Brand</span>
           </div>
-          <button
-            type="button"
-            className="theme-toggle"
-            onClick={toggleTheme}
-            aria-label={theme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"}
-          >
-            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
-            <span className="theme-toggle-text">{theme === "dark" ? "Terang" : "Gelap"}</span>
-          </button>
+          <div className="row-wrap">
+            <HelpGuideTrigger
+              role="auth"
+              featureId={mode}
+              variant="topbar"
+              label={mode === "login" ? "Panduan cara masuk AfiliOps" : "Panduan cara daftar AfiliOps"}
+            />
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"}
+            >
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+              <span className="theme-toggle-text">{theme === "dark" ? "Terang" : "Gelap"}</span>
+            </button>
+          </div>
         </div>
 
         <div className={`auth-card stack-md ${mode === "register" ? "auth-card-wide" : ""}`}>

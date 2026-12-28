@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AuthenticatedActor } from "@/lib/supabase/server";
+import { HelpGuideTrigger } from "./HelpGuideModal";
 
 interface OnboardingViewProps {
   readonly user: AuthenticatedActor;
@@ -79,9 +80,17 @@ export function OnboardingView({ user }: OnboardingViewProps) {
             </span>
             <span className="brand-name">AfiliOps</span>
           </div>
-          <button type="button" className="btn btn-sm" onClick={handleLogout}>
-            Keluar
-          </button>
+          <div className="row-wrap">
+            <HelpGuideTrigger
+              role="onboarding"
+              featureId="setup"
+              variant="topbar"
+              label="Panduan cara memilih jalur ruang kerja"
+            />
+            <button type="button" className="btn btn-sm" onClick={handleLogout}>
+              Keluar
+            </button>
+          </div>
         </div>
 
         <div className="stack-xs">

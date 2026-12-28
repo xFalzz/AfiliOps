@@ -23,6 +23,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
+import { HelpGuideTrigger } from "./HelpGuideModal";
 import { formatRp, type AuthUserDto, type SerializedPayoutBatch } from "./types";
 
 type KreatorTab = "home" | "explore" | "upload" | "drafts" | "commissions" | "profile";
@@ -845,6 +846,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
               />
               {rtStatus === "SUBSCRIBED" ? "Sinkron Langsung" : "Menyambungkan..."}
             </span>
+            <HelpGuideTrigger role="kreator" featureId={activeTab} variant="topbar" />
             <button
               type="button"
               className="theme-toggle"
@@ -868,7 +870,15 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
 
         <main id="main-content" className="app-canvas">
           <div className="page-header-strip">
-            <h1 className="page-header-title">{activeNavMeta.label}</h1>
+            <div className="page-header-left">
+              <h1 className="page-header-title">{activeNavMeta.label}</h1>
+              <HelpGuideTrigger
+                role="kreator"
+                featureId={activeTab}
+                variant="inline"
+                label={`Cara menggunakan fitur ${activeNavMeta.label}`}
+              />
+            </div>
             <span className="text-xs muted">{activeNavMeta.subtitle}</span>
           </div>
 

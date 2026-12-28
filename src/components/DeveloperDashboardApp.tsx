@@ -11,6 +11,7 @@ import type {
 } from "@/db/types";
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { HelpGuideTrigger } from "./HelpGuideModal";
 import type { AuthUserDto } from "./types";
 
 type DevTab = "health" | "agent_logs" | "database" | "users";
@@ -482,6 +483,7 @@ export function DeveloperDashboardApp({
             >
               WS: {rtStatus}
             </span>
+            <HelpGuideTrigger role="developer" featureId={activeTab} variant="topbar" />
             <button
               type="button"
               className="theme-toggle"
@@ -499,7 +501,15 @@ export function DeveloperDashboardApp({
 
         <main id="main-content" className="app-canvas">
           <div className="page-header-strip">
-            <h1 className="page-header-title">{activeDevMeta.label}</h1>
+            <div className="page-header-left">
+              <h1 className="page-header-title">{activeDevMeta.label}</h1>
+              <HelpGuideTrigger
+                role="developer"
+                featureId={activeTab}
+                variant="inline"
+                label={`Panduan penggunaan ${activeDevMeta.label}`}
+              />
+            </div>
             <span className="text-xs muted">{activeDevMeta.subtitle}</span>
           </div>
 
