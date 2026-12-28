@@ -1,11 +1,11 @@
 import { getKreatorPortalPayload } from "@/db/rbac-repository";
 import {
-  getPayoutBatchForOwner,
-  listCampaignsForOwner,
+  getPayoutBatchForBrand,
+  listCampaignsForBrand,
   listPayoutBatchesForCampaign,
 } from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireAuthenticatedActor, requireBrandAccess } from "@/lib/supabase/server";
 import { generatePayoutSlipCsv } from "@/services/payout/calculator";
 
 export async function GET(
@@ -13,37 +13,37 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { actor } = await requireAuthenticatedRole([
-      "owner",
-      "admin",
-      "kreator",
-      "developer",
-    ]);
+    const { actor } = await requireAuthenticatedActor();
     const { id } = await context.params;
     const url = new URL(request.url);
     const campaignIdParam = url.searchParams.get("campaignId")?.trim() || null;
+    const scopeParam = url.searchParams.get("scope");
 
     let batches;
-    if (actor.role === "kreator") {
+    if (scopeParam === "kreator" || actor.role === "kreator") {
       const portal = await getKreatorPortalPayload({
         userId: actor.id,
         creatorHandle: actor.creatorHandle,
+        isPlatformDeveloper: actor.isPlatformDeveloper,
       });
       batches = id === "all" ? portal.batches : portal.batches.filter((b) => b.id === id);
-    } else if (id === "all") {
-      let campaignId = campaignIdParam;
-      if (!campaignId) {
-        const camps = await listCampaignsForOwner(actor.id);
-        campaignId = camps[0]?.id ?? null;
-      }
-      batches = campaignId ? await listPayoutBatchesForCampaign(actor.id, campaignId) : [];
     } else {
-      const single = await getPayoutBatchForOwner(actor.id, id);
-      batches = single ? [single] : [];
+      const { brand } = await requireBrandAccess(["owner", "admin"]);
+      if (id === "all") {
+        let campaignId = campaignIdParam;
+        if (!campaignId) {
+          const camps = await listCampaignsForBrand(brand.id);
+          campaignId = camps[0]?.id ?? null;
+        }
+        batches = campaignId ? await listPayoutBatchesForCampaign(brand.id, campaignId) : [];
+      } else {
+        const single = await getPayoutBatchForBrand(brand.id, id);
+        batches = single ? [single] : [];
+      }
     }
 
     if (batches.length === 0) {
-      throw new ApiError(404, "PAYOUT_BATCH_NOT_FOUND", `Slip komisi tidak ditemukan.`);
+      throw new ApiError(404, "PAYOUT_BATCH_NOT_FOUND", "Slip komisi tidak ditemukan.");
     }
 
     const csv = generatePayoutSlipCsv(

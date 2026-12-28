@@ -1,15 +1,20 @@
 import { NextResponse } from "next/server";
-import { getAffiliatorPortalPayload } from "@/db/rbac-repository";
+import { getKreatorPortalPayload } from "@/db/rbac-repository";
 import { handleApiError } from "@/lib/errors";
 import { serializePayoutBatch } from "@/lib/serialize";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireAuthenticatedActor } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { actor } = await requireAuthenticatedRole(["kreator", "developer"]);
-    const payload = await getAffiliatorPortalPayload({
+    const { actor } = await requireAuthenticatedActor();
+    const url = new URL(request.url);
+    const filterBrandId = url.searchParams.get("brandId")?.trim() || null;
+
+    const payload = await getKreatorPortalPayload({
       userId: actor.id,
       creatorHandle: actor.creatorHandle,
+      filterBrandId,
+      isPlatformDeveloper: actor.isPlatformDeveloper,
     });
 
     const totalNetPayoutIdr = payload.batches.reduce((s, b) => s + b.netPayoutIdr, 0n);

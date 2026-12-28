@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { KreatorDashboardApp } from "@/components/KreatorDashboardApp";
-import { getDashboardPathForRole } from "@/lib/roles";
 import { getAuthenticatedActor } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +7,14 @@ export const dynamic = "force-dynamic";
 export default async function KreatorDashboardPage() {
   const { actor } = await getAuthenticatedActor();
   if (!actor) {
-    redirect("/login?role=kreator");
+    redirect("/login");
   }
-  if (actor.role !== "kreator" && actor.role !== "developer") {
-    redirect(getDashboardPathForRole(actor.role));
+  const canUseKreator =
+    actor.isPlatformDeveloper ||
+    actor.role === "kreator" ||
+    actor.memberships.some((m) => m.status === "active" && m.role === "kreator");
+  if (!canUseKreator) {
+    redirect(actor.recommendedRedirect);
   }
   return <KreatorDashboardApp initialUser={actor} />;
 }

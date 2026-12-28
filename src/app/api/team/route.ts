@@ -1,21 +1,32 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { listAllUserProfiles, updateMemberRole } from "@/db/rbac-repository";
+import {
+  getOrCreateBrandInvites,
+  listBrandApplications,
+  listBrandMembers,
+  updateBrandMemberRole,
+} from "@/db/brand-repository";
 import { handleApiError } from "@/lib/errors";
-import { APP_ROLES } from "@/lib/roles";
 import { enforceRateLimit } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 
 const updateRoleSchema = z.object({
   userId: z.string().uuid(),
-  role: z.enum(APP_ROLES),
+  role: z.enum(["owner", "admin", "kreator"]),
 });
 
 export async function GET() {
   try {
-    await requireAuthenticatedRole(["owner", "developer"]);
-    const members = await listAllUserProfiles();
-    return NextResponse.json({ members }, { headers: { "Cache-Control": "no-store" } });
+    const { actor, brand } = await requireBrandAccess(["owner", "admin"]);
+    const [members, invites, applications] = await Promise.all([
+      listBrandMembers(brand.id),
+      getOrCreateBrandInvites(brand.id, actor.id),
+      listBrandApplications(brand.id),
+    ]);
+    return NextResponse.json(
+      { brand, members, invites, applications },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     return handleApiError(error);
   }
@@ -24,11 +35,11 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     enforceRateLimit(request, "team-role-update");
-    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
+    const { brand } = await requireBrandAccess(["owner"]);
     const parsed = updateRoleSchema.parse(await request.json());
 
-    const updated = await updateMemberRole({
-      actorId: actor.id,
+    const updated = await updateBrandMemberRole({
+      brandId: brand.id,
       targetUserId: parsed.userId,
       nextRole: parsed.role,
     });

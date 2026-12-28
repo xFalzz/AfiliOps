@@ -24,6 +24,7 @@ export function PoliciesTab({
   onDataMutated,
 }: PoliciesTabProps) {
   const [policy, setPolicy] = useState<AutonomyPolicy>(campaign.autonomyPolicy);
+  const [isPublic, setIsPublic] = useState<boolean>(Boolean(campaign.isPublic));
   const [isSavingPolicy, setIsSavingPolicy] = useState(false);
   const [policyError, setPolicyError] = useState<string | null>(null);
 
@@ -41,12 +42,12 @@ export function PoliciesTab({
       const res = await fetch(`/api/campaigns/${campaign.id}/policy`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(policy),
+        body: JSON.stringify({ ...policy, isPublic }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || "Gagal menyimpan pengaturan.");
       await onDataMutated(
-        "Pengaturan aturan brand diperbarui dan status komisi otomatis disesuaikan.",
+        "Pengaturan aturan kampanye diperbarui dan status komisi otomatis disesuaikan.",
       );
     } catch (err) {
       setPolicyError(err instanceof Error ? err.message : "Gagal menyimpan pengaturan.");
@@ -93,14 +94,13 @@ export function PoliciesTab({
 
   return (
     <section className="dashboard-split-even" aria-label="Aturan dan preferensi brand">
-      {/* Left: Threshold Sliders & Appearance */}
       <div className="stack-md">
         <form className="surface-card stack-md" onSubmit={savePolicy}>
           <div className="stack-xs">
-            <h2>Batas Persetujuan Otomatis</h2>
+            <h2>Batas Persetujuan &amp; Akses Kampanye</h2>
             <p className="text-sm muted">
-              Tentukan kapan video boleh langsung lolos dan kapan pembayaran komisi membutuhkan
-              persetujuan Anda terlebih dahulu.
+              Atur kapan video lolos otomatis, batas pencairan komisi, serta apakah kampanye ini
+              terbuka untuk lamaran kreator publik.
             </p>
           </div>
 
@@ -115,7 +115,7 @@ export function PoliciesTab({
               <label htmlFor="slider-score" className="field-label">
                 Skor Minimum Video Lolos Otomatis
               </label>
-              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+              <span className="mono" style={{ fontWeight: 700 }}>
                 {policy.minAutoApproveScore} / 100
               </span>
             </div>
@@ -137,7 +137,7 @@ export function PoliciesTab({
               <label htmlFor="slider-payout" className="field-label">
                 Batas Maksimal Pembayaran Otomatis
               </label>
-              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+              <span className="mono" style={{ fontWeight: 700 }}>
                 {formatRp(policy.maxAutoQueuePayoutIdr)}
               </span>
             </div>
@@ -159,7 +159,7 @@ export function PoliciesTab({
               <label htmlFor="slider-return" className="field-label">
                 Batas Maksimal Tingkat Retur
               </label>
-              <span className="tabular-nums" style={{ fontWeight: 700 }}>
+              <span className="mono" style={{ fontWeight: 700 }}>
                 {policy.maxReturnRatePct}%
               </span>
             </div>
@@ -189,22 +189,31 @@ export function PoliciesTab({
             </span>
           </label>
 
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={isPublic}
+              onChange={(e) => setIsPublic(e.target.checked)}
+            />
+            <span className="text-sm">
+              Buka sebagai <strong>Kampanye Publik</strong> agar kreator baru dapat melihat dan melamar bergabung
+            </span>
+          </label>
+
           <div className="surface-subtle stack-xs">
             <strong className="text-xs">Ringkasan Dampak Pengaturan</strong>
             <p className="text-xs muted">
-              Video dengan skor <strong>&ge; {policy.minAutoApproveScore}</strong> lolos otomatis.
-              Pencairan hingga <strong>{formatRp(policy.maxAutoQueuePayoutIdr)}</strong> siap antre
-              cair selama retur <strong>&le; {policy.maxReturnRatePct}%</strong>
-              {policy.requireApprovedPhaseAForPayout
-                ? " dan video sudah lolos pemeriksaan."
-                : "."}
+              Video skor <strong>&ge; {policy.minAutoApproveScore}</strong> lolos otomatis.
+              Pencairan hingga <strong>{formatRp(policy.maxAutoQueuePayoutIdr)}</strong> siap cair
+              selama retur <strong>&le; {policy.maxReturnRatePct}%</strong>. Status akses:{" "}
+              <strong>{isPublic ? "Terbuka untuk Lamaran Publik" : "Privat (Khusus Kode Undangan)"}</strong>.
             </p>
             <p className="text-xs muted">
               <strong>Standar Produk Aktif:</strong> {getRulebookPreset(campaign.rulebookPreset).name}
             </p>
           </div>
 
-          <button type="submit" className="btn btn-brand" disabled={isSavingPolicy}>
+          <button type="submit" className="btn btn-primary" disabled={isSavingPolicy}>
             {isSavingPolicy ? "Menyimpan..." : "Simpan Pengaturan"}
           </button>
         </form>
@@ -237,7 +246,6 @@ export function PoliciesTab({
         </div>
       </div>
 
-      {/* Right: Brand Phrase Exceptions */}
       <div className="surface-card stack-md">
         <div className="stack-xs">
           <h2>Daftar Pengecualian Kalimat ({exceptions.length})</h2>

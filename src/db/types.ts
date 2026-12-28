@@ -1,5 +1,62 @@
 export type RulebookPresetId = "skincare_anti_overclaim" | "fnb_health" | "fashion_local";
 
+export type BrandRole = "owner" | "admin" | "kreator";
+
+export type BrandMembershipStatus = "active" | "suspended";
+
+export type CampaignApplicationStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface BrandRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly niche: string;
+  readonly createdBy: string | null;
+  readonly createdAt: string;
+}
+
+export interface BrandMembershipRecord {
+  readonly id: string;
+  readonly brandId: string;
+  readonly brandName: string;
+  readonly brandSlug: string;
+  readonly brandNiche: string;
+  readonly userId: string;
+  readonly role: BrandRole;
+  readonly status: BrandMembershipStatus;
+  readonly createdAt: string;
+}
+
+export interface BrandInviteRecord {
+  readonly id: string;
+  readonly brandId: string;
+  readonly code: string;
+  readonly targetRole: "admin" | "kreator";
+  readonly isActive: boolean;
+  readonly maxUses: number | null;
+  readonly usedCount: number;
+  readonly expiresAt: string | null;
+  readonly createdAt: string;
+}
+
+export interface CampaignApplicationRecord {
+  readonly id: string;
+  readonly brandId: string;
+  readonly brandName: string;
+  readonly campaignId: string;
+  readonly campaignName: string;
+  readonly campaignNiche: string;
+  readonly userId: string;
+  readonly applicantName: string;
+  readonly applicantEmail: string;
+  readonly creatorHandle: string;
+  readonly pitchNote: string;
+  readonly status: CampaignApplicationStatus;
+  readonly reviewedBy: string | null;
+  readonly reviewedAt: string | null;
+  readonly createdAt: string;
+}
+
 export type ToolTier = "TIER_1" | "TIER_2" | "TIER_3";
 
 export type ToolName =
@@ -104,9 +161,12 @@ export interface InspectionArtifact {
 
 export interface CampaignRecord {
   readonly id: string;
+  readonly brandId?: string;
+  readonly brandName?: string;
   readonly slug: string;
   readonly name: string;
   readonly niche: string;
+  readonly isPublic?: boolean;
   rulebookPreset: RulebookPresetId;
   autonomyPolicy: AutonomyPolicy;
   readonly createdAt: string;
@@ -114,6 +174,8 @@ export interface CampaignRecord {
 
 export interface CreatorRecord {
   readonly id: string;
+  readonly brandId?: string;
+  readonly userId?: string | null;
   readonly handle: string;
   readonly displayName: string;
   readonly initials: string;
@@ -125,6 +187,8 @@ export interface CreatorRecord {
 
 export interface SubmissionRecord {
   readonly id: string;
+  readonly brandId?: string;
+  readonly brandName?: string;
   readonly campaignId: string;
   readonly creatorId: string;
   readonly creatorHandle: string;
@@ -232,6 +296,8 @@ export interface PayoutOrderStats {
 
 export interface PayoutBatchRecord {
   readonly id: string;
+  readonly brandId?: string;
+  readonly brandName?: string;
   readonly campaignId: string;
   readonly creatorId: string;
   readonly creatorHandle: string;

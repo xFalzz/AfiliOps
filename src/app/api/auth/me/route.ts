@@ -10,6 +10,10 @@ export async function GET() {
         authenticated: Boolean(actor),
         supabaseConfigured,
         user: actor,
+        activeBrand: actor?.activeBrand ?? null,
+        memberships: actor?.memberships ?? [],
+        availableBrands: actor?.availableBrands ?? [],
+        recommendedRedirect: actor?.recommendedRedirect ?? "/login",
       },
       { headers: { "Cache-Control": "no-store" } },
     );

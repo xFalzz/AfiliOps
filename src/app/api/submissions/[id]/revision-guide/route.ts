@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import {
   getLatestRunForSubmission,
-  getSubmissionForOwner,
+  getSubmissionForBrand,
   listApprovalsForCampaign,
 } from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { checkLocalEngineStatus } from "@/services/be-bridge";
 import { buildRevisionGuideAndDirective } from "@/services/compliance/evaluator";
 
@@ -14,20 +14,16 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { actor } = await requireAuthenticatedRole([
-      "owner",
-      "admin",
-      "developer",
-    ]);
+    const { brand } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
-    const submission = await getSubmissionForOwner(actor.id, id);
+    const submission = await getSubmissionForBrand(brand.id, id);
     if (!submission) {
-      throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Submission '${id}' tidak ditemukan.`);
+      throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Draf video '${id}' tidak ditemukan pada brand aktif.`);
     }
 
     const [latestRun, approvalRes, companion] = await Promise.all([
-      getLatestRunForSubmission(actor.id, id),
-      listApprovalsForCampaign(actor.id, submission.campaignId),
+      getLatestRunForSubmission(brand.id, id),
+      listApprovalsForCampaign(brand.id, submission.campaignId),
       checkLocalEngineStatus(),
     ]);
 

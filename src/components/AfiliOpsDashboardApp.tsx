@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { CampaignRecord } from "@/db/types";
+import type { BrandRecord, CampaignRecord } from "@/db/types";
 import { useSupabaseRealtime, type RealtimeStatus } from "@/hooks/useSupabaseRealtime";
 import { ROLE_META } from "@/lib/roles";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -28,6 +28,7 @@ interface NavGroup {
   readonly items: readonly {
     readonly id: WorkspaceTab;
     readonly label: string;
+    readonly shortLabel: string;
   }[];
 }
 
@@ -35,19 +36,19 @@ const OWNER_NAV_GROUPS: readonly NavGroup[] = [
   {
     label: "Utama",
     items: [
-      { id: "overview", label: "Ringkasan Bisnis" },
-      { id: "approvals", label: "Perlu Persetujuan" },
-      { id: "payouts", label: "Laporan Komisi" },
-      { id: "compliance", label: "Pemeriksaan Video" },
-      { id: "creators", label: "Daftar Kreator" },
+      { id: "overview", label: "Ringkasan Bisnis", shortLabel: "Ringkasan" },
+      { id: "approvals", label: "Perlu Persetujuan", shortLabel: "Persetujuan" },
+      { id: "payouts", label: "Laporan Komisi", shortLabel: "Komisi" },
+      { id: "compliance", label: "Pemeriksaan Video", shortLabel: "Video" },
+      { id: "creators", label: "Daftar Kreator", shortLabel: "Kreator" },
     ],
   },
   {
-    label: "Kendali Owner",
+    label: "Kendali Brand",
     items: [
-      { id: "policies", label: "Aturan Brand" },
-      { id: "team", label: "Tim & Peran" },
-      { id: "audit", label: "Riwayat Aktivitas" },
+      { id: "policies", label: "Aturan Brand", shortLabel: "Aturan" },
+      { id: "team", label: "Tim & Undangan", shortLabel: "Tim" },
+      { id: "audit", label: "Riwayat Aktivitas", shortLabel: "Riwayat" },
     ],
   },
 ];
@@ -56,17 +57,18 @@ const ADMIN_NAV_GROUPS: readonly NavGroup[] = [
   {
     label: "Operasional Harian",
     items: [
-      { id: "compliance", label: "Pemeriksaan Video" },
-      { id: "approvals", label: "Antrean Revisi" },
-      { id: "creators", label: "Daftar Kreator" },
-      { id: "payouts", label: "Laporan Penjualan" },
+      { id: "compliance", label: "Pemeriksaan Video", shortLabel: "Video" },
+      { id: "approvals", label: "Antrean Revisi", shortLabel: "Persetujuan" },
+      { id: "creators", label: "Daftar Kreator", shortLabel: "Kreator" },
+      { id: "payouts", label: "Laporan Penjualan", shortLabel: "Komisi" },
     ],
   },
   {
     label: "Pemantauan",
     items: [
-      { id: "overview", label: "Ringkasan Kampanye" },
-      { id: "audit", label: "Riwayat Aktivitas" },
+      { id: "overview", label: "Ringkasan Kampanye", shortLabel: "Ringkasan" },
+      { id: "team", label: "Undangan & Lamaran", shortLabel: "Lamaran" },
+      { id: "audit", label: "Riwayat Aktivitas", shortLabel: "Riwayat" },
     ],
   },
 ];
@@ -78,11 +80,12 @@ const TAB_TITLES: Record<WorkspaceTab, string> = {
   payouts: "Laporan & Pembayaran Komisi",
   approvals: "Perlu Persetujuan Anda",
   policies: "Aturan & Preferensi Brand",
-  team: "Manajemen Tim & Peran",
+  team: "Tim, Undangan & Lamaran",
   audit: "Riwayat Aktivitas",
 };
 
 const EMPTY_STATE: DashboardBootstrapState = {
+  activeBrand: null,
   campaigns: [],
   activeCampaign: null,
   creators: [],
@@ -108,7 +111,7 @@ function readStoredScheme(): "system" | "light" | "dark" {
     const val = localStorage.getItem("color-scheme");
     if (val === "light" || val === "dark") return val;
   } catch {
-    // Ignore storage errors
+    // Ignore storage access errors.
   }
   return "system";
 }
@@ -154,7 +157,7 @@ function syncStatusMeta(status: RealtimeStatus): { label: string; cls: string; l
   if (status === "CONNECTING") {
     return { label: "Menyambungkan...", cls: "status-hitl", live: false };
   }
-  return { label: "Menyegarkan Manual", cls: "", live: false };
+  return { label: "Segarkan Manual", cls: "", live: false };
 }
 
 function NavIcon({ id }: { readonly id: WorkspaceTab }) {
@@ -162,16 +165,16 @@ function NavIcon({ id }: { readonly id: WorkspaceTab }) {
     case "overview":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3" y="3" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13" y="3" width="8" height="5" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="13" y="10" width="8" height="11" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
-          <rect x="3" y="13" width="8" height="8" rx="1.5" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="3" width="8" height="8" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="13" y="3" width="8" height="5" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="13" y="10" width="8" height="11" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="13" width="8" height="8" rx="2" stroke="currentColor" strokeWidth="1.8" />
         </svg>
       );
     case "compliance":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
           <path d="M10 9.5L15 12L10 14.5V9.5Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
         </svg>
       );
@@ -187,7 +190,7 @@ function NavIcon({ id }: { readonly id: WorkspaceTab }) {
     case "payouts":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
           <path d="M3 10H21" stroke="currentColor" strokeWidth="1.8" />
           <path d="M7 15H11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
@@ -203,9 +206,9 @@ function NavIcon({ id }: { readonly id: WorkspaceTab }) {
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M4 7H20M4 12H20M4 17H20" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <circle cx="9" cy="7" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
-          <circle cx="15" cy="12" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
-          <circle cx="11" cy="17" r="2" fill="var(--bg-surface)" stroke="currentColor" strokeWidth="1.8" />
+          <circle cx="9" cy="7" r="2" fill="currentColor" />
+          <circle cx="15" cy="12" r="2" fill="currentColor" />
+          <circle cx="11" cy="17" r="2" fill="currentColor" />
         </svg>
       );
     case "team":
@@ -238,11 +241,22 @@ export function AfiliOpsDashboardApp({
   const router = useRouter();
   const isOwner = portalRole === "owner";
   const navGroups = isOwner ? OWNER_NAV_GROUPS : ADMIN_NAV_GROUPS;
+  const flatNavItems = navGroups.flatMap((g) => g.items);
+
   const [user] = useState<AuthUserDto>(initialUser);
+  const [availableBrands, setAvailableBrands] = useState<BrandRecord[]>(
+    () => [...(initialUser.availableBrands ?? [])],
+  );
+  const [activeBrand, setActiveBrand] = useState<BrandRecord | null>(
+    initialUser.activeBrand ?? null,
+  );
   const [activeTab, setActiveTab] = useState<WorkspaceTab>(
     isOwner ? "overview" : "compliance",
   );
-  const [state, setState] = useState<DashboardBootstrapState>(EMPTY_STATE);
+  const [state, setState] = useState<DashboardBootstrapState>({
+    ...EMPTY_STATE,
+    activeBrand: initialUser.activeBrand ?? null,
+  });
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
   const [selectedSubmissionId, setSelectedSubmissionId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
@@ -251,19 +265,27 @@ export function AfiliOpsDashboardApp({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Sidebar & Drawer states + focus management
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
 
-  // New Campaign Modal
+  // Create Brand Modal
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
+  const brandDialogRef = useRef<HTMLDialogElement | null>(null);
+  const [newBrandName, setNewBrandName] = useState("");
+  const [newBrandNiche, setNewBrandNiche] = useState("skincare");
+  const [isCreatingBrand, setIsCreatingBrand] = useState(false);
+  const [brandFormError, setBrandFormError] = useState<string | null>(null);
+
+  // Create Campaign Modal
   const [campaignModalOpen, setCampaignModalOpen] = useState(false);
   const campaignDialogRef = useRef<HTMLDialogElement | null>(null);
   const [newCampName, setNewCampName] = useState("");
   const [newCampNiche, setNewCampNiche] = useState("");
   const [newCampPreset, setNewCampPreset] =
     useState<CampaignRecord["rulebookPreset"]>("skincare_anti_overclaim");
+  const [newCampPublic, setNewCampPublic] = useState(false);
   const [isCreatingCamp, setIsCreatingCamp] = useState(false);
   const [campFormError, setCampFormError] = useState<string | null>(null);
 
@@ -283,13 +305,32 @@ export function AfiliOpsDashboardApp({
     () => "light",
   );
 
-  const showToast = useCallback((msg: string) => {
+  function showToast(msg: string) {
     setToast(msg);
-  }, []);
+  }
 
   const fetchAllData = useCallback(
     async (opts?: { forceAiPost?: boolean; campaignIdOverride?: string }) => {
       try {
+        const brandRes = await fetch("/api/brands", { cache: "no-store" });
+        if (brandRes.status === 401) {
+          router.push("/login");
+          return;
+        }
+        const brandJson = await brandRes.json();
+        const currentBrand: BrandRecord | null = brandJson.activeBrand ?? null;
+        const brandsList: BrandRecord[] = brandJson.availableBrands ?? [];
+        setActiveBrand(currentBrand);
+        setAvailableBrands(brandsList);
+
+        if (!currentBrand) {
+          setSelectedCampaignId("");
+          setSelectedSubmissionId("");
+          setLoadError(null);
+          setState({ ...EMPTY_STATE, activeBrand: null });
+          return;
+        }
+
         const [campRes, creatorRes] = await Promise.all([
           fetch("/api/campaigns", { cache: "no-store" }),
           fetch("/api/creators", { cache: "no-store" }),
@@ -300,7 +341,7 @@ export function AfiliOpsDashboardApp({
           return;
         }
         if (!campRes.ok || !creatorRes.ok) {
-          throw new Error("Gagal memuat data kampanye. Periksa koneksi internet Anda lalu coba lagi.");
+          throw new Error("Gagal memuat data kampanye brand. Coba segarkan kembali.");
         }
 
         const [campJson, creatorJson] = await Promise.all([campRes.json(), creatorRes.json()]);
@@ -318,6 +359,7 @@ export function AfiliOpsDashboardApp({
           setLoadError(null);
           setState({
             ...EMPTY_STATE,
+            activeBrand: currentBrand,
             campaigns: campaignsList,
             activeCampaign: null,
             creators: creatorsList,
@@ -368,6 +410,7 @@ export function AfiliOpsDashboardApp({
 
         setLoadError(null);
         setState({
+          activeBrand: currentBrand,
           campaigns: campaignsList,
           activeCampaign,
           creators: creatorsList,
@@ -396,7 +439,7 @@ export function AfiliOpsDashboardApp({
         setIsLoading(false);
       }
     },
-    [router],
+    [router, setSelectedSubmissionId],
   );
 
   useEffect(() => {
@@ -412,6 +455,7 @@ export function AfiliOpsDashboardApp({
 
   const { status: realtimeStatus } = useSupabaseRealtime({
     enabled: true,
+    brandId: activeBrand?.id ?? null,
     onDatabaseChange: () => {
       void fetchAllData();
     },
@@ -421,7 +465,6 @@ export function AfiliOpsDashboardApp({
     applySchemeMeta(themeSetting);
   }, [themeSetting]);
 
-  // Mobile drawer initial focus, Escape close, and Tab focus trap
   useEffect(() => {
     if (!mobileDrawerOpen) return;
     const sidebar = sidebarRef.current;
@@ -460,12 +503,16 @@ export function AfiliOpsDashboardApp({
   useEffect(() => {
     const dlg = campaignDialogRef.current;
     if (!dlg) return;
-    if (campaignModalOpen && !dlg.open) {
-      dlg.showModal();
-    } else if (!campaignModalOpen && dlg.open) {
-      dlg.close();
-    }
+    if (campaignModalOpen && !dlg.open) dlg.showModal();
+    else if (!campaignModalOpen && dlg.open) dlg.close();
   }, [campaignModalOpen]);
+
+  useEffect(() => {
+    const dlg = brandDialogRef.current;
+    if (!dlg) return;
+    if (brandModalOpen && !dlg.open) dlg.showModal();
+    else if (!brandModalOpen && dlg.open) dlg.close();
+  }, [brandModalOpen]);
 
   const effectiveScheme: "light" | "dark" =
     themeSetting === "system" ? systemScheme : themeSetting;
@@ -482,7 +529,7 @@ export function AfiliOpsDashboardApp({
         applySchemeMeta(target);
       }
     } catch {
-      // Ignore
+      // Ignore storage access errors.
     }
     notifyThemeListeners();
   }
@@ -492,18 +539,63 @@ export function AfiliOpsDashboardApp({
       if (next === "system") localStorage.removeItem("color-scheme");
       else localStorage.setItem("color-scheme", next);
     } catch {
-      // Ignore
+      // Ignore storage access errors.
     }
     applySchemeMeta(next);
     notifyThemeListeners();
   }
 
   function navigateTo(tab: WorkspaceTab, submissionId?: string) {
-    if (submissionId) {
-      setSelectedSubmissionId(submissionId);
-    }
+    if (submissionId) setSelectedSubmissionId(submissionId);
     setActiveTab(tab);
     setMobileDrawerOpen(false);
+  }
+
+  async function handleSwitchBrand(nextBrandId: string) {
+    if (!nextBrandId || nextBrandId === activeBrand?.id) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/brands/switch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brandId: nextBrandId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.message || "Gagal berpindah brand.");
+      }
+      setSelectedCampaignId("");
+      setSelectedSubmissionId("");
+      await fetchAllData({ campaignIdOverride: "" });
+      showToast(`Berpindah ke ruang kerja ${json.activeBrand?.name ?? "brand"}.`);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Gagal berpindah brand.");
+      setIsLoading(false);
+    }
+  }
+
+  async function handleCreateBrand(e: React.FormEvent) {
+    e.preventDefault();
+    setBrandFormError(null);
+    setIsCreatingBrand(true);
+    try {
+      const res = await fetch("/api/brands", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newBrandName.trim(), niche: newBrandNiche }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Gagal membuat brand baru.");
+      setNewBrandName("");
+      setBrandModalOpen(false);
+      setSelectedCampaignId("");
+      await fetchAllData({ campaignIdOverride: "" });
+      showToast(`Brand '${json.brand.name}' berhasil dibuat beserta kode undangannya.`);
+    } catch (err) {
+      setBrandFormError(err instanceof Error ? err.message : "Gagal membuat brand.");
+    } finally {
+      setIsCreatingBrand(false);
+    }
   }
 
   async function handleRefreshAi() {
@@ -530,16 +622,16 @@ export function AfiliOpsDashboardApp({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: newCampName.trim(),
-          niche: newCampNiche.trim() || "Produk Umum",
+          niche: newCampNiche.trim() || activeBrand?.niche || "Produk Umum",
           rulebookPreset: newCampPreset,
+          isPublic: newCampPublic,
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || "Gagal membuat kampanye baru.");
-      }
+      if (!res.ok) throw new Error(data.message || "Gagal membuat kampanye baru.");
       setNewCampName("");
       setNewCampNiche("");
+      setNewCampPublic(false);
       setCampaignModalOpen(false);
       await fetchAllData({ campaignIdOverride: data.campaign.id });
       showToast(`Kampanye '${data.campaign.name}' berhasil dibuat.`);
@@ -567,9 +659,7 @@ export function AfiliOpsDashboardApp({
     setIsSigningOut(true);
     try {
       const supabase = createSupabaseBrowserClient();
-      if (supabase) {
-        await supabase.auth.signOut();
-      }
+      if (supabase) await supabase.auth.signOut();
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
       router.push("/login");
@@ -604,172 +694,173 @@ export function AfiliOpsDashboardApp({
         />
       )}
 
-      {/* Persistent Left Sidebar */}
+      {/* Arah C Floating Left Rail */}
       <aside ref={sidebarRef} className="app-sidebar" aria-label="Menu navigasi AfiliOps">
-        <div className="sidebar-brand-row">
-          <a
-            href="#main-content"
-            className="brand-lockup"
-            onClick={(e) => {
-              e.preventDefault();
-              navigateTo("overview");
-            }}
-          >
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <div className="rail-surface">
+          <div className="sidebar-brand-row">
+            <a
+              href="#main-content"
+              className="brand-lockup"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo("overview");
+              }}
+            >
+              <span className="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 18L10 6L15 15L18 10L21 18H4Z"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              <span className="sidebar-label-text brand-name">AfiliOps</span>
+            </a>
+
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              aria-expanded={!sidebarCollapsed}
+              aria-label={sidebarCollapsed ? "Perluas menu samping" : "Ciutkan menu samping"}
+              onClick={() => setSidebarCollapsed((c) => !c)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
-                  d="M4 18L10 6L15 15L18 10L21 18H4Z"
+                  d={sidebarCollapsed ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
                   stroke="currentColor"
-                  strokeWidth="2.2"
+                  strokeWidth="2"
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
-            </span>
-            <span className="sidebar-label-text brand-name">AfiliOps</span>
-          </a>
+            </button>
 
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            aria-expanded={!sidebarCollapsed}
-            aria-label={sidebarCollapsed ? "Perluas menu samping" : "Ciutkan menu samping"}
-            onClick={() => setSidebarCollapsed((c) => !c)}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d={sidebarCollapsed ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            className="sidebar-close-mobile-btn"
-            aria-label="Tutup menu"
-            onClick={() => {
-              setMobileDrawerOpen(false);
-              mobileMenuBtnRef.current?.focus();
-            }}
-          >
-            Tutup
-          </button>
-        </div>
-
-        {/* Active Campaign Switcher */}
-        <div className="sidebar-campaign-box">
-          <div className="sidebar-group-title">Kampanye Aktif</div>
-          {state.campaigns.length > 0 ? (
-            <>
-              <label htmlFor="sidebar-campaign-select" className="sr-only">
-                Pilih kampanye aktif
-              </label>
-              <select
-                id="sidebar-campaign-select"
-                className="select select-compact"
-                value={state.activeCampaign?.id ?? ""}
-                onChange={(e) => void handleSwitchCampaign(e.target.value)}
-              >
-                {state.campaigns.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <p className="text-xs muted">Belum ada kampanye aktif.</p>
-          )}
-          <button
-            type="button"
-            className="btn btn-sm btn-block"
-            onClick={() => {
-              setCampFormError(null);
-              setCampaignModalOpen(true);
-            }}
-          >
-            + Buat Kampanye
-          </button>
-        </div>
-
-        {/* Grouped Navigation */}
-        <nav className="sidebar-nav" aria-label="Navigasi utama">
-          {navGroups.map((group) => (
-            <div key={group.label} className="sidebar-nav-group">
-              <div className="sidebar-group-title">{group.label}</div>
-              <ul className="sidebar-nav-list">
-                {group.items.map((item) => {
-                  const isActive = activeTab === item.id;
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        className="sidebar-nav-btn"
-                        aria-current={isActive ? "page" : undefined}
-                        aria-label={item.label}
-                        title={sidebarCollapsed ? item.label : undefined}
-                        onClick={() => navigateTo(item.id)}
-                      >
-                        <span className="sidebar-nav-icon">
-                          <NavIcon id={item.id} />
-                        </span>
-                        <span className="sidebar-label-text">{item.label}</span>
-                        {item.id === "approvals" && (
-                          <span
-                            className={`nav-badge ${pendingHitlCount === 0 ? "is-zero" : ""}`}
-                            aria-live="polite"
-                            aria-label={`${pendingHitlCount} item menunggu persetujuan`}
-                          >
-                            {pendingHitlCount}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        {/* Account Footer */}
-        <div className="sidebar-user-footer">
-          <div className="sidebar-user-meta">
-            <span className="user-initials" aria-hidden="true">
-              {user.displayName.slice(0, 2).toUpperCase()}
-            </span>
-            <div className="sidebar-user-text sidebar-label-text">
-              <strong className="text-sm">{user.displayName}</strong>
-              <span className="text-xs muted">
-                {ROLE_META[portalRole].label} · {user.email}
-              </span>
-            </div>
+            <button
+              type="button"
+              className="sidebar-close-mobile-btn"
+              aria-label="Tutup menu"
+              onClick={() => {
+                setMobileDrawerOpen(false);
+                mobileMenuBtnRef.current?.focus();
+              }}
+            >
+              Tutup
+            </button>
           </div>
-          {user.role === "developer" && (
-            <Link href="/dashboard/developer" className="btn btn-sm btn-block">
-              <span className="sidebar-label-text">Developer Console</span>
-              {sidebarCollapsed && <span aria-hidden="true">Dev</span>}
-            </Link>
+
+          {activeBrand && (
+            <div className="sidebar-campaign-box">
+              <div className="sidebar-group-title">Kampanye Brand</div>
+              {state.campaigns.length > 0 ? (
+                <>
+                  <label htmlFor="sidebar-campaign-select" className="sr-only">
+                    Pilih kampanye aktif
+                  </label>
+                  <select
+                    id="sidebar-campaign-select"
+                    className="select select-compact"
+                    value={state.activeCampaign?.id ?? ""}
+                    onChange={(e) => void handleSwitchCampaign(e.target.value)}
+                  >
+                    {state.campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <p className="text-xs muted">Belum ada kampanye aktif.</p>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-block"
+                onClick={() => {
+                  setCampFormError(null);
+                  setCampaignModalOpen(true);
+                }}
+              >
+                + Buat Kampanye
+              </button>
+            </div>
           )}
-          <button
-            type="button"
-            className="btn btn-sm btn-block"
-            onClick={() => void handleSignOut()}
-            disabled={isSigningOut}
-            aria-label="Keluar dari akun"
-          >
-            <span className="sidebar-label-text">
-              {isSigningOut ? "Keluar..." : "Keluar"}
-            </span>
-            {sidebarCollapsed && <span aria-hidden="true">Out</span>}
-          </button>
+
+          <nav className="sidebar-nav" aria-label="Navigasi utama">
+            {navGroups.map((group) => (
+              <div key={group.label} className="sidebar-nav-group">
+                <div className="sidebar-group-title">{group.label}</div>
+                <ul className="sidebar-nav-list">
+                  {group.items.map((item) => {
+                    const isActive = activeTab === item.id;
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="sidebar-nav-btn"
+                          aria-current={isActive ? "page" : undefined}
+                          aria-label={item.label}
+                          title={sidebarCollapsed ? item.label : undefined}
+                          onClick={() => navigateTo(item.id)}
+                        >
+                          <span className="sidebar-nav-icon">
+                            <NavIcon id={item.id} />
+                          </span>
+                          <span className="sidebar-label-text">{item.label}</span>
+                          {item.id === "approvals" && (
+                            <span
+                              className={`nav-badge ${pendingHitlCount === 0 ? "is-zero" : ""}`}
+                              aria-live="polite"
+                              aria-label={`${pendingHitlCount} item menunggu persetujuan`}
+                            >
+                              {pendingHitlCount}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <div className="sidebar-user-footer">
+            <div className="sidebar-user-meta">
+              <span className="user-initials" aria-hidden="true">
+                {user.displayName.slice(0, 2).toUpperCase()}
+              </span>
+              <div className="sidebar-user-text sidebar-label-text">
+                <strong className="text-sm">{user.displayName}</strong>
+                <span className="text-xs muted">
+                  {ROLE_META[portalRole].label}
+                </span>
+              </div>
+            </div>
+            {(user.role === "developer" || user.isPlatformDeveloper) && (
+              <Link href="/dashboard/developer" className="btn btn-sm btn-block">
+                <span className="sidebar-label-text">Developer Console</span>
+                {sidebarCollapsed && <span aria-hidden="true">Dev</span>}
+              </Link>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-block"
+              onClick={() => void handleSignOut()}
+              disabled={isSigningOut}
+              aria-label="Keluar dari akun"
+            >
+              <span className="sidebar-label-text">
+                {isSigningOut ? "Keluar..." : "Keluar"}
+              </span>
+              {sidebarCollapsed && <span aria-hidden="true">Out</span>}
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Workspace with Top Pill Bar & Brand Switcher */}
       <div className="app-workspace">
         <header className="app-topbar">
           <div className="topbar-left">
@@ -781,49 +872,70 @@ export function AfiliOpsDashboardApp({
               aria-label="Buka menu navigasi"
               onClick={() => setMobileDrawerOpen(true)}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M4 7H20M4 12H20M4 17H20"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span>Menu</span>
+              Menu
             </button>
 
-            <div className="topbar-title-group">
-              <h1 className="topbar-title">{TAB_TITLES[activeTab]}</h1>
-              {state.activeCampaign && !sidebarCollapsed && (
-                <span className="topbar-subtitle muted text-xs">
-                  {state.activeCampaign.name} ({state.activeCampaign.niche})
+            <div className="workspace-switcher">
+              <span className="text-xs muted" style={{ fontWeight: 700 }}>
+                Brand:
+              </span>
+              {availableBrands.length > 0 ? (
+                <>
+                  <label htmlFor="brand-switcher-select" className="sr-only">
+                    Pilih ruang kerja brand aktif
+                  </label>
+                  <select
+                    id="brand-switcher-select"
+                    className="workspace-switcher-select"
+                    value={activeBrand?.id ?? ""}
+                    onChange={(e) => void handleSwitchBrand(e.target.value)}
+                  >
+                    {availableBrands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              ) : (
+                <span className="text-sm" style={{ fontWeight: 700, paddingInlineEnd: "0.4rem" }}>
+                  Belum Ada Brand
                 </span>
               )}
-            </div>
-
-            {sidebarCollapsed && state.campaigns.length > 0 && (
-              <div className="topbar-campaign-picker">
-                <label htmlFor="topbar-campaign-select" className="sr-only">
-                  Ganti kampanye aktif
-                </label>
-                <select
-                  id="topbar-campaign-select"
-                  className="select select-compact"
-                  value={state.activeCampaign?.id ?? ""}
-                  onChange={(e) => void handleSwitchCampaign(e.target.value)}
+              {(isOwner || user.isPlatformDeveloper) && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ minBlockSize: "34px", padding: "0.2rem 0.65rem" }}
+                  onClick={() => {
+                    setBrandFormError(null);
+                    setBrandModalOpen(true);
+                  }}
                 >
-                  {state.campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+                  + Brand
+                </button>
+              )}
+            </div>
           </div>
 
+          <nav className="topbar-pill-nav" aria-label="Navigasi cepat atas">
+            {flatNavItems.slice(0, 5).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="topbar-pill-btn"
+                aria-current={activeTab === item.id ? "page" : undefined}
+                onClick={() => navigateTo(item.id)}
+              >
+                <span>{item.shortLabel}</span>
+                {item.id === "approvals" && pendingHitlCount > 0 && (
+                  <span className="nav-badge">{pendingHitlCount}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+
           <div className="topbar-right">
-            <span className="status-chip">{ROLE_META[portalRole].label}</span>
             <span className={`status-chip ${syncBadge.cls}`} role="status" aria-live="polite">
               <span
                 className={`state-dot ${syncBadge.live ? "is-live" : "is-warn"}`}
@@ -831,15 +943,6 @@ export function AfiliOpsDashboardApp({
               />
               <span>{syncBadge.label}</span>
             </span>
-
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => void fetchAllData()}
-              disabled={isLoading}
-            >
-              Segarkan
-            </button>
 
             <button
               type="button"
@@ -858,6 +961,8 @@ export function AfiliOpsDashboardApp({
         </header>
 
         <main id="main-content" className="app-canvas">
+          <h1 className="sr-only">{TAB_TITLES[activeTab]}</h1>
+
           {toast && (
             <div
               className="alert-box alert-safe"
@@ -883,19 +988,101 @@ export function AfiliOpsDashboardApp({
 
           {isLoading ? (
             <section className="surface-card stack-md" aria-label="Memuat data dasbor">
-              <p className="text-sm muted">Memuat data kampanye Anda...</p>
+              <p className="text-sm muted">Memuat ruang kerja brand Anda...</p>
               <div className="skeleton-line" style={{ maxWidth: "35%" }} />
               <div className="skeleton-line" />
               <div className="skeleton-line" style={{ maxWidth: "70%" }} />
+            </section>
+          ) : !activeBrand ? (
+            <section className="onboarding-grid" aria-labelledby="first-brand-heading">
+              <div className="surface-card stack-md">
+                <div className="stack-xs">
+                  <h2 id="first-brand-heading" className="hero-editorial">
+                    Buat ruang kerja{" "}
+                    <span className="serif-accent">brand pertama Anda.</span>
+                  </h2>
+                  <p className="muted">
+                    Setiap brand memiliki database kampanye, daftar kreator, laporan komisi, dan
+                    kode undangan yang terpisah penuh sehingga tidak pernah bercampur.
+                  </p>
+                </div>
+
+                {brandFormError && (
+                  <div className="alert-box alert-error" role="alert">
+                    <span>{brandFormError}</span>
+                  </div>
+                )}
+
+                <form className="stack-md" onSubmit={handleCreateBrand}>
+                  <div className="form-grid-2">
+                    <div className="field-group">
+                      <label htmlFor="first-brand-name" className="field-label">
+                        Nama Brand
+                      </label>
+                      <input
+                        id="first-brand-name"
+                        type="text"
+                        className="input"
+                        placeholder="Contoh: GlowSkin Nusantara"
+                        value={newBrandName}
+                        onChange={(e) => setNewBrandName(e.target.value)}
+                        required
+                        minLength={2}
+                      />
+                    </div>
+                    <div className="field-group">
+                      <label htmlFor="first-brand-niche" className="field-label">
+                        Kategori Produk
+                      </label>
+                      <select
+                        id="first-brand-niche"
+                        className="select"
+                        value={newBrandNiche}
+                        onChange={(e) => setNewBrandNiche(e.target.value)}
+                      >
+                        <option value="skincare">Skincare &amp; Kecantikan</option>
+                        <option value="fnb">Makanan &amp; Minuman Sehat</option>
+                        <option value="fashion">Fashion Lokal</option>
+                        <option value="kesehatan">Kesehatan &amp; Herbal</option>
+                        <option value="lainnya">Produk UMKM Lainnya</option>
+                      </select>
+                    </div>
+                  </div>
+                  <button type="submit" className="btn btn-primary" disabled={isCreatingBrand}>
+                    {isCreatingBrand ? "Menyiapkan Brand..." : "Buat Brand & Mulai"}
+                  </button>
+                </form>
+              </div>
+
+              <div className="surface-card stack-md">
+                <h2>Keunggulan Isolasi Multi-Brand</h2>
+                <ol className="onboarding-steps">
+                  <li>
+                    <strong>0% Tabrakan Data:</strong> Video kreator, aturan produk, dan rekonsiliasi
+                    CSV terkunci pada masing-masing brand.
+                  </li>
+                  <li>
+                    <strong>Kode Undangan Terpisah:</strong> Kode khusus Admin Operasional dan kode
+                    khusus Kreator &amp; Afiliator dibuat otomatis.
+                  </li>
+                  <li>
+                    <strong>Mendukung Banyak Brand:</strong> Owner dapat mengelola beberapa merek
+                    sekaligus dan berpindah ruang kerja dari header atas.
+                  </li>
+                </ol>
+              </div>
             </section>
           ) : !state.activeCampaign && activeTab !== "creators" && activeTab !== "team" ? (
             <section className="onboarding-grid" aria-labelledby="first-campaign-heading">
               <div className="surface-card stack-md">
                 <div className="stack-sm">
-                  <h2 id="first-campaign-heading">Buat Kampanye Pertama Anda</h2>
+                  <h2 id="first-campaign-heading" className="hero-editorial">
+                    Siapkan kampanye pertama{" "}
+                    <span className="serif-accent">{activeBrand.name}.</span>
+                  </h2>
                   <p className="muted">
-                    Selamat datang, {user.displayName}. Buat kampanye afiliasi pertama untuk mulai
-                    memeriksa draf video kreator dan menghitung komisi otomatis.
+                    Buat kampanye afiliasi pertama agar kreator di brand ini dapat mengunggah draf
+                    video dan Anda bisa menghitung komisi bersih secara otomatis.
                   </p>
                 </div>
 
@@ -956,54 +1143,55 @@ export function AfiliOpsDashboardApp({
                         </option>
                       ))}
                     </select>
-                    {(() => {
-                      const selectedRb = state.rulebooks.find((r) => r.presetId === newCampPreset);
-                      return selectedRb ? (
-                        <p className="text-xs muted" style={{ marginTop: "0.25rem" }}>
-                          {selectedRb.briefSummary}
-                        </p>
-                      ) : null;
-                    })()}
                   </div>
 
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={newCampPublic}
+                      onChange={(e) => setNewCampPublic(e.target.checked)}
+                    />
+                    <span className="text-sm">
+                      Buka sebagai <strong>Kampanye Publik</strong> agar kreator baru dapat melihat dan melamar
+                    </span>
+                  </label>
+
                   <div className="row-wrap">
-                    <button type="submit" className="btn btn-brand" disabled={isCreatingCamp}>
+                    <button type="submit" className="btn btn-primary" disabled={isCreatingCamp}>
                       {isCreatingCamp ? "Menyimpan..." : "Buat Kampanye Pertama"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => navigateTo("team")}
+                    >
+                      Lihat Kode Undangan Brand
                     </button>
                     <button
                       type="button"
                       className="btn"
                       onClick={() => navigateTo("creators")}
                     >
-                      Atur Daftar Kreator ({state.creators.length})
+                      Daftar Kreator ({state.creators.length})
                     </button>
-                    {isOwner && (
-                      <button
-                        type="button"
-                        className="btn"
-                        onClick={() => navigateTo("team")}
-                      >
-                        Kelola Tim &amp; Peran
-                      </button>
-                    )}
                   </div>
                 </form>
               </div>
 
               <div className="surface-card stack-md">
-                <h2>Cara Kerja AfiliOps</h2>
+                <h2>Alur Kerja AfiliOps</h2>
                 <ol className="onboarding-steps">
                   <li>
                     <strong>Buat kampanye &amp; pilih panduan produk:</strong> Sesuaikan aturan
                     klaim dengan kategori produk Anda (Skincare, F&amp;B Kesehatan, atau Fashion).
                   </li>
                   <li>
-                    <strong>Tambahkan profil kreator:</strong> Simpan nama akun kreator beserta fee
-                    tetap dan persentase komisinya.
+                    <strong>Undang tim &amp; kreator:</strong> Bagikan Kode Undangan Brand di menu
+                    Tim &amp; Undangan, atau buka Kampanye Publik agar kreator bisa melamar.
                   </li>
                   <li>
-                    <strong>Periksa video &amp; hitung komisi:</strong> Unggah draf video untuk
-                    cek keamanan klaim, lalu unggah laporan penjualan agar komisi bersih terhitung
+                    <strong>Periksa video &amp; hitung komisi:</strong> Unggah draf video untuk cek
+                    keamanan klaim, lalu unggah laporan penjualan agar komisi bersih terhitung
                     otomatis.
                   </li>
                 </ol>
@@ -1013,6 +1201,8 @@ export function AfiliOpsDashboardApp({
             <>
               {activeTab === "overview" && state.activeCampaign && (
                 <OverviewTab
+                  actorName={user.displayName}
+                  brandName={activeBrand.name}
                   summary={state.summary}
                   companion={state.companion}
                   campaign={state.activeCampaign}
@@ -1077,8 +1267,13 @@ export function AfiliOpsDashboardApp({
                 />
               )}
 
-              {activeTab === "team" && isOwner && (
-                <TeamTab currentUserId={user.id} onDataMutated={handleDataMutated} />
+              {activeTab === "team" && (
+                <TeamTab
+                  key={activeBrand.id}
+                  currentUserId={user.id}
+                  canManageRoles={isOwner}
+                  onDataMutated={handleDataMutated}
+                />
               )}
 
               {activeTab === "audit" && (
@@ -1092,6 +1287,68 @@ export function AfiliOpsDashboardApp({
           )}
         </main>
       </div>
+
+      {/* Create Brand Dialog */}
+      <dialog
+        ref={brandDialogRef}
+        className="modal-dialog"
+        aria-labelledby="modal-new-brand-title"
+        onClose={() => setBrandModalOpen(false)}
+      >
+        <form className="stack-md" onSubmit={handleCreateBrand}>
+          <div className="row-between">
+            <h2 id="modal-new-brand-title">Buat Ruang Kerja Brand Baru</h2>
+            <button type="button" className="btn btn-sm" onClick={() => setBrandModalOpen(false)}>
+              Tutup
+            </button>
+          </div>
+          {brandFormError && (
+            <div className="alert-box alert-error" role="alert">
+              <span>{brandFormError}</span>
+            </div>
+          )}
+          <div className="field-group">
+            <label htmlFor="modal-brand-name" className="field-label">
+              Nama Brand
+            </label>
+            <input
+              id="modal-brand-name"
+              type="text"
+              className="input"
+              placeholder="Contoh: Kopi Nusantara Sehat"
+              value={newBrandName}
+              onChange={(e) => setNewBrandName(e.target.value)}
+              required
+              minLength={2}
+            />
+          </div>
+          <div className="field-group">
+            <label htmlFor="modal-brand-niche" className="field-label">
+              Kategori Produk
+            </label>
+            <select
+              id="modal-brand-niche"
+              className="select"
+              value={newBrandNiche}
+              onChange={(e) => setNewBrandNiche(e.target.value)}
+            >
+              <option value="skincare">Skincare &amp; Kecantikan</option>
+              <option value="fnb">Makanan &amp; Minuman Sehat</option>
+              <option value="fashion">Fashion Lokal</option>
+              <option value="kesehatan">Kesehatan &amp; Herbal</option>
+              <option value="lainnya">Produk UMKM Lainnya</option>
+            </select>
+          </div>
+          <div className="row-wrap" style={{ justifyContent: "flex-end" }}>
+            <button type="button" className="btn" onClick={() => setBrandModalOpen(false)}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={isCreatingBrand}>
+              {isCreatingBrand ? "Menyimpan..." : "Buat Brand"}
+            </button>
+          </div>
+        </form>
+      </dialog>
 
       {/* Create Campaign Dialog */}
       <dialog
@@ -1169,6 +1426,17 @@ export function AfiliOpsDashboardApp({
             </select>
           </div>
 
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={newCampPublic}
+              onChange={(e) => setNewCampPublic(e.target.checked)}
+            />
+            <span className="text-sm">
+              Buka sebagai <strong>Kampanye Publik</strong> agar kreator baru dapat melamar
+            </span>
+          </label>
+
           <div className="row-wrap" style={{ justifyContent: "flex-end" }}>
             <button
               type="button"
@@ -1177,7 +1445,7 @@ export function AfiliOpsDashboardApp({
             >
               Batal
             </button>
-            <button type="submit" className="btn btn-brand" disabled={isCreatingCamp}>
+            <button type="submit" className="btn btn-primary" disabled={isCreatingCamp}>
               {isCreatingCamp ? "Menyimpan..." : "Simpan Kampanye"}
             </button>
           </div>

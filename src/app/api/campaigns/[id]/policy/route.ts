@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
-  requireCampaignForOwner,
+  requireCampaignForBrand,
   updateCampaignPolicyTransaction,
 } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
 import { serializePayoutBatch } from "@/lib/serialize";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { recomputeDbPayoutStatusesForPolicy } from "@/services/agent/db-orchestrator";
 
 const updatePolicySchema = z.object({
@@ -18,6 +18,7 @@ const updatePolicySchema = z.object({
   rulebookPreset: z
     .enum(["skincare_anti_overclaim", "fnb_health", "fashion_local"])
     .optional(),
+  isPublic: z.boolean().optional(),
 });
 
 export async function GET(
@@ -25,14 +26,15 @@ export async function GET(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { brand } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
-    const campaign = await requireCampaignForOwner(actor.id, id);
+    const campaign = await requireCampaignForBrand(brand.id, id);
     return NextResponse.json(
       {
         campaignId: campaign.id,
         rulebookPreset: campaign.rulebookPreset,
         autonomyPolicy: campaign.autonomyPolicy,
+        isPublic: Boolean(campaign.isPublic),
       },
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -47,18 +49,18 @@ export async function PATCH(
 ) {
   try {
     enforceRateLimit(request, "policy-patch");
-    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
+    const { actor, brand } = await requireBrandAccess(["owner"]);
     const { id } = await context.params;
     const body = updatePolicySchema.parse(await request.json());
 
     const campaign = await updateCampaignPolicyTransaction({
-      ownerId: actor.id,
+      brandId: brand.id,
       campaignId: id,
       actorLabel: `${actor.displayName} (${actor.email})`,
       patch: body,
     });
 
-    const updatedBatches = await recomputeDbPayoutStatusesForPolicy(actor.id, campaign.id);
+    const updatedBatches = await recomputeDbPayoutStatusesForPolicy(brand.id, campaign.id);
 
     return NextResponse.json(
       {

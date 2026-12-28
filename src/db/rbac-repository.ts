@@ -1,10 +1,14 @@
-import { eq, desc, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { getPostgresDb } from "./client";
 import {
   agentRuns,
   approvalRequests,
   auditLogs,
   brandExceptions,
+  brandInvites,
+  brandMemberships,
+  brands,
+  campaignApplications,
   campaigns,
   creators,
   payoutBatches,
@@ -12,6 +16,15 @@ import {
   toolCallLogs,
   userProfiles,
 } from "./schema";
+import {
+  listAllBrands,
+  listCampaignsForBrandIds,
+  listPublicCampaignsForCreator,
+  listUserBrandMemberships,
+  listUserCampaignApplications,
+  sanitizePublicSignupRole,
+  type PublicCampaignListing,
+} from "./brand-repository";
 import { ApiError } from "@/lib/errors";
 import { normalizeAppRole, type AppRole } from "@/lib/roles";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
@@ -19,7 +32,9 @@ import type {
   AgentRunRecord,
   ApprovalRequestRecord,
   AuditLogRecord,
-  CampaignRecord,
+  BrandMembershipRecord,
+  BrandRecord,
+  CampaignApplicationRecord,
   CutFixDirective,
   PayoutBatchRecord,
   RulebookPresetId,
@@ -35,6 +50,7 @@ export interface UserProfileRecord {
   readonly fullName: string;
   readonly role: AppRole;
   readonly creatorHandle: string | null;
+  readonly isPlatformDeveloper: boolean;
   readonly createdAt: string;
 }
 
@@ -59,17 +75,20 @@ export async function getOrSyncUserProfile(params: {
     .limit(1);
 
   if (existing[0]) {
+    const isDev = Boolean(existing[0].isPlatformDeveloper);
     return {
       id: existing[0].id,
       email: existing[0].email,
       fullName: existing[0].fullName,
-      role: normalizeAppRole(existing[0].role, "kreator"),
+      role: isDev ? "developer" : normalizeAppRole(existing[0].role, "kreator"),
       creatorHandle: existing[0].creatorHandle,
+      isPlatformDeveloper: isDev,
       createdAt: existing[0].createdAt.toISOString(),
     };
   }
 
-  const role = normalizeAppRole(params.metadataRole, "kreator");
+  // Public fallback insert can never assign developer or admin privileges.
+  const safeRole = sanitizePublicSignupRole(params.metadataRole);
   const handle = normalizeHandle(params.metadataHandle);
   const [inserted] = await db
     .insert(userProfiles)
@@ -77,8 +96,9 @@ export async function getOrSyncUserProfile(params: {
       id: params.id,
       email: params.email,
       fullName: params.fallbackName,
-      role,
+      role: safeRole,
       creatorHandle: handle,
+      isPlatformDeveloper: false,
     })
     .onConflictDoUpdate({
       target: userProfiles.id,
@@ -89,12 +109,14 @@ export async function getOrSyncUserProfile(params: {
     })
     .returning();
 
+  const isDev = Boolean(inserted.isPlatformDeveloper);
   return {
     id: inserted.id,
     email: inserted.email,
     fullName: inserted.fullName,
-    role: normalizeAppRole(inserted.role, "kreator"),
+    role: isDev ? "developer" : normalizeAppRole(inserted.role, "kreator"),
     creatorHandle: inserted.creatorHandle,
+    isPlatformDeveloper: isDev,
     createdAt: inserted.createdAt.toISOString(),
   };
 }
@@ -126,49 +148,23 @@ export async function updateOwnUserProfile(params: {
     throw new ApiError(404, "PROFILE_NOT_FOUND", "Profil pengguna tidak ditemukan.");
   }
 
-  // Link matching creator row to this user_id for kreator/affiliator lookup
   if (handle) {
-    const existingCreators = await db
-      .select()
-      .from(creators)
-      .where(sql`lower(${creators.handle}) = ${handle}`)
-      .limit(1);
-
-    if (existingCreators[0]) {
-      await db
-        .update(creators)
-        .set({ userId: params.userId })
-        .where(eq(creators.id, existingCreators[0].id));
-    } else {
-      const initials =
-        updated.fullName
-          .split(/\s+/)
-          .filter(Boolean)
-          .slice(0, 2)
-          .map((s) => s[0]?.toUpperCase() ?? "")
-          .join("")
-          .slice(0, 4) || "CR";
-
-      await db.insert(creators).values({
-        ownerId: params.userId,
-        userId: params.userId,
-        handle,
+    await db
+      .update(creators)
+      .set({
         displayName: updated.fullName,
-        initials,
-        tier: "Kreator Mikro",
-        platform: "tiktok_shop",
-        defaultBaseFeeIdr: 0n,
-        defaultCommissionBps: 1000,
-      });
-    }
+      })
+      .where(eq(creators.userId, params.userId));
   }
 
+  const isDev = Boolean(updated.isPlatformDeveloper);
   return {
     id: updated.id,
     email: updated.email,
     fullName: updated.fullName,
-    role: normalizeAppRole(updated.role, "kreator"),
+    role: isDev ? "developer" : normalizeAppRole(updated.role, "kreator"),
     creatorHandle: updated.creatorHandle,
+    isPlatformDeveloper: isDev,
     createdAt: updated.createdAt.toISOString(),
   };
 }
@@ -183,89 +179,50 @@ export async function listAllUserProfiles(): Promise<UserProfileRecord[]> {
     id: r.id,
     email: r.email,
     fullName: r.fullName,
-    role: normalizeAppRole(r.role, "kreator"),
+    role: r.isPlatformDeveloper ? "developer" : normalizeAppRole(r.role, "kreator"),
     creatorHandle: r.creatorHandle,
+    isPlatformDeveloper: Boolean(r.isPlatformDeveloper),
     createdAt: r.createdAt.toISOString(),
   }));
 }
 
-export async function updateMemberRole(params: {
-  readonly actorId: string;
-  readonly targetUserId: string;
-  readonly nextRole: AppRole;
-}): Promise<UserProfileRecord> {
-  const db = getPostgresDb();
-  const targetRows = await db
-    .select()
-    .from(userProfiles)
-    .where(eq(userProfiles.id, params.targetUserId))
-    .limit(1);
-  const target = targetRows[0];
-  if (!target) {
-    throw new ApiError(404, "USER_NOT_FOUND", "Akun anggota tidak ditemukan.");
-  }
-
-  if (target.role === "owner" && params.nextRole !== "owner") {
-    const owners = await db
-      .select({ id: userProfiles.id })
-      .from(userProfiles)
-      .where(eq(userProfiles.role, "owner"));
-    if (owners.length <= 1) {
-      throw new ApiError(
-        409,
-        "LAST_OWNER_REQUIRED",
-        "Minimal harus ada satu akun Owner Brand aktif di sistem.",
-      );
-    }
-  }
-
-  const [updated] = await db
-    .update(userProfiles)
-    .set({ role: params.nextRole, updatedAt: new Date() })
-    .where(eq(userProfiles.id, params.targetUserId))
-    .returning();
-
-  return {
-    id: updated.id,
-    email: updated.email,
-    fullName: updated.fullName,
-    role: normalizeAppRole(updated.role, "kreator"),
-    creatorHandle: updated.creatorHandle,
-    createdAt: updated.createdAt.toISOString(),
-  };
-}
-
-export async function listAllWorkspaceCampaigns(): Promise<CampaignRecord[]> {
-  const db = getPostgresDb();
-  const rows = await db.select().from(campaigns).orderBy(desc(campaigns.createdAt));
-  return rows.map((row) => ({
-    id: row.id,
-    slug: row.slug,
-    name: row.name,
-    niche: row.niche,
-    rulebookPreset: row.rulebookPreset as RulebookPresetId,
-    autonomyPolicy: row.autonomyPolicy as CampaignRecord["autonomyPolicy"],
-    createdAt: row.createdAt.toISOString(),
-  }));
+export interface KreatorBrandRateSummary {
+  readonly brandId: string;
+  readonly brandName: string;
+  readonly brandNiche: string;
+  readonly handle: string;
+  readonly platform: string;
+  readonly tier: string;
+  readonly defaultBaseFeeIdr: bigint;
+  readonly defaultCommissionBps: number;
 }
 
 export async function getKreatorPortalPayload(params: {
   readonly userId: string;
   readonly creatorHandle: string | null;
+  readonly filterBrandId?: string | null;
+  readonly isPlatformDeveloper?: boolean;
 }): Promise<{
+  readonly memberships: readonly BrandMembershipRecord[];
   readonly campaigns: readonly {
     readonly id: string;
+    readonly brandId: string;
+    readonly brandName: string;
     readonly name: string;
     readonly niche: string;
     readonly rulebookPreset: RulebookPresetId;
     readonly rulebookName: string;
     readonly briefSummary: string;
+    readonly isPublic: boolean;
   }[];
+  readonly publicCampaigns: readonly PublicCampaignListing[];
+  readonly applications: readonly CampaignApplicationRecord[];
   readonly submissions: readonly (SubmissionRecord & {
     readonly brandRevisionNote: string | null;
     readonly approvedDirective: CutFixDirective | null;
   })[];
   readonly batches: readonly PayoutBatchRecord[];
+  readonly brandRates: readonly KreatorBrandRateSummary[];
   readonly creatorProfile: {
     readonly handle: string;
     readonly platform: string;
@@ -275,37 +232,63 @@ export async function getKreatorPortalPayload(params: {
   } | null;
 }> {
   const db = getPostgresDb();
-  const allCampaigns = await listAllWorkspaceCampaigns();
+  const [memberships, publicCampaigns, applications] = await Promise.all([
+    listUserBrandMemberships(params.userId),
+    listPublicCampaignsForCreator(params.userId),
+    listUserCampaignApplications(params.userId),
+  ]);
 
-  const matchingCreators = await db
-    .select()
-    .from(creators)
-    .where(
-      params.creatorHandle
-        ? sql`${creators.userId} = ${params.userId} OR lower(${creators.handle}) = ${params.creatorHandle.toLowerCase()}`
-        : eq(creators.userId, params.userId),
-    );
+  let accessibleBrandIds = memberships
+    .filter((m) => m.status === "active")
+    .map((m) => m.brandId);
 
-  const creatorIds = matchingCreators.map((c) => c.id);
-  const creatorMap = new Map(matchingCreators.map((c) => [c.id, c]));
+  if (params.isPlatformDeveloper && accessibleBrandIds.length === 0) {
+    const allBrands = await listAllBrands();
+    accessibleBrandIds = allBrands.map((b) => b.id);
+  }
+
+  const scopedBrandIds =
+    params.filterBrandId && accessibleBrandIds.includes(params.filterBrandId)
+      ? [params.filterBrandId]
+      : accessibleBrandIds;
+
+  const brandCampaigns = await listCampaignsForBrandIds(scopedBrandIds);
+
+  const creatorRows =
+    scopedBrandIds.length > 0
+      ? await db
+          .select({
+            creator: creators,
+            brand: brands,
+          })
+          .from(creators)
+          .innerJoin(brands, eq(creators.brandId, brands.id))
+          .where(
+            and(
+              inArray(creators.brandId, scopedBrandIds),
+              params.creatorHandle
+                ? sql`(${creators.userId} = ${params.userId} OR lower(${creators.handle}) = ${params.creatorHandle.toLowerCase()})`
+                : eq(creators.userId, params.userId),
+            ),
+          )
+      : [];
+
+  const creatorIds = creatorRows.map((c) => c.creator.id);
+  const creatorMap = new Map(creatorRows.map((c) => [c.creator.id, c]));
 
   let subRows: (typeof submissions.$inferSelect)[] = [];
   let batchRows: (typeof payoutBatches.$inferSelect)[] = [];
   if (creatorIds.length > 0) {
-    const idTuple = sql.join(
-      creatorIds.map((id) => sql`${id}`),
-      sql`, `,
-    );
     [subRows, batchRows] = await Promise.all([
       db
         .select()
         .from(submissions)
-        .where(sql`${submissions.creatorId} IN (${idTuple})`)
+        .where(inArray(submissions.creatorId, creatorIds))
         .orderBy(desc(submissions.createdAt)),
       db
         .select()
         .from(payoutBatches)
-        .where(sql`${payoutBatches.creatorId} IN (${idTuple})`)
+        .where(inArray(payoutBatches.creatorId, creatorIds))
         .orderBy(desc(payoutBatches.createdAt)),
     ]);
   }
@@ -315,12 +298,7 @@ export async function getKreatorPortalPayload(params: {
       ? await db
           .select()
           .from(approvalRequests)
-          .where(
-            sql`${approvalRequests.submissionId} IN (${sql.join(
-              subRows.map((s) => sql`${s.id}`),
-              sql`, `,
-            )})`,
-          )
+          .where(inArray(approvalRequests.submissionId, subRows.map((s) => s.id)))
           .orderBy(desc(approvalRequests.createdAt))
       : [];
 
@@ -331,9 +309,11 @@ export async function getKreatorPortalPayload(params: {
     const cr = creatorMap.get(row.creatorId);
     return {
       id: row.id,
+      brandId: row.brandId,
+      brandName: cr?.brand.name ?? "Brand",
       campaignId: row.campaignId,
       creatorId: row.creatorId,
-      creatorHandle: cr?.handle ?? params.creatorHandle ?? "@kreator",
+      creatorHandle: cr?.creator.handle ?? params.creatorHandle ?? "@kreator",
       parentSubmissionId: row.parentSubmissionId,
       version: row.version,
       sourceEngine: row.sourceEngine as SubmissionRecord["sourceEngine"],
@@ -359,11 +339,13 @@ export async function getKreatorPortalPayload(params: {
     const cr = creatorMap.get(row.creatorId);
     return {
       id: row.id,
+      brandId: row.brandId,
+      brandName: cr?.brand.name ?? "Brand",
       campaignId: row.campaignId,
       creatorId: row.creatorId,
-      creatorHandle: cr?.handle ?? params.creatorHandle ?? "@kreator",
-      creatorInitials: cr?.initials ?? "KR",
-      creatorTier: cr?.tier ?? "Kreator & Afiliator",
+      creatorHandle: cr?.creator.handle ?? params.creatorHandle ?? "@kreator",
+      creatorInitials: cr?.creator.initials ?? "KR",
+      creatorTier: cr?.creator.tier ?? "Kreator & Afiliator",
       period: row.period,
       idempotencyKey: row.idempotencyKey,
       baseFeeIdr: BigInt(row.baseFeeIdr ?? 0),
@@ -385,22 +367,40 @@ export async function getKreatorPortalPayload(params: {
     };
   });
 
-  const primary = matchingCreators[0] ?? null;
+  const brandRates: KreatorBrandRateSummary[] = creatorRows.map((r) => ({
+    brandId: r.brand.id,
+    brandName: r.brand.name,
+    brandNiche: r.brand.niche,
+    handle: r.creator.handle,
+    platform: r.creator.platform,
+    tier: r.creator.tier,
+    defaultBaseFeeIdr: BigInt(r.creator.defaultBaseFeeIdr ?? 0),
+    defaultCommissionBps: r.creator.defaultCommissionBps,
+  }));
+
+  const primary = creatorRows[0]?.creator ?? null;
 
   return {
-    campaigns: allCampaigns.map((c) => {
+    memberships,
+    campaigns: brandCampaigns.map((c) => {
       const rb = getRulebookPreset(c.rulebookPreset);
       return {
         id: c.id,
+        brandId: c.brandId,
+        brandName: c.brandName,
         name: c.name,
         niche: c.niche,
         rulebookPreset: c.rulebookPreset,
         rulebookName: rb.name,
         briefSummary: rb.briefSummary,
+        isPublic: c.isPublic,
       };
     }),
+    publicCampaigns,
+    applications,
     submissions: enrichedSubs,
     batches: mappedBatches,
+    brandRates,
     creatorProfile: primary
       ? {
           handle: primary.handle,
@@ -413,102 +413,11 @@ export async function getKreatorPortalPayload(params: {
   };
 }
 
-export async function getAffiliatorPortalPayload(params: {
-  readonly userId: string;
-  readonly creatorHandle: string | null;
-}): Promise<{
-  readonly campaigns: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly niche: string;
-    readonly briefSummary: string;
-  }[];
-  readonly batches: readonly PayoutBatchRecord[];
-  readonly creatorProfile: {
-    readonly handle: string;
-    readonly platform: string;
-    readonly tier: string;
-    readonly defaultBaseFeeIdr: bigint;
-    readonly defaultCommissionBps: number;
-  } | null;
-}> {
-  const db = getPostgresDb();
-  const allCampaigns = await listAllWorkspaceCampaigns();
-
-  const matchingCreators = await db
-    .select()
-    .from(creators)
-    .where(
-      params.creatorHandle
-        ? sql`${creators.userId} = ${params.userId} OR lower(${creators.handle}) = ${params.creatorHandle.toLowerCase()}`
-        : eq(creators.userId, params.userId),
-    );
-
-  const creatorIds = matchingCreators.map((c) => c.id);
-  const creatorMap = new Map(matchingCreators.map((c) => [c.id, c]));
-
-  let batchRows: (typeof payoutBatches.$inferSelect)[] = [];
-  if (creatorIds.length > 0) {
-    batchRows = await db
-      .select()
-      .from(payoutBatches)
-      .where(sql`${payoutBatches.creatorId} IN (${sql.join(creatorIds.map((id) => sql`${id}`), sql`, `)})`)
-      .orderBy(desc(payoutBatches.createdAt));
-  }
-
-  const mappedBatches: PayoutBatchRecord[] = batchRows.map((row) => {
-    const cr = creatorMap.get(row.creatorId);
-    return {
-      id: row.id,
-      campaignId: row.campaignId,
-      creatorId: row.creatorId,
-      creatorHandle: cr?.handle ?? params.creatorHandle ?? "@affiliator",
-      creatorInitials: cr?.initials ?? "AF",
-      creatorTier: cr?.tier ?? "Afiliator",
-      period: row.period,
-      idempotencyKey: row.idempotencyKey,
-      baseFeeIdr: BigInt(row.baseFeeIdr ?? 0),
-      grossSalesIdr: BigInt(row.grossSalesIdr ?? 0),
-      validCommissionIdr: BigInt(row.validCommissionIdr ?? 0),
-      bonusIdr: BigInt(row.bonusIdr ?? 0),
-      returnDeductionIdr: BigInt(row.returnDeductionIdr ?? 0),
-      carryForwardDebtIdr: BigInt(row.carryForwardDebtIdr ?? 0),
-      netPayoutIdr: BigInt(row.netPayoutIdr ?? 0),
-      preventedLeakageIdr: BigInt(row.preventedLeakageIdr ?? 0),
-      commissionBpsApplied: row.commissionBpsApplied,
-      orderStats: row.orderStats as PayoutBatchRecord["orderStats"],
-      anomalies: Array.isArray(row.anomalies)
-        ? (row.anomalies as PayoutBatchRecord["anomalies"])
-        : [],
-      phaseACleared: row.phaseACleared,
-      status: row.status as PayoutBatchRecord["status"],
-      createdAt: row.createdAt.toISOString(),
-    };
-  });
-
-  const primary = matchingCreators[0] ?? null;
-
-  return {
-    campaigns: allCampaigns.map((c) => ({
-      id: c.id,
-      name: c.name,
-      niche: c.niche,
-      briefSummary: getRulebookPreset(c.rulebookPreset).briefSummary,
-    })),
-    batches: mappedBatches,
-    creatorProfile: primary
-      ? {
-          handle: primary.handle,
-          platform: primary.platform,
-          tier: primary.tier,
-          defaultBaseFeeIdr: BigInt(primary.defaultBaseFeeIdr ?? 0),
-          defaultCommissionBps: primary.defaultCommissionBps,
-        }
-      : null,
-  };
-}
-
-export async function getDeveloperDiagnosticsPayload(): Promise<{
+export async function getDeveloperDiagnosticsPayload(
+  filterBrandId?: string | null,
+): Promise<{
+  readonly brands: readonly BrandRecord[];
+  readonly selectedBrandId: string | null;
   readonly tableCounts: Readonly<Record<string, number>>;
   readonly recentRuns: readonly AgentRunRecord[];
   readonly recentAuditLogs: readonly AuditLogRecord[];
@@ -516,8 +425,15 @@ export async function getDeveloperDiagnosticsPayload(): Promise<{
   readonly users: readonly UserProfileRecord[];
 }> {
   const db = getPostgresDb();
+  const allBrands = await listAllBrands();
+  const scopedBrandId =
+    filterBrandId && allBrands.some((b) => b.id === filterBrandId) ? filterBrandId : null;
 
   const [
+    cBrands,
+    cMemberships,
+    cInvites,
+    cApps,
     cUsers,
     cCamps,
     cCreators,
@@ -533,24 +449,64 @@ export async function getDeveloperDiagnosticsPayload(): Promise<{
     approvalRows,
     users,
   ] = await Promise.all([
+    db.select({ c: sql<number>`count(*)::int` }).from(brands),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(brandMemberships).where(eq(brandMemberships.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(brandMemberships),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(brandInvites).where(eq(brandInvites.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(brandInvites),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(campaignApplications).where(eq(campaignApplications.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(campaignApplications),
     db.select({ c: sql<number>`count(*)::int` }).from(userProfiles),
-    db.select({ c: sql<number>`count(*)::int` }).from(campaigns),
-    db.select({ c: sql<number>`count(*)::int` }).from(creators),
-    db.select({ c: sql<number>`count(*)::int` }).from(submissions),
-    db.select({ c: sql<number>`count(*)::int` }).from(agentRuns),
-    db.select({ c: sql<number>`count(*)::int` }).from(toolCallLogs),
-    db.select({ c: sql<number>`count(*)::int` }).from(approvalRequests),
-    db.select({ c: sql<number>`count(*)::int` }).from(brandExceptions),
-    db.select({ c: sql<number>`count(*)::int` }).from(payoutBatches),
-    db.select({ c: sql<number>`count(*)::int` }).from(auditLogs),
-    db.select().from(agentRuns).orderBy(desc(agentRuns.createdAt)).limit(15),
-    db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(30),
-    db
-      .select({ approval: approvalRequests, handle: creators.handle })
-      .from(approvalRequests)
-      .leftJoin(creators, eq(approvalRequests.creatorId, creators.id))
-      .orderBy(desc(approvalRequests.createdAt))
-      .limit(15),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(campaigns).where(eq(campaigns.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(campaigns),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(creators).where(eq(creators.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(creators),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(submissions).where(eq(submissions.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(submissions),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(agentRuns).where(eq(agentRuns.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(agentRuns),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(toolCallLogs).where(eq(toolCallLogs.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(toolCallLogs),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(approvalRequests).where(eq(approvalRequests.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(approvalRequests),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(brandExceptions).where(eq(brandExceptions.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(brandExceptions),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(payoutBatches).where(eq(payoutBatches.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(payoutBatches),
+    scopedBrandId
+      ? db.select({ c: sql<number>`count(*)::int` }).from(auditLogs).where(eq(auditLogs.brandId, scopedBrandId))
+      : db.select({ c: sql<number>`count(*)::int` }).from(auditLogs),
+    scopedBrandId
+      ? db.select().from(agentRuns).where(eq(agentRuns.brandId, scopedBrandId)).orderBy(desc(agentRuns.createdAt)).limit(15)
+      : db.select().from(agentRuns).orderBy(desc(agentRuns.createdAt)).limit(15),
+    scopedBrandId
+      ? db.select().from(auditLogs).where(eq(auditLogs.brandId, scopedBrandId)).orderBy(desc(auditLogs.createdAt)).limit(30)
+      : db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(30),
+    scopedBrandId
+      ? db
+          .select({ approval: approvalRequests, handle: creators.handle })
+          .from(approvalRequests)
+          .leftJoin(creators, eq(approvalRequests.creatorId, creators.id))
+          .where(eq(approvalRequests.brandId, scopedBrandId))
+          .orderBy(desc(approvalRequests.createdAt))
+          .limit(15)
+      : db
+          .select({ approval: approvalRequests, handle: creators.handle })
+          .from(approvalRequests)
+          .leftJoin(creators, eq(approvalRequests.creatorId, creators.id))
+          .orderBy(desc(approvalRequests.createdAt))
+          .limit(15),
     listAllUserProfiles(),
   ]);
 
@@ -560,7 +516,7 @@ export async function getDeveloperDiagnosticsPayload(): Promise<{
       ? await db
           .select()
           .from(toolCallLogs)
-          .where(sql`${toolCallLogs.agentRunId} IN (${sql.join(runIds.map((id) => sql`${id}`), sql`, `)})`)
+          .where(inArray(toolCallLogs.agentRunId, runIds))
           .orderBy(toolCallLogs.sequenceNo)
       : [];
 
@@ -584,7 +540,13 @@ export async function getDeveloperDiagnosticsPayload(): Promise<{
   }
 
   return {
+    brands: allBrands,
+    selectedBrandId: scopedBrandId,
     tableCounts: {
+      brands: cBrands[0]?.c ?? 0,
+      brand_memberships: cMemberships[0]?.c ?? 0,
+      brand_invites: cInvites[0]?.c ?? 0,
+      campaign_applications: cApps[0]?.c ?? 0,
       user_profiles: cUsers[0]?.c ?? 0,
       campaigns: cCamps[0]?.c ?? 0,
       creators: cCreators[0]?.c ?? 0,

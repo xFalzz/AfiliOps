@@ -7,9 +7,12 @@ import { handleApiError } from "@/lib/errors";
 import { requireAuthenticatedRole } from "@/lib/supabase/server";
 import { checkLocalEngineStatus } from "@/services/be-bridge";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const { actor } = await requireAuthenticatedRole(["developer"]);
+    const url = new URL(request.url);
+    const filterBrandId = url.searchParams.get("brandId")?.trim() || null;
+
     const db = getOptionalPostgresDb();
     let dbLatencyMs = -1;
     let dbReachable = false;
@@ -26,7 +29,7 @@ export async function GET() {
     }
 
     const [diagnostics, companion] = await Promise.all([
-      getDeveloperDiagnosticsPayload(),
+      getDeveloperDiagnosticsPayload(filterBrandId),
       checkLocalEngineStatus(),
     ]);
 

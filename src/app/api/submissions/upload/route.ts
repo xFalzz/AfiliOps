@@ -3,9 +3,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   createSubmissionRecord,
-  findOrCreateCreatorForOwner,
+  findOrCreateCreatorForBrand,
+  getCampaignByIdUnscoped,
   listSubmissionsForCampaign,
-  requireCampaignForOwner,
 } from "@/db/repository";
 import type { SubmissionRecord } from "@/db/types";
 import { ApiError, handleApiError } from "@/lib/errors";
@@ -14,13 +14,13 @@ import {
   MAX_VIDEO_BYTES,
   validateMediaMagicBytes,
 } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 
 const jsonUploadSchema = z.object({
   campaignId: z.string().uuid("campaignId wajib berupa UUID kampanye yang valid."),
   creatorHandle: z.string().trim().min(2, "Handle kreator wajib diisi.").max(64),
   caption: z.string().trim().min(3, "Caption konten minimal 3 karakter.").max(1500),
-  transcript: z.string().trim().min(3, "Transkrip audio minimal 3 karakter.").max(4000),
+  transcript: z.string().trim().min(3, "Isi ucapan video minimal 3 karakter.").max(4000),
   durationSec: z.number().int().min(3).max(600).default(15),
   parentSubmissionId: z.string().uuid().nullable().optional(),
   sourceEngine: z.enum(["direct_upload", "luna_companion"]).default("direct_upload"),
@@ -29,12 +29,6 @@ const jsonUploadSchema = z.object({
 export async function POST(request: Request) {
   try {
     enforceRateLimit(request, "submission-upload");
-    const { actor, supabase } = await requireAuthenticatedRole([
-      "owner",
-      "admin",
-      "kreator",
-      "developer",
-    ]);
     const contentType = request.headers.get("content-type") ?? "";
 
     const subId = randomUUID();
@@ -45,10 +39,7 @@ export async function POST(request: Request) {
     let durationSec = 15;
     let parentSubmissionId: string | null = null;
     let sourceEngine: SubmissionRecord["sourceEngine"] = "direct_upload";
-    let storagePath = "";
-    let videoMimeType: string | null = null;
-    let fileSizeBytes: number | null = null;
-    let videoSignedUrl: string | null = null;
+    let videoFile: File | null = null;
 
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
@@ -69,23 +60,49 @@ export async function POST(request: Request) {
       if (!creatorHandle || creatorHandle.length < 2) {
         throw new ApiError(422, "CREATOR_HANDLE_REQUIRED", "Handle kreator wajib diisi.");
       }
-
-      await requireCampaignForOwner(actor.id, campaignId);
-
       const file = form.get("file");
       if (!(file instanceof File)) {
         throw new ApiError(422, "VIDEO_FILE_REQUIRED", "File video MP4/WebM wajib diunggah.");
       }
-      if (file.size > MAX_VIDEO_BYTES) {
+      videoFile = file;
+    } else {
+      const parsed = jsonUploadSchema.parse(await request.json());
+      campaignId = parsed.campaignId;
+      creatorHandle = parsed.creatorHandle;
+      caption = parsed.caption;
+      transcript = parsed.transcript;
+      durationSec = parsed.durationSec;
+      parentSubmissionId = parsed.parentSubmissionId ?? null;
+      sourceEngine = parsed.sourceEngine;
+    }
+
+    const campaign = await getCampaignByIdUnscoped(campaignId);
+    if (!campaign || !campaign.brandId) {
+      throw new ApiError(404, "CAMPAIGN_NOT_FOUND", "Kampanye tujuan tidak ditemukan.");
+    }
+
+    // Verify caller is an active member of the campaign's owning brand.
+    const { actor, supabase, brand, brandRole } = await requireBrandAccess(
+      ["owner", "admin", "kreator"],
+      { explicitBrandId: campaign.brandId },
+    );
+
+    let storagePath = `text-only/${brand.id}/${campaignId}/${subId}.json`;
+    let videoMimeType: string | null = null;
+    let fileSizeBytes: number | null = null;
+    let videoSignedUrl: string | null = null;
+
+    if (videoFile) {
+      if (videoFile.size > MAX_VIDEO_BYTES) {
         throw new ApiError(
           413,
           "VIDEO_TOO_LARGE",
-          `Ukuran video ${(file.size / (1024 * 1024)).toFixed(1)} MB melebihi batas maksimal 12 MB.`,
+          `Ukuran video ${(videoFile.size / (1024 * 1024)).toFixed(1)} MB melebihi batas maksimal 12 MB.`,
         );
       }
 
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      const check = validateMediaMagicBytes(bytes, file.type);
+      const bytes = new Uint8Array(await videoFile.arrayBuffer());
+      const check = validateMediaMagicBytes(bytes, videoFile.type);
       if (!check.valid) {
         throw new ApiError(
           422,
@@ -97,7 +114,7 @@ export async function POST(request: Request) {
       const ext = check.detectedFormat === "webm" ? "webm" : "mp4";
       videoMimeType = ext === "webm" ? "video/webm" : "video/mp4";
       fileSizeBytes = bytes.byteLength;
-      storagePath = `${actor.id}/${campaignId}/${subId}.${ext}`;
+      storagePath = `${brand.id}/${campaignId}/${subId}.${ext}`;
 
       const { error: uploadErr } = await supabase.storage
         .from("creator-videos")
@@ -110,7 +127,7 @@ export async function POST(request: Request) {
         throw new ApiError(
           502,
           "STORAGE_UPLOAD_FAILED",
-          `Gagal mengunggah video ke Supabase Storage: ${uploadErr.message}`,
+          `Gagal mengunggah video ke penyimpanan aman: ${uploadErr.message}`,
         );
       }
 
@@ -125,41 +142,29 @@ export async function POST(request: Request) {
       if (!transcript) {
         transcript = caption;
       }
-    } else {
-      const parsed = jsonUploadSchema.parse(await request.json());
-      campaignId = parsed.campaignId;
-      creatorHandle = parsed.creatorHandle;
-      caption = parsed.caption;
-      transcript = parsed.transcript;
-      durationSec = parsed.durationSec;
-      parentSubmissionId = parsed.parentSubmissionId ?? null;
-      sourceEngine = parsed.sourceEngine;
-      storagePath = `text-only/${actor.id}/${campaignId}/${subId}.json`;
-      await requireCampaignForOwner(actor.id, campaignId);
     }
 
     const effectiveHandle =
-      actor.role === "kreator" && actor.creatorHandle
-        ? actor.creatorHandle
-        : creatorHandle;
+      brandRole === "kreator" && actor.creatorHandle ? actor.creatorHandle : creatorHandle;
 
     const normalizedEffective = effectiveHandle.trim().startsWith("@")
       ? effectiveHandle.trim().toLowerCase()
       : `@${effectiveHandle.trim().toLowerCase()}`;
     const shouldLinkActorUser =
-      actor.role === "kreator" ||
-      (actor.role === "developer" &&
+      brandRole === "kreator" ||
+      (actor.isPlatformDeveloper &&
         Boolean(actor.creatorHandle) &&
         actor.creatorHandle!.toLowerCase() === normalizedEffective);
 
-    const creator = await findOrCreateCreatorForOwner({
+    const creator = await findOrCreateCreatorForBrand({
+      brandId: brand.id,
       ownerId: actor.id,
       userId: shouldLinkActorUser ? actor.id : null,
       handle: effectiveHandle,
       displayName: shouldLinkActorUser ? actor.displayName : undefined,
     });
 
-    const existingSubs = await listSubmissionsForCampaign(actor.id, campaignId);
+    const existingSubs = await listSubmissionsForCampaign(brand.id, campaignId);
     let version = 1;
     if (parentSubmissionId) {
       const parent = existingSubs.find((s) => s.id === parentSubmissionId);
@@ -178,7 +183,7 @@ export async function POST(request: Request) {
 
     const submission = await createSubmissionRecord({
       id: subId,
-      ownerId: actor.id,
+      brandId: brand.id,
       campaignId,
       creatorId: creator.id,
       creatorHandle: creator.handle,
@@ -213,8 +218,8 @@ export async function POST(request: Request) {
         onScreenTexts: [caption],
         visualObservations: [
           videoMimeType
-            ? `Video ${videoMimeType} (${Math.round((fileSizeBytes ?? 0) / 1024)} KB) tersimpan di Supabase Storage`
-            : `Naskah & caption draf v${version} tersimpan di Supabase`,
+            ? `Video ${videoMimeType} (${Math.round((fileSizeBytes ?? 0) / 1024)} KB) tersimpan aman pada ruang kerja ${brand.name}`
+            : `Naskah & caption draf v${version} tersimpan pada ruang kerja ${brand.name}`,
         ],
         analysisEngine: "sandbox-deterministic",
         modelId: "pending-audit",

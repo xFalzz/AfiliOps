@@ -2,14 +2,19 @@ import { NextResponse } from "next/server";
 import { getKreatorPortalPayload } from "@/db/rbac-repository";
 import { handleApiError } from "@/lib/errors";
 import { serializePayoutBatch } from "@/lib/serialize";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireAuthenticatedActor } from "@/lib/supabase/server";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const { actor, supabase } = await requireAuthenticatedRole(["kreator", "developer"]);
+    const { actor, supabase } = await requireAuthenticatedActor();
+    const url = new URL(request.url);
+    const filterBrandId = url.searchParams.get("brandId")?.trim() || null;
+
     const payload = await getKreatorPortalPayload({
       userId: actor.id,
       creatorHandle: actor.creatorHandle,
+      filterBrandId,
+      isPlatformDeveloper: actor.isPlatformDeveloper,
     });
 
     const submissionsWithUrls = await Promise.all(
@@ -43,6 +48,11 @@ export async function GET() {
     return NextResponse.json(
       {
         profile: actor,
+        memberships: payload.memberships,
+        brandRates: payload.brandRates.map((r) => ({
+          ...r,
+          defaultBaseFeeIdr: r.defaultBaseFeeIdr.toString(),
+        })),
         creatorProfile: payload.creatorProfile
           ? {
               ...payload.creatorProfile,
@@ -50,6 +60,8 @@ export async function GET() {
             }
           : null,
         campaigns: payload.campaigns,
+        publicCampaigns: payload.publicCampaigns,
+        applications: payload.applications,
         submissions: submissionsWithUrls,
         batches: payload.batches.map(serializePayoutBatch),
         payoutSummary: {

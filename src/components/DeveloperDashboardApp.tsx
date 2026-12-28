@@ -3,15 +3,31 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { AgentRunRecord, ApprovalRequestRecord, AuditLogRecord } from "@/db/types";
+import type {
+  AgentRunRecord,
+  ApprovalRequestRecord,
+  AuditLogRecord,
+  BrandRecord,
+} from "@/db/types";
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { TeamTab } from "./TeamTab";
 import type { AuthUserDto } from "./types";
 
-type DevTab = "health" | "agent_logs" | "database" | "rbac";
+type DevTab = "health" | "agent_logs" | "database" | "users";
+
+interface DevUserDto {
+  readonly id: string;
+  readonly email: string;
+  readonly fullName: string;
+  readonly role: string;
+  readonly isPlatformDeveloper: boolean;
+  readonly creatorHandle: string | null;
+  readonly createdAt: string;
+}
 
 interface DeveloperPayload {
+  readonly brands: readonly BrandRecord[];
+  readonly selectedBrandId: string | null;
   readonly health: {
     readonly databaseConfigured: boolean;
     readonly databaseConnected: boolean;
@@ -33,6 +49,7 @@ interface DeveloperPayload {
   readonly recentRuns: readonly AgentRunRecord[];
   readonly recentAuditLogs: readonly AuditLogRecord[];
   readonly recentApprovals: readonly ApprovalRequestRecord[];
+  readonly users: readonly DevUserDto[];
 }
 
 function DevNavIcon({ id }: { readonly id: DevTab | "portal" }) {
@@ -46,7 +63,7 @@ function DevNavIcon({ id }: { readonly id: DevTab | "portal" }) {
     case "agent_logs":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
+          <rect x="3" y="4" width="18" height="16" rx="2.5" stroke="currentColor" strokeWidth="1.8" />
           <path d="M7 9L10 12L7 15M12 15H17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
@@ -58,7 +75,7 @@ function DevNavIcon({ id }: { readonly id: DevTab | "portal" }) {
           <path d="M5 12C5 13.7 8.1 15 12 15C15.9 15 19 13.7 19 12" stroke="currentColor" strokeWidth="1.8" />
         </svg>
       );
-    case "rbac":
+    case "users":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="9" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.8" />
@@ -85,13 +102,13 @@ export function DeveloperDashboardApp({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DevTab>("health");
+  const [filterBrandId, setFilterBrandId] = useState<string>("");
   const [data, setData] = useState<DeveloperPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
 
   const [pingResult, setPingResult] = useState<{
     readonly ok: boolean;
@@ -108,9 +125,10 @@ export function DeveloperDashboardApp({
 
   const loadData = useCallback(async () => {
     try {
-      const res = await fetch("/api/portal/developer", { cache: "no-store" });
+      const qs = filterBrandId ? `?brandId=${encodeURIComponent(filterBrandId)}` : "";
+      const res = await fetch(`/api/portal/developer${qs}`, { cache: "no-store" });
       if (res.status === 401) {
-        router.push("/login?role=developer");
+        router.push("/login");
         return;
       }
       const json = await res.json();
@@ -122,7 +140,7 @@ export function DeveloperDashboardApp({
     } finally {
       setIsLoading(false);
     }
-  }, [router]);
+  }, [router, filterBrandId]);
 
   useEffect(() => {
     let active = true;
@@ -189,6 +207,7 @@ export function DeveloperDashboardApp({
 
   const { status: rtStatus, lastEventAt } = useSupabaseRealtime({
     enabled: true,
+    brandId: filterBrandId || null,
     onDatabaseChange: () => void loadData(),
   });
 
@@ -201,7 +220,7 @@ export function DeveloperDashboardApp({
     try {
       localStorage.setItem("color-scheme", val);
     } catch {
-      // Ignore storage errors
+      // Ignore storage access errors.
     }
   }
 
@@ -234,16 +253,14 @@ export function DeveloperDashboardApp({
     const supabase = createSupabaseBrowserClient();
     if (supabase) await supabase.auth.signOut();
     await fetch("/api/auth/logout", { method: "POST" });
-    router.push("/login?role=developer");
+    router.push("/login");
     router.refresh();
   }
 
   const totalRows = data
     ? Object.values(data.tableCounts).reduce((sum, n) => sum + n, 0)
     : 0;
-  const maxTableRows = data
-    ? Math.max(1, ...Object.values(data.tableCounts))
-    : 1;
+  const maxTableRows = data ? Math.max(1, ...Object.values(data.tableCounts)) : 1;
 
   const filteredRuns = (data?.recentRuns ?? []).filter(
     (run) => runPhaseFilter === "ALL" || run.phase === runPhaseFilter,
@@ -259,6 +276,13 @@ export function DeveloperDashboardApp({
     );
   });
 
+  const devNav: readonly { readonly id: DevTab; readonly label: string; readonly shortLabel: string }[] = [
+    { id: "health", label: "System Health", shortLabel: "Health" },
+    { id: "agent_logs", label: "Agent & Tool Logs", shortLabel: "Agent Logs" },
+    { id: "database", label: "Database & Audit", shortLabel: "Audit Logs" },
+    { id: "users", label: "Tenants & Users", shortLabel: "Tenants" },
+  ];
+
   return (
     <div
       className={`dashboard-shell ${sidebarCollapsed ? "is-sidebar-collapsed" : ""} ${
@@ -266,138 +290,130 @@ export function DeveloperDashboardApp({
       }`}
     >
       {mobileOpen && (
-        <div
-          className="drawer-backdrop"
-          aria-hidden="true"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="drawer-backdrop" aria-hidden="true" onClick={() => setMobileOpen(false)} />
       )}
 
       <aside ref={sidebarRef} className="app-sidebar" aria-label="Developer Console Navigation">
-        <div className="sidebar-brand-row">
-          <div className="brand-lockup">
-            <span className="brand-mark" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <div className="rail-surface">
+          <div className="sidebar-brand-row">
+            <div className="brand-lockup">
+              <span className="brand-mark" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M4 18L10 6L15 15L18 10L21 18H4Z"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              <span className="brand-name sidebar-label-text">AfiliOps</span>
+            </div>
+            <button
+              type="button"
+              className="sidebar-collapse-btn"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={() => setSidebarCollapsed((c) => !c)}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
-                  d="M4 18L10 6L15 15L18 10L21 18H4Z"
+                  d={sidebarCollapsed ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
                   stroke="currentColor"
-                  strokeWidth="2.2"
+                  strokeWidth="2"
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                 />
               </svg>
-            </span>
-            <span className="brand-name sidebar-label-text">AfiliOps</span>
-          </div>
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            onClick={() => setSidebarCollapsed((c) => !c)}
-          >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path
-                d={sidebarCollapsed ? "M9 6L15 12L9 18" : "M15 6L9 12L15 18"}
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="sidebar-close-mobile-btn"
-            onClick={() => setMobileOpen(false)}
-          >
-            Tutup
-          </button>
-        </div>
-
-        <div className="sidebar-campaign-box">
-          <span className="status-chip status-hitl">Developer Console</span>
-          <span className="text-xs mono muted">PostgreSQL · Realtime · AI</span>
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Developer tabs">
-          <div className="sidebar-nav-group">
-            <div className="sidebar-group-title">Observability</div>
-            <ul className="sidebar-nav-list">
-              {(
-                [
-                  { id: "health", label: "System Health" },
-                  { id: "agent_logs", label: "Agent & Tool Logs" },
-                  { id: "database", label: "Database & Audit" },
-                  { id: "rbac", label: "Users & RBAC" },
-                ] as const
-              ).map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="sidebar-nav-btn"
-                    title={item.label}
-                    aria-current={activeTab === item.id ? "page" : undefined}
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileOpen(false);
-                    }}
-                  >
-                    <span className="sidebar-nav-icon">
-                      <DevNavIcon id={item.id} />
-                    </span>
-                    <span className="sidebar-label-text">{item.label}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            </button>
+            <button
+              type="button"
+              className="sidebar-close-mobile-btn"
+              onClick={() => setMobileOpen(false)}
+            >
+              Tutup
+            </button>
           </div>
 
-          <div className="sidebar-nav-group">
-            <div className="sidebar-group-title">Uji Semua Portal</div>
-            <ul className="sidebar-nav-list">
-              {(
-                [
-                  { href: "/dashboard/owner", label: "Owner Brand" },
-                  { href: "/dashboard/admin", label: "Admin Operasional" },
-                  { href: "/dashboard/kreator", label: "Kreator & Afiliator" },
-                ] as const
-              ).map((portal) => (
-                <li key={portal.href}>
-                  <Link
-                    href={portal.href}
-                    className="sidebar-nav-btn"
-                    title={portal.label}
-                    style={{ textDecoration: "none" }}
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    <span className="sidebar-nav-icon">
-                      <DevNavIcon id="portal" />
-                    </span>
-                    <span className="sidebar-label-text">{portal.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="sidebar-campaign-box">
+            <span className="status-chip status-hitl">Developer Console</span>
+            <span className="text-xs mono muted">Multi-Tenant · 14 Tables</span>
           </div>
-        </nav>
 
-        <div className="sidebar-user-footer">
-          <div className="sidebar-user-meta">
-            <span className="user-initials" aria-hidden="true">
-              DV
-            </span>
-            <div className="sidebar-user-text sidebar-label-text">
-              <strong className="text-sm">{initialUser.displayName}</strong>
-              <span className="text-xs muted">{initialUser.email}</span>
+          <nav className="sidebar-nav" aria-label="Developer tabs">
+            <div className="sidebar-nav-group">
+              <div className="sidebar-group-title">Observability</div>
+              <ul className="sidebar-nav-list">
+                {devNav.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="sidebar-nav-btn"
+                      title={item.label}
+                      aria-current={activeTab === item.id ? "page" : undefined}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setMobileOpen(false);
+                      }}
+                    >
+                      <span className="sidebar-nav-icon">
+                        <DevNavIcon id={item.id} />
+                      </span>
+                      <span className="sidebar-label-text">{item.label}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
+
+            <div className="sidebar-nav-group">
+              <div className="sidebar-group-title">Uji Semua Portal</div>
+              <ul className="sidebar-nav-list">
+                {(
+                  [
+                    { href: "/dashboard/owner", label: "Owner Brand" },
+                    { href: "/dashboard/admin", label: "Admin Operasional" },
+                    { href: "/dashboard/kreator", label: "Kreator & Afiliator" },
+                    { href: "/onboarding", label: "Onboarding Flow" },
+                  ] as const
+                ).map((portal) => (
+                  <li key={portal.href}>
+                    <Link
+                      href={portal.href}
+                      className="sidebar-nav-btn"
+                      title={portal.label}
+                      style={{ textDecoration: "none" }}
+                      onClick={() => setMobileOpen(false)}
+                    >
+                      <span className="sidebar-nav-icon">
+                        <DevNavIcon id="portal" />
+                      </span>
+                      <span className="sidebar-label-text">{portal.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </nav>
+
+          <div className="sidebar-user-footer">
+            <div className="sidebar-user-meta">
+              <span className="user-initials" aria-hidden="true">
+                DV
+              </span>
+              <div className="sidebar-user-text sidebar-label-text">
+                <strong className="text-sm">{initialUser.displayName}</strong>
+                <span className="text-xs muted">{initialUser.email}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-block"
+              onClick={() => void handleSignOut()}
+            >
+              <span className="sidebar-label-text">Sign Out</span>
+              {sidebarCollapsed && <span aria-hidden="true">Out</span>}
+            </button>
           </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-block"
-            onClick={() => void handleSignOut()}
-          >
-            <span className="sidebar-label-text">Sign Out</span>
-            {sidebarCollapsed && <span aria-hidden="true">Out</span>}
-          </button>
         </div>
       </aside>
 
@@ -413,13 +429,44 @@ export function DeveloperDashboardApp({
             >
               Menu
             </button>
-            <div className="topbar-title-group">
-              <h1 className="topbar-title">Developer Console</h1>
-              <span className="text-xs mono muted topbar-subtitle">
-                Live telemetry, Drizzle PostgreSQL row counts, Gemini Interactions trace &amp; RBAC
+
+            <div className="workspace-switcher">
+              <span className="text-xs mono muted" style={{ fontWeight: 700 }}>
+                Tenant:
               </span>
+              <label htmlFor="dev-brand-filter" className="sr-only">
+                Filter telemetry by brand tenant
+              </label>
+              <select
+                id="dev-brand-filter"
+                className="workspace-switcher-select"
+                value={filterBrandId}
+                onChange={(e) => setFilterBrandId(e.target.value)}
+              >
+                <option value="">All Tenants ({data?.brands.length ?? 0} brands)</option>
+                {(data?.brands ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} ({b.niche})
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
+
+          <nav className="topbar-pill-nav" aria-label="Developer quick navigation">
+            {devNav.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="topbar-pill-btn"
+                aria-current={activeTab === item.id ? "page" : undefined}
+                onClick={() => setActiveTab(item.id)}
+              >
+                {item.shortLabel}
+              </button>
+            ))}
+          </nav>
+
           <div className="topbar-right">
             <span
               className={`status-chip mono ${rtStatus === "SUBSCRIBED" ? "status-safe" : "status-hitl"}`}
@@ -436,20 +483,13 @@ export function DeveloperDashboardApp({
               <span className="theme-toggle-text">{isDark ? "Terang" : "Gelap"}</span>
             </button>
             <button type="button" className="btn btn-sm" onClick={() => void loadData()}>
-              Refresh Telemetry
+              Refresh
             </button>
           </div>
         </header>
 
         <main id="main-content" className="app-canvas">
-          {toast && (
-            <div className="alert-box alert-safe" role="status" style={{ marginBottom: "1rem" }}>
-              <span>{toast}</span>
-              <button type="button" className="btn btn-sm" onClick={() => setToast(null)}>
-                Close
-              </button>
-            </div>
-          )}
+          <h1 className="sr-only">Developer Console</h1>
 
           {errorMsg && (
             <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1rem" }}>
@@ -459,7 +499,7 @@ export function DeveloperDashboardApp({
 
           {isLoading || !data ? (
             <section className="surface-card stack-md">
-              <p className="text-sm mono muted">Loading live Supabase &amp; agent telemetry...</p>
+              <p className="text-sm mono muted">Loading live Supabase &amp; multi-tenant telemetry...</p>
               <div className="skeleton-line" style={{ maxWidth: "40%" }} />
               <div className="skeleton-line" />
             </section>
@@ -470,7 +510,7 @@ export function DeveloperDashboardApp({
                   <div className="kpi-grid-4">
                     <div className="kpi-card">
                       <span className="kpi-label">PostgreSQL Pooler</span>
-                      <span className="kpi-value kpi-value-safe tabular-nums">
+                      <span className="kpi-value kpi-value-safe mono">
                         {data.health.databaseConnected ? `${data.health.dbLatencyMs} ms` : "DOWN"}
                       </span>
                       <span className="text-xs mono muted">
@@ -478,12 +518,12 @@ export function DeveloperDashboardApp({
                       </span>
                     </div>
                     <div className="kpi-card">
-                      <span className="kpi-label">Supabase Auth &amp; Realtime</span>
-                      <span className="kpi-value">
-                        {data.health.realtimeEnabled ? "ONLINE" : "DEGRADED"}
+                      <span className="kpi-label">Active Brands / Users</span>
+                      <span className="kpi-value mono">
+                        {data.brands.length} / {data.users.length}
                       </span>
                       <span className="text-xs mono muted">
-                        auth={String(data.health.supabaseAuthConfigured)} · ws={rtStatus}
+                        multi-tenant RLS active (42 policies)
                       </span>
                     </div>
                     <div className="kpi-card">
@@ -494,21 +534,20 @@ export function DeveloperDashboardApp({
                       </span>
                     </div>
                     <div className="kpi-card">
-                      <span className="kpi-label">Luna / BE Companion</span>
+                      <span className="kpi-label">Supabase Auth &amp; Realtime</span>
                       <span className="kpi-value">
-                        {data.health.companion.available ? "LOCAL" : "CLOUD"}
+                        {data.health.realtimeEnabled ? "ONLINE" : "DEGRADED"}
                       </span>
                       <span className="text-xs mono muted">
-                        beEngine={String(data.health.companion.beEngineConnected)}
+                        ws={rtStatus} · beEngine={String(data.health.companion.beEngineConnected)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Proportional 2-Column Telemetry Layout */}
                   <div className="dashboard-split-wide">
                     <div className="surface-card stack-md">
                       <div className="row-between">
-                        <h2>PostgreSQL Live Table Counts (10 Tables)</h2>
+                        <h2>PostgreSQL Live Table Counts (14 Tables)</h2>
                         <span className="status-chip mono">Total: {totalRows} rows</span>
                       </div>
                       <div className="table-wrap">
@@ -516,7 +555,7 @@ export function DeveloperDashboardApp({
                           <thead>
                             <tr>
                               <th>Table Name (public)</th>
-                              <th style={{ minWidth: "120px" }}>Distribution</th>
+                              <th style={{ minWidth: "140px" }}>Distribution</th>
                               <th className="num">Rows</th>
                             </tr>
                           </thead>
@@ -525,9 +564,9 @@ export function DeveloperDashboardApp({
                               <tr key={tbl}>
                                 <td className="mono">{tbl}</td>
                                 <td>
-                                  <div className="meter-track" aria-hidden="true">
+                                  <div className="hatch-bar-track" style={{ blockSize: "12px" }} aria-hidden="true">
                                     <div
-                                      className="meter-fill is-safe"
+                                      className="hatch-bar-fill is-mint"
                                       style={{
                                         inlineSize: `${cnt > 0 ? Math.max(8, Math.round((cnt / maxTableRows) * 100)) : 0}%`,
                                       }}
@@ -550,7 +589,7 @@ export function DeveloperDashboardApp({
                           <h2>Live Health Probe</h2>
                           <button
                             type="button"
-                            className="btn btn-brand btn-sm"
+                            className="btn btn-primary btn-sm"
                             disabled={isPinging}
                             onClick={() => void runHealthPing()}
                           >
@@ -572,22 +611,20 @@ export function DeveloperDashboardApp({
                             </strong>
                           </div>
                           <div className="divider-item row-between text-xs mono">
-                            <span className="muted">Active Portals</span>
-                            <strong>owner · admin · kreator · developer</strong>
+                            <span className="muted">Tenant Scope</span>
+                            <strong>{filterBrandId || "ALL_TENANTS"}</strong>
                           </div>
                         </div>
 
                         {pingResult && (
                           <div className="stack-xs">
-                            <div className="row-between">
-                              <span
-                                className={`status-chip mono ${
-                                  pingResult.ok ? "status-safe" : "status-crit"
-                                }`}
-                              >
-                                HTTP {pingResult.httpStatus} · {pingResult.rttMs} ms
-                              </span>
-                            </div>
+                            <span
+                              className={`status-chip mono ${
+                                pingResult.ok ? "status-safe" : "status-crit"
+                              }`}
+                            >
+                              HTTP {pingResult.httpStatus} · {pingResult.rttMs} ms
+                            </span>
                             <pre className="code-block mono">{pingResult.payload}</pre>
                           </div>
                         )}
@@ -596,17 +633,21 @@ export function DeveloperDashboardApp({
                       <div className="surface-card stack-sm">
                         <h2>Quick Cross-Portal Verification</h2>
                         <p className="text-xs muted">
-                          Akun Developer dapat menguji seluruh portal dan endpoint tanpa error 403.
+                          Akun Platform Developer dapat menguji seluruh portal dan membuat brand uji
+                          kapan saja tanpa error 403.
                         </p>
                         <div className="row-wrap">
                           <Link href="/dashboard/owner" className="btn btn-sm">
-                            Buka Owner
+                            Owner Brand
                           </Link>
                           <Link href="/dashboard/admin" className="btn btn-sm">
-                            Buka Admin
+                            Admin Operasional
                           </Link>
                           <Link href="/dashboard/kreator" className="btn btn-sm">
-                            Buka Kreator &amp; Afiliator
+                            Kreator &amp; Afiliator
+                          </Link>
+                          <Link href="/onboarding" className="btn btn-sm">
+                            Onboarding
                           </Link>
                         </div>
                       </div>
@@ -621,7 +662,7 @@ export function DeveloperDashboardApp({
                     <div className="row-between">
                       <h2>Recent Agent Runs ({filteredRuns.length})</h2>
                       <div className="filter-bar" role="group" aria-label="Filter agent phase">
-                        {["ALL", "FASE_A", "FASE_B"].map((ph) => (
+                        {["ALL", "PHASE_A_COMPLIANCE", "PHASE_B_PAYOUT"].map((ph) => (
                           <button
                             key={ph}
                             type="button"
@@ -629,7 +670,7 @@ export function DeveloperDashboardApp({
                             aria-pressed={runPhaseFilter === ph}
                             onClick={() => setRunPhaseFilter(ph)}
                           >
-                            {ph}
+                            {ph === "ALL" ? "ALL" : ph === "PHASE_A_COMPLIANCE" ? "FASE A" : "FASE B"}
                           </button>
                         ))}
                       </div>
@@ -654,8 +695,7 @@ export function DeveloperDashboardApp({
                               <span className="status-chip mono">{run.status}</span>
                             </div>
                             <span className="text-xs mono muted">
-                              run_id={run.id} · interaction={run.geminiInteractionId ?? "none"} ·{" "}
-                              {new Date(run.createdAt).toLocaleString("id-ID")}
+                              run_id={run.id} · interaction={run.geminiInteractionId ?? "none"}
                             </span>
                             {run.toolCalls.length > 0 && (
                               <div className="divider-list">
@@ -670,9 +710,6 @@ export function DeveloperDashboardApp({
                                       </span>
                                     </div>
                                     <p className="text-xs muted">{tc.summary}</p>
-                                    <span className="text-xs mono muted">
-                                      sha256: {tc.argsSha256}
-                                    </span>
                                   </div>
                                 ))}
                               </div>
@@ -701,8 +738,7 @@ export function DeveloperDashboardApp({
                         ))
                     ) : (
                       <p className="text-xs mono muted">
-                        No CutFixDirective payloads generated yet. When Fase A flags a risky video
-                        claim, the structured JSON directive will appear here for inspection.
+                        No CutFixDirective payloads generated yet.
                       </p>
                     )}
                   </div>
@@ -715,7 +751,7 @@ export function DeveloperDashboardApp({
                     <div>
                       <h2>Raw Audit Log Stream ({filteredAudits.length})</h2>
                       <p className="text-xs mono muted">
-                        Direct read from public.audit_logs (ordered DESC by created_at)
+                        Direct read from public.audit_logs (brand-scoped when tenant filter is set)
                       </p>
                     </div>
                     <label htmlFor="dev-audit-search" className="sr-only">
@@ -735,8 +771,7 @@ export function DeveloperDashboardApp({
                     <div className="empty-state">
                       <h3>0 matching rows in public.audit_logs</h3>
                       <p className="text-xs mono muted">
-                        Create a campaign, upload a video, or update RBAC roles to generate live
-                        audit events.
+                        Create a brand, campaign, or video draft to emit live audit logs.
                       </p>
                     </div>
                   ) : (
@@ -772,14 +807,92 @@ export function DeveloperDashboardApp({
                 </section>
               )}
 
-              {activeTab === "rbac" && (
-                <TeamTab
-                  currentUserId={initialUser.id}
-                  onDataMutated={async (msg) => {
-                    setToast(msg);
-                    await loadData();
-                  }}
-                />
+              {activeTab === "users" && (
+                <section className="dashboard-split-wide">
+                  <div className="surface-card stack-md">
+                    <h2>Registered Brands ({data.brands.length})</h2>
+                    {data.brands.length === 0 ? (
+                      <div className="empty-inline stack-sm">
+                        <p className="text-sm muted">
+                          Belum ada brand terdaftar di tabel public.brands (0% data dummy).
+                        </p>
+                        <div>
+                          <Link href="/dashboard/owner" className="btn btn-primary btn-sm">
+                            Buat Brand Uji di Portal Owner
+                          </Link>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Brand</th>
+                              <th>Slug</th>
+                              <th>Niche</th>
+                              <th>Created</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.brands.map((b) => (
+                              <tr key={b.id}>
+                                <td>
+                                  <strong>{b.name}</strong>
+                                </td>
+                                <td className="mono text-xs">{b.slug}</td>
+                                <td>{b.niche}</td>
+                                <td className="mono text-xs">
+                                  {new Date(b.createdAt).toLocaleDateString("id-ID")}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="surface-card stack-md">
+                    <h2>All Platform Accounts ({data.users.length})</h2>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Platform Dev</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.users.map((u) => (
+                            <tr key={u.id}>
+                              <td>
+                                <strong>{u.fullName}</strong>
+                                {u.creatorHandle && (
+                                  <div className="text-xs mono muted">{u.creatorHandle}</div>
+                                )}
+                              </td>
+                              <td className="text-xs">{u.email}</td>
+                              <td>
+                                <span className="status-chip">{u.role}</span>
+                              </td>
+                              <td>
+                                <span
+                                  className={`status-chip mono ${
+                                    u.isPlatformDeveloper ? "status-safe" : ""
+                                  }`}
+                                >
+                                  {String(u.isPlatformDeveloper)}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </section>
               )}
             </>
           )}

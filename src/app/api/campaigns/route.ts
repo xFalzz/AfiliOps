@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createCampaignForOwner, listCampaignsForOwner } from "@/db/repository";
+import { createCampaignForBrand, listCampaignsForBrand } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { RULEBOOK_PRESETS } from "@/services/compliance/rulebooks";
 
 const createCampaignSchema = z.object({
@@ -12,19 +12,16 @@ const createCampaignSchema = z.object({
   rulebookPreset: z
     .enum(["skincare_anti_overclaim", "fnb_health", "fashion_local"])
     .default("skincare_anti_overclaim"),
+  isPublic: z.boolean().default(false),
 });
 
 export async function GET() {
   try {
-    const { actor } = await requireAuthenticatedRole([
-      "owner",
-      "admin",
-      "kreator",
-      "developer",
-    ]);
-    const campaigns = await listCampaignsForOwner(actor.id);
+    const { brand } = await requireBrandAccess(["owner", "admin", "kreator"]);
+    const campaigns = await listCampaignsForBrand(brand.id);
     return NextResponse.json(
       {
+        brand,
         campaigns,
         rulebooks: Object.values(RULEBOOK_PRESETS).map((r) => ({
           presetId: r.presetId,
@@ -44,13 +41,15 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     enforceRateLimit(request, "campaigns-write");
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { actor, brand } = await requireBrandAccess(["owner", "admin"]);
     const parsed = createCampaignSchema.parse(await request.json());
-    const campaign = await createCampaignForOwner({
+    const campaign = await createCampaignForBrand({
+      brandId: brand.id,
       ownerId: actor.id,
       name: parsed.name,
       niche: parsed.niche,
       rulebookPreset: parsed.rulebookPreset,
+      isPublic: parsed.isPublic,
       actorLabel: `${actor.displayName} (${actor.email})`,
     });
     return NextResponse.json({ campaign }, { status: 201 });

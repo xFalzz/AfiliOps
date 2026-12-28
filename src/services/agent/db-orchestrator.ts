@@ -6,19 +6,19 @@ import {
   commitApprovalReplanTransaction,
   createAgentRunRecord,
   executePersistentRollbackTransaction,
-  findOrCreateCreatorForOwner,
-  getApprovalForOwner,
-  getSubmissionForOwner,
+  findOrCreateCreatorForBrand,
+  getApprovalForBrand,
+  getSubmissionForBrand,
   insertToolCallRecord,
   listActiveExceptionsForCampaign,
   listApprovalsForCampaign,
   listAuditLogsForCampaign,
-  listCampaignsForOwner,
-  listCreatorsForOwner,
+  listCampaignsForBrand,
+  listCreatorsForBrand,
   listPayoutBatchesForCampaign,
   listSubmissionsForCampaign,
   replaceUnsettledBatchesForPeriod,
-  requireCampaignForOwner,
+  requireCampaignForBrand,
   updateAgentRunRecord,
   updatePayoutBatchState,
   updateSubmissionRecord,
@@ -58,13 +58,8 @@ import { assertHumanApprovalGranted } from "./hitl-interceptor";
 import type { AgentTraceStreamEvent } from "./orchestrator";
 import { hashToolArgs, isTier3Tool, TOOL_REGISTRY } from "./tool-registry";
 
-/**
- * 100% Realtime PostgreSQL-Backed Orchestrator.
- * Zero in-memory dummy store, zero fabricated fallback datasets.
- */
-
 export async function runDbFaseACompliance(params: {
-  readonly ownerId: string;
+  readonly brandId: string;
   readonly submissionId: string;
   readonly triggerSource?: string;
   readonly onEvent?: (evt: AgentTraceStreamEvent) => void;
@@ -75,15 +70,16 @@ export async function runDbFaseACompliance(params: {
   readonly approvalRequest: ApprovalRequestRecord | null;
   readonly cutFixDirective: CutFixDirective;
 }> {
-  const { ownerId, submissionId, onEvent, env } = params;
-  const submission = await getSubmissionForOwner(ownerId, submissionId);
+  const { brandId, submissionId, onEvent, env } = params;
+  const submission = await getSubmissionForBrand(brandId, submissionId);
   if (!submission) {
-    throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Submission '${submissionId}' tidak ditemukan.`);
+    throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Draf video '${submissionId}' tidak ditemukan pada brand aktif.`);
   }
-  const campaign = await requireCampaignForOwner(ownerId, submission.campaignId);
+  const campaign = await requireCampaignForBrand(brandId, submission.campaignId);
   const aiEnv = getAiEnv(env);
 
   const run = await createAgentRunRecord({
+    brandId,
     campaignId: campaign.id,
     submissionId: submission.id,
     creatorId: submission.creatorId,
@@ -125,17 +121,17 @@ export async function runDbFaseACompliance(params: {
       createdAt: new Date().toISOString(),
     };
     run.toolCalls.push(entry);
-    await insertToolCallRecord(entry);
+    await insertToolCallRecord(brandId, entry);
     onEvent?.({ event: "tool_call", data: { ...entry } });
     return entry;
   };
 
   const rulebook = getRulebookPreset(campaign.rulebookPreset);
-  const [activeExceptions, companion, allCampaignSubs, ownerCreators] = await Promise.all([
-    listActiveExceptionsForCampaign(ownerId, campaign.id),
+  const [activeExceptions, companion, allCampaignSubs, brandCreators] = await Promise.all([
+    listActiveExceptionsForCampaign(brandId, campaign.id),
     checkLocalEngineStatus(env),
-    listSubmissionsForCampaign(ownerId, campaign.id),
-    listCreatorsForOwner(ownerId),
+    listSubmissionsForCampaign(brandId, campaign.id),
+    listCreatorsForBrand(brandId),
   ]);
 
   const ctx: {
@@ -183,7 +179,7 @@ export async function runDbFaseACompliance(params: {
               ],
       };
       submission.inspectionArtifact = artifact;
-      await updateSubmissionRecord(submission.id, { inspectionArtifact: artifact });
+      await updateSubmissionRecord(brandId, submission.id, { inspectionArtifact: artifact });
 
       await recordTool(
         toolName,
@@ -207,7 +203,7 @@ export async function runDbFaseACompliance(params: {
         toolName,
         "AUTO_EXECUTED",
         { campaignId: campaign.id, preset: rulebook.presetId },
-        `Memuat preset '${rulebook.name}' (${rulebook.rules.length} aturan, ${rulebook.mandatoryChecks.length} cek wajib) dan ${activeExceptions.length} Brand Exception aktif.`,
+        `Memuat standar '${rulebook.name}' (${rulebook.rules.length} aturan, ${rulebook.mandatoryChecks.length} cek wajib) dan ${activeExceptions.length} pengecualian brand aktif.`,
         Math.max(8, Date.now() - t0),
       );
       return {
@@ -220,19 +216,19 @@ export async function runDbFaseACompliance(params: {
     }
 
     if (toolName === "get_creator_performance_history") {
-      const creator = ownerCreators.find((c) => c.id === submission.creatorId);
+      const creator = brandCreators.find((c) => c.id === submission.creatorId);
       const pastSubs = allCampaignSubs.filter((s) => s.creatorId === submission.creatorId);
       await recordTool(
         toolName,
         "AUTO_EXECUTED",
         { creatorId: submission.creatorId },
-        `Riwayat ${submission.creatorHandle}: ${pastSubs.length} draf tercatat, tier ${creator?.tier ?? "Micro"}.`,
+        `Riwayat ${submission.creatorHandle}: ${pastSubs.length} draf tercatat, kategori ${creator?.tier ?? "Kreator Mikro"}.`,
         Math.max(6, Date.now() - t0),
       );
       return {
         result: {
           handle: submission.creatorHandle,
-          tier: creator?.tier ?? "Micro",
+          tier: creator?.tier ?? "Kreator Mikro",
           totalSubmissions: pastSubs.length,
         },
       };
@@ -259,7 +255,7 @@ export async function runDbFaseACompliance(params: {
 
       submission.complianceScore = ctx.latestEvalResult.score;
       submission.violations = ctx.latestEvalResult.violations;
-      await updateSubmissionRecord(submission.id, {
+      await updateSubmissionRecord(brandId, submission.id, {
         complianceScore: ctx.latestEvalResult.score,
         violations: ctx.latestEvalResult.violations,
       });
@@ -317,7 +313,6 @@ export async function runDbFaseACompliance(params: {
     }
 
     if (toolName === "dispatch_revision_or_rejection") {
-      // Code-Enforced Tier 3 Hard HITL Policy Gate (deterministic, cannot be bypassed by LLM)
       if (!isTier3Tool(toolName)) {
         throw new ApiError(500, "POLICY_INVARIANT_ERROR", "Tier 3 policy gate invariant violated.");
       }
@@ -336,6 +331,7 @@ export async function runDbFaseACompliance(params: {
       const title = `Kirim permintaan revisi kepatuhan ke ${submission.creatorHandle}`;
 
       const { approval, isNew } = await upsertPendingApprovalRecord({
+        brandId,
         agentRunId: run.id,
         campaignId: campaign.id,
         submissionId: submission.id,
@@ -350,9 +346,9 @@ export async function runDbFaseACompliance(params: {
         riskSummary: `Risiko Tinggi: Relasi Kreator & Revisi Konten (Skor ${submission.complianceScore ?? 0}/100)`,
         evidenceSummary: firstV
           ? `Detik ${firstV.timestampLabel} (${firstV.ruleCode}): "${firstV.violationQuote}". Total ${submission.violations.length} temuan.`
-          : `Skor ${submission.complianceScore ?? 0}/100 di bawah ambang otonomi ${campaign.autonomyPolicy.minAutoApproveScore}.`,
+          : `Skor ${submission.complianceScore ?? 0}/100 di bawah batas lulus otomatis ${campaign.autonomyPolicy.minAutoApproveScore}.`,
         beforeLabel: "Potensi pelanggaran panduan / brief wajib",
-        afterLabel: "Konten aman sesuai Rulebook aktif",
+        afterLabel: "Konten aman sesuai aturan kampanye",
         draftMessage: proposedDraft,
         cutFixDirective: ctx.latestDirective,
         proposedArgs,
@@ -361,12 +357,13 @@ export async function runDbFaseACompliance(params: {
 
       if (isNew) {
         await appendAuditLogRecord({
+          brandId,
           campaignId: campaign.id,
           agentRunId: run.id,
           actorType: "POLICY_GATE",
           actorId: "hitl-policy-interceptor",
           eventType: "tool.intercepted_hitl",
-          summary: `Mencegat ${toolName} (TIER_3_HARD_GATE) untuk ${submission.creatorHandle}: ${title}`,
+          summary: `Menahan pengiriman revisi untuk ${submission.creatorHandle}: ${title}`,
           entityType: "approval_request",
           entityId: approval.id,
           reversible: false,
@@ -377,8 +374,8 @@ export async function runDbFaseACompliance(params: {
       submission.status = "WAITING_HUMAN_APPROVAL";
       run.status = "WAITING_HUMAN_APPROVAL";
       await Promise.all([
-        updateSubmissionRecord(submission.id, { status: "WAITING_HUMAN_APPROVAL" }),
-        updateAgentRunRecord(run.id, { status: "WAITING_HUMAN_APPROVAL" }),
+        updateSubmissionRecord(brandId, submission.id, { status: "WAITING_HUMAN_APPROVAL" }),
+        updateAgentRunRecord(brandId, run.id, { status: "WAITING_HUMAN_APPROVAL" }),
       ]);
 
       const reason = `Ditahan sementara sampai Anda menyetujui pengiriman revisi ke ${submission.creatorHandle}.`;
@@ -411,7 +408,6 @@ export async function runDbFaseACompliance(params: {
     return { result: { ok: true } };
   };
 
-  // Autonomous Gemini multi-turn tool calling loop
   const liveLoop = await runGeminiAutonomousComplianceLoop({
     submission,
     campaignId: campaign.id,
@@ -421,10 +417,9 @@ export async function runDbFaseACompliance(params: {
 
   if (liveLoop?.interactionId) {
     run.geminiInteractionId = liveLoop.interactionId;
-    await updateAgentRunRecord(run.id, { geminiInteractionId: liveLoop.interactionId });
+    await updateAgentRunRecord(brandId, run.id, { geminiInteractionId: liveLoop.interactionId });
   }
 
-  // Deterministic completion guarantee
   if (!run.toolCalls.some((t) => t.toolName === "inspect_creator_submission")) {
     await executeNamedTool("inspect_creator_submission", { submissionId: submission.id });
   }
@@ -450,9 +445,10 @@ export async function runDbFaseACompliance(params: {
     ).cutFixDirective;
 
     await Promise.all([
-      updateSubmissionRecord(submission.id, { status: "APPROVED_TO_PUBLISH" }),
-      updateAgentRunRecord(run.id, { status: "COMPLETED" }),
+      updateSubmissionRecord(brandId, submission.id, { status: "APPROVED_TO_PUBLISH" }),
+      updateAgentRunRecord(brandId, run.id, { status: "COMPLETED" }),
       appendAuditLogRecord({
+        brandId,
         campaignId: campaign.id,
         agentRunId: run.id,
         actorType: "AGENT_TIER_1",
@@ -477,7 +473,7 @@ export async function runDbFaseACompliance(params: {
     }
   }
 
-  await recomputeDbPayoutStatusesForPolicy(ownerId, campaign.id);
+  await recomputeDbPayoutStatusesForPolicy(brandId, campaign.id);
 
   onEvent?.({
     event: "run_completed",
@@ -499,7 +495,8 @@ export async function runDbFaseACompliance(params: {
 }
 
 export async function runDbFaseBReconciliation(params: {
-  readonly ownerId: string;
+  readonly brandId: string;
+  readonly actorUserId: string;
   readonly campaignId: string;
   readonly csvText: string;
   readonly period: string;
@@ -511,8 +508,8 @@ export async function runDbFaseBReconciliation(params: {
   readonly duplicateCount: number;
   readonly totalPreventedLeakageIdr: bigint;
 }> {
-  const { ownerId, campaignId, csvText, period } = params;
-  const campaign = await requireCampaignForOwner(ownerId, campaignId);
+  const { brandId, actorUserId, campaignId, csvText, period } = params;
+  const campaign = await requireCampaignForBrand(brandId, campaignId);
 
   let cleaned;
   try {
@@ -534,6 +531,7 @@ export async function runDbFaseBReconciliation(params: {
   }
 
   const run = await createAgentRunRecord({
+    brandId,
     campaignId: campaign.id,
     submissionId: null,
     creatorId: null,
@@ -564,9 +562,9 @@ export async function runDbFaseBReconciliation(params: {
     createdAt: new Date().toISOString(),
   };
   run.toolCalls.push(csvToolEntry);
-  await insertToolCallRecord(csvToolEntry);
+  await insertToolCallRecord(brandId, csvToolEntry);
 
-  const campaignSubs = await listSubmissionsForCampaign(ownerId, campaignId);
+  const campaignSubs = await listSubmissionsForCampaign(brandId, campaignId);
   const createdBatches: PayoutBatchRecord[] = [];
   const pendingHitlInputs: Array<{
     readonly batch: PayoutBatchRecord;
@@ -575,8 +573,9 @@ export async function runDbFaseBReconciliation(params: {
   }> = [];
 
   for (const handle of cleaned.uniqueCreators) {
-    const creator = await findOrCreateCreatorForOwner({
-      ownerId,
+    const creator = await findOrCreateCreatorForBrand({
+      brandId,
+      ownerId: actorUserId,
       handle,
       defaultBaseFeeIdr: 0n,
       defaultCommissionBps: 1000,
@@ -614,6 +613,7 @@ export async function runDbFaseBReconciliation(params: {
 
     const batch: PayoutBatchRecord = {
       id: randomUUID(),
+      brandId,
       campaignId,
       creatorId: creator.id,
       creatorHandle: creator.handle,
@@ -648,6 +648,7 @@ export async function runDbFaseBReconciliation(params: {
   }
 
   await replaceUnsettledBatchesForPeriod({
+    brandId,
     campaignId,
     period,
     batches: createdBatches,
@@ -657,8 +658,8 @@ export async function runDbFaseBReconciliation(params: {
     const { batch, latestSubId, isAnomaly } = item;
     const toolName: ToolName = isAnomaly ? "flag_creator_high_risk" : "release_payout_settlement";
     const title = isAnomaly
-      ? `Tahan escrow ${formatIdr(batch.netPayoutIdr)} milik ${batch.creatorHandle}`
-      : `Rilis payout ${formatIdr(batch.netPayoutIdr)} untuk ${batch.creatorHandle}`;
+      ? `Tahan sementara ${formatIdr(batch.netPayoutIdr)} milik ${batch.creatorHandle}`
+      : `Cairkan komisi ${formatIdr(batch.netPayoutIdr)} untuk ${batch.creatorHandle}`;
     const proposedArgs = {
       payoutBatchId: batch.id,
       idempotencyKey: batch.idempotencyKey,
@@ -666,6 +667,7 @@ export async function runDbFaseBReconciliation(params: {
     };
 
     const { approval, isNew } = await upsertPendingApprovalRecord({
+      brandId,
       agentRunId: run.id,
       campaignId,
       submissionId: latestSubId,
@@ -678,18 +680,18 @@ export async function runDbFaseBReconciliation(params: {
       idempotencyKey: batch.idempotencyKey,
       title,
       riskSummary: isAnomaly
-        ? `Risiko Kritis: ${batch.anomalies.map((a) => a.code).join(", ")}`
-        : `Nominal Melebihi Ambang Otonomi (${formatIdr(campaign.autonomyPolicy.maxAutoQueuePayoutIdr)})`,
+        ? `Perlu Verifikasi: ${batch.anomalies.map((a) => a.code).join(", ")}`
+        : `Nominal Melebihi Batas Cair Otomatis (${formatIdr(campaign.autonomyPolicy.maxAutoQueuePayoutIdr)})`,
       evidenceSummary: isAnomaly
         ? batch.anomalies.map((a) => a.message).join(" ")
-        : `${batch.orderStats.validCompletedCount} order valid, ${batch.orderStats.returnedCount} retur dipotong deterministik.`,
-      beforeLabel: `Potensi klaim kotor: ${formatIdr(batch.netPayoutIdr + batch.preventedLeakageIdr)}`,
+        : `${batch.orderStats.validCompletedCount} pesanan valid, ${batch.orderStats.returnedCount} retur sudah dipotong otomatis.`,
+      beforeLabel: `Potensi tagihan kotor: ${formatIdr(batch.netPayoutIdr + batch.preventedLeakageIdr)}`,
       afterLabel: isAnomaly
-        ? `Ditahan aman di escrow: ${formatIdr(batch.netPayoutIdr)}`
-        : `Net bersih terverifikasi: ${formatIdr(batch.netPayoutIdr)}`,
+        ? `Ditahan aman sementara: ${formatIdr(batch.netPayoutIdr)}`
+        : `Komisi bersih terverifikasi: ${formatIdr(batch.netPayoutIdr)}`,
       draftMessage: isAnomaly
-        ? `Halo ${batch.creatorHandle}, pencairan periode ${period} ditahan sementara di escrow untuk verifikasi (${batch.anomalies[0]?.message ?? "anomali terdeteksi"}).`
-        : `Slip komisi ${campaign.name} untuk ${batch.creatorHandle}: Net bersih ${formatIdr(batch.netPayoutIdr)} (${batch.orderStats.validCompletedCount} order valid).`,
+        ? `Halo ${batch.creatorHandle}, pencairan periode ${period} ditahan sementara untuk verifikasi (${batch.anomalies[0]?.message ?? "anomali terdeteksi"}).`
+        : `Slip komisi ${campaign.name} untuk ${batch.creatorHandle}: Komisi bersih ${formatIdr(batch.netPayoutIdr)} (${batch.orderStats.validCompletedCount} pesanan valid).`,
       cutFixDirective: null,
       proposedArgs,
       proposedArgsSha256: hashToolArgs(proposedArgs),
@@ -697,12 +699,13 @@ export async function runDbFaseBReconciliation(params: {
 
     if (isNew) {
       await appendAuditLogRecord({
+        brandId,
         campaignId,
         agentRunId: run.id,
         actorType: "POLICY_GATE",
         actorId: "hitl-policy-interceptor",
         eventType: "tool.intercepted_hitl",
-        summary: `Mencegat ${toolName} (${approval.gateType}) untuk ${batch.creatorHandle}: ${title}`,
+        summary: `Menahan proses komisi untuk ${batch.creatorHandle}: ${title}`,
         entityType: "approval_request",
         entityId: approval.id,
         reversible: false,
@@ -711,7 +714,7 @@ export async function runDbFaseBReconciliation(params: {
   }
 
   run.status = pendingHitlInputs.length > 0 ? "WAITING_HUMAN_APPROVAL" : "COMPLETED";
-  await updateAgentRunRecord(run.id, { status: run.status });
+  await updateAgentRunRecord(brandId, run.id, { status: run.status });
 
   const totalPreventedLeakageIdr = createdBatches.reduce(
     (sum, b) => sum + b.preventedLeakageIdr + (b.status === "HELD_ANOMALY" ? b.netPayoutIdr : 0n),
@@ -719,12 +722,13 @@ export async function runDbFaseBReconciliation(params: {
   );
 
   await appendAuditLogRecord({
+    brandId,
     campaignId,
     agentRunId: run.id,
     actorType: "AGENT_TIER_1",
     actorId: "fase-b-payout-engine",
     eventType: "payout.reconciled",
-    summary: `Rekonsiliasi periode ${period}: ${createdBatches.length} kreator diproses, total proteksi kebocoran ${formatIdr(totalPreventedLeakageIdr)}.`,
+    summary: `Rekonsiliasi periode ${period}: ${createdBatches.length} kreator diproses, dana terselamatkan ${formatIdr(totalPreventedLeakageIdr)}.`,
     entityType: "campaign",
     entityId: campaignId,
     reversible: false,
@@ -741,14 +745,14 @@ export async function runDbFaseBReconciliation(params: {
 }
 
 export async function recomputeDbPayoutStatusesForPolicy(
-  ownerId: string,
+  brandId: string,
   campaignId: string,
 ): Promise<PayoutBatchRecord[]> {
-  const campaign = await requireCampaignForOwner(ownerId, campaignId);
+  const campaign = await requireCampaignForBrand(brandId, campaignId);
   const policy = campaign.autonomyPolicy;
   const [batches, subs] = await Promise.all([
-    listPayoutBatchesForCampaign(ownerId, campaignId),
-    listSubmissionsForCampaign(ownerId, campaignId),
+    listPayoutBatchesForCampaign(brandId, campaignId),
+    listSubmissionsForCampaign(brandId, campaignId),
   ]);
 
   const updated: PayoutBatchRecord[] = [];
@@ -774,14 +778,14 @@ export async function recomputeDbPayoutStatusesForPolicy(
       newAnomalies.push({
         code: "UNAPPROVED_PHASE_A",
         severity: "CRITICAL",
-        message: "Konten draf video Fase A belum berstatus disetujui sehingga pencairan ditahan.",
+        message: "Draf video promosi belum disetujui sehingga pencairan ditahan sementara.",
       });
     }
     if (batch.orderStats.returnRatePct > policy.maxReturnRatePct) {
       newAnomalies.push({
         code: "RETURN_SPIKE",
         severity: "CRITICAL",
-        message: `Tingkat retur ${batch.orderStats.returnRatePct}% melampaui ambang kebijakan ${policy.maxReturnRatePct}%.`,
+        message: `Tingkat retur ${batch.orderStats.returnRatePct}% melampaui batas maksimal ${policy.maxReturnRatePct}%.`,
       });
     }
 
@@ -797,7 +801,7 @@ export async function recomputeDbPayoutStatusesForPolicy(
     batch.anomalies = newAnomalies;
     batch.status = nextStatus;
 
-    await updatePayoutBatchState(batch.id, {
+    await updatePayoutBatchState(brandId, batch.id, {
       phaseACleared,
       anomalies: newAnomalies,
       status: nextStatus,
@@ -809,7 +813,7 @@ export async function recomputeDbPayoutStatusesForPolicy(
 }
 
 export async function processDbApprovalDecision(params: {
-  readonly ownerId: string;
+  readonly brandId: string;
   readonly approvalId: string;
   readonly actorLabel: string;
   readonly decision: "APPROVE" | "OVERRIDE_ADD_EXCEPTION" | "REJECT_WITH_FEEDBACK";
@@ -823,7 +827,7 @@ export async function processDbApprovalDecision(params: {
   readonly replanSummary?: string;
   readonly addedException?: BrandExceptionRecord;
 }> {
-  const approval = await getApprovalForOwner(params.ownerId, params.approvalId);
+  const approval = await getApprovalForBrand(params.brandId, params.approvalId);
   assertHumanApprovalGranted(approval ?? undefined);
   const target = approval!;
   const draftMessage =
@@ -837,12 +841,12 @@ export async function processDbApprovalDecision(params: {
       throw new ApiError(
         422,
         "FEEDBACK_REQUIRED",
-        "Arahan koreksi minimal 5 karakter wajib diisi untuk memicu Agent Re-Planning.",
+        "Arahan koreksi minimal 5 karakter wajib diisi agar sistem dapat menyusun ulang pesan.",
       );
     }
 
     const sub = target.submissionId
-      ? await getSubmissionForOwner(params.ownerId, target.submissionId)
+      ? await getSubmissionForBrand(params.brandId, target.submissionId)
       : null;
     const nextIteration = target.iteration + 1;
     const replan = await replanRevisionWithFeedback({
@@ -857,6 +861,7 @@ export async function processDbApprovalDecision(params: {
     });
 
     const committed = await commitApprovalReplanTransaction({
+      brandId: params.brandId,
       approvalId: target.id,
       campaignId: target.campaignId,
       agentRunId: target.agentRunId,
@@ -877,15 +882,15 @@ export async function processDbApprovalDecision(params: {
 
   if (params.decision === "APPROVE") {
     return commitApprovalApproveTransaction({
+      brandId: params.brandId,
       approval: target,
       actorLabel: params.actorLabel,
       draftMessage,
     });
   }
 
-  // OVERRIDE_ADD_EXCEPTION
   const sub = target.submissionId
-    ? await getSubmissionForOwner(params.ownerId, target.submissionId)
+    ? await getSubmissionForBrand(params.brandId, target.submissionId)
     : null;
   const derivedPattern =
     params.exceptionPattern?.trim() ||
@@ -894,9 +899,10 @@ export async function processDbApprovalDecision(params: {
   const derivedRuleCode = sub?.violations[0]?.ruleCode || "ANY";
   const rationale =
     params.feedback?.trim() ||
-    `Di-override aman oleh ${params.actorLabel} dari kartu HITL ${target.title}.`;
+    `Diloloskan oleh ${params.actorLabel} dari antrean persetujuan ${target.title}.`;
 
   const result = await commitApprovalOverrideTransaction({
+    brandId: params.brandId,
     approval: target,
     actorLabel: params.actorLabel,
     draftMessage,
@@ -906,28 +912,28 @@ export async function processDbApprovalDecision(params: {
   });
 
   if (target.type === "CONTENT") {
-    await recomputeDbPayoutStatusesForPolicy(params.ownerId, target.campaignId);
+    await recomputeDbPayoutStatusesForPolicy(params.brandId, target.campaignId);
   }
 
   return result;
 }
 
 export async function rollbackDbAuditAction(params: {
-  readonly ownerId: string;
+  readonly brandId: string;
   readonly targetId: string;
   readonly actorLabel: string;
 }): Promise<{ readonly rolledBack: boolean; readonly auditId: string }> {
   const res = await executePersistentRollbackTransaction(params);
-  await recomputeDbPayoutStatusesForPolicy(params.ownerId, res.campaignId);
+  await recomputeDbPayoutStatusesForPolicy(params.brandId, res.campaignId);
   return { rolledBack: res.rolledBack, auditId: res.auditId };
 }
 
 export async function buildDbDashboardAiSummary(params: {
-  readonly ownerId: string;
+  readonly brandId: string;
   readonly campaignId: string | null;
   readonly env?: EnvSource;
 }): Promise<AiDashboardSummary | null> {
-  const allCampaigns = await listCampaignsForOwner(params.ownerId);
+  const allCampaigns = await listCampaignsForBrand(params.brandId);
   const campaign = params.campaignId
     ? allCampaigns.find((c) => c.id === params.campaignId) ?? allCampaigns[0] ?? null
     : allCampaigns[0] ?? null;
@@ -936,13 +942,13 @@ export async function buildDbDashboardAiSummary(params: {
     return null;
   }
 
-  const [subs, batches, approvalRes, activeExceptions, logs, ownerCreators] = await Promise.all([
-    listSubmissionsForCampaign(params.ownerId, campaign.id),
-    listPayoutBatchesForCampaign(params.ownerId, campaign.id),
-    listApprovalsForCampaign(params.ownerId, campaign.id, "WAITING_HUMAN_APPROVAL"),
-    listActiveExceptionsForCampaign(params.ownerId, campaign.id),
-    listAuditLogsForCampaign(params.ownerId, campaign.id),
-    listCreatorsForOwner(params.ownerId),
+  const [subs, batches, approvalRes, activeExceptions, logs, brandCreators] = await Promise.all([
+    listSubmissionsForCampaign(params.brandId, campaign.id),
+    listPayoutBatchesForCampaign(params.brandId, campaign.id),
+    listApprovalsForCampaign(params.brandId, campaign.id, "WAITING_HUMAN_APPROVAL"),
+    listActiveExceptionsForCampaign(params.brandId, campaign.id),
+    listAuditLogsForCampaign(params.brandId, campaign.id),
+    listCreatorsForBrand(params.brandId),
   ]);
 
   const scored = subs.filter((s) => typeof s.complianceScore === "number");
@@ -962,7 +968,7 @@ export async function buildDbDashboardAiSummary(params: {
     0n,
   );
 
-  const creatorBreakdown: AiDashboardSummary["creatorBreakdown"] = ownerCreators.map((creator) => {
+  const creatorBreakdown: AiDashboardSummary["creatorBreakdown"] = brandCreators.map((creator) => {
     const latestSub = subs
       .filter((s) => s.creatorId === creator.id)
       .sort((a, b) => b.version - a.version)[0];
@@ -990,13 +996,12 @@ export async function buildDbDashboardAiSummary(params: {
     auditLogEntriesCount: logs.length,
   };
 
-  // If the campaign has zero activity yet, return an honest empty-data summary
   if (subs.length === 0 && batches.length === 0) {
     return {
       generatedAt: new Date().toISOString(),
       analysisEngine: "sandbox-deterministic",
       modelId: "siap-digunakan",
-      executiveHeadline: `Kampanye ${campaign.name} siap digunakan. Mulai dengan mengunggah draf video kreator atau laporan penjualan agar analisis berjalan otomatis.`,
+      executiveHeadline: `Kampanye ${campaign.name} siap dijalankan. Unggah draf video kreator atau laporan penjualan CSV agar pemeriksaan dan hitung komisi berjalan otomatis.`,
       overallHealthStatus: "HEALTHY",
       metrics,
       topRisks: [],

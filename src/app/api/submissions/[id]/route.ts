@@ -1,22 +1,18 @@
 import { NextResponse } from "next/server";
-import { getLatestRunForSubmission, getSubmissionForOwner } from "@/db/repository";
+import { getLatestRunForSubmission, getSubmissionForBrand } from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    const { actor, supabase } = await requireAuthenticatedRole([
-      "owner",
-      "admin",
-      "developer",
-    ]);
+    const { brand, supabase } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
-    const submission = await getSubmissionForOwner(actor.id, id);
+    const submission = await getSubmissionForBrand(brand.id, id);
     if (!submission) {
-      throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Submission '${id}' tidak ditemukan.`);
+      throw new ApiError(404, "SUBMISSION_NOT_FOUND", `Draf video '${id}' tidak ditemukan pada brand aktif.`);
     }
 
     let videoSignedUrl: string | null = null;
@@ -27,7 +23,7 @@ export async function GET(
       videoSignedUrl = data?.signedUrl ?? null;
     }
 
-    const latestRun = await getLatestRunForSubmission(actor.id, id);
+    const latestRun = await getLatestRunForSubmission(brand.id, id);
 
     return NextResponse.json(
       {

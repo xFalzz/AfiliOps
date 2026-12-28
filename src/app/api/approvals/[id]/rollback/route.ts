@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { rollbackDbAuditAction } from "@/services/agent/db-orchestrator";
 
 export async function POST(
@@ -10,11 +10,11 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "approval-rollback");
-    const { actor } = await requireAuthenticatedRole(["owner", "developer"]);
+    const { actor, brand } = await requireBrandAccess(["owner"]);
     const { id } = await context.params;
 
     const result = await rollbackDbAuditAction({
-      ownerId: actor.id,
+      brandId: brand.id,
       targetId: id,
       actorLabel: `${actor.displayName} (${actor.email})`,
     });

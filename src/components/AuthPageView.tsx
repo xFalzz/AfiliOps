@@ -2,309 +2,329 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { APP_ROLES, ROLE_META, type AppRole } from "@/lib/roles";
+import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient, getPublicSupabaseConfig } from "@/lib/supabase/client";
 
 interface AuthPageViewProps {
   readonly mode: "login" | "register";
-  readonly initialRole?: AppRole;
   readonly initialError?: string | null;
 }
 
-const ROLE_HIGHLIGHTS: Record<AppRole, readonly { readonly title: string; readonly desc: string }[]> = {
-  owner: [
-    {
-      title: "Ringkasan Bisnis & Penghematan",
-      desc: "Pantau kesehatan kampanye, skor kepatuhan video, dan total komisi yang diselamatkan dari salah bayar.",
-    },
-    {
-      title: "Persetujuan Pencairan & Aturan Brand",
-      desc: "Setujui pencairan komisi besar, atur batas otomatis, dan kelola daftar pengecualian kalimat brand.",
-    },
-    {
-      title: "Manajemen Peran Tim",
-      desc: "Kelola akses akun Admin, Kreator & Afiliator, dan Developer serta batalkan aksi kapan saja.",
-    },
-  ],
-  admin: [
-    {
-      title: "Pemeriksaan Video Harian",
-      desc: "Periksa draf video kreator terhadap aturan produk dan siapkan panduan revisi per detik.",
-    },
-    {
-      title: "Kelola Daftar Kreator",
-      desc: "Daftarkan kreator baru, atur platform utama, fee tetap, dan persentase komisi mereka.",
-    },
-    {
-      title: "Unggah Laporan Penjualan",
-      desc: "Proses laporan pesanan marketplace untuk memisahkan pesanan selesai, batal, dan retur.",
-    },
-  ],
-  kreator: [
-    {
-      title: "Unggah Video & Terima Revisi",
-      desc: "Kirim draf video sebelum tayang, lihat skor kepatuhan, dan terima panduan perbaikan per detik.",
-    },
-    {
-      title: "Pantau Komisi Bersih Anda",
-      desc: "Cek pesanan selesai, tingkat pengembalian, serta estimasi komisi bersih pribadi Anda secara langsung.",
-    },
-    {
-      title: "Unduh Slip Komisi & Brief Promo",
-      desc: "Akses brief kampanye aktif dan unduh rekap slip perhitungan komisi resmi tiap periode.",
-    },
-  ],
-  developer: [
-    {
-      title: "System & Database Health",
-      desc: "Pantau koneksi PostgreSQL, latensi query, status autentikasi, dan saluran Realtime WebSocket.",
-    },
-    {
-      title: "Agent Runs & Tool Call Trace",
-      desc: "Inspeksi log eksekusi agen AI, urutan pemanggilan tool, durasi eksekusi, dan payload JSON.",
-    },
-    {
-      title: "Table Metrics & Role Audit",
-      desc: "Cek jumlah baris seluruh tabel database, daftar pengguna per role, dan log aktivitas sistem.",
-    },
-  ],
-};
+type RegisterIntent = "business" | "creator";
+type BusinessFlow = "create_brand" | "join_invite";
 
-export function AuthPageView({ mode, initialRole, initialError }: AuthPageViewProps) {
+const NICHE_OPTIONS = [
+  { value: "skincare", label: "Skincare & Kecantikan" },
+  { value: "fnb", label: "Makanan & Minuman Sehat" },
+  { value: "fashion", label: "Fashion & Aksesoris Lokal" },
+  { value: "kesehatan", label: "Kesehatan & Herbal" },
+  { value: "lainnya", label: "Produk UMKM Lainnya" },
+] as const;
+
+export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
   const router = useRouter();
   const supaCfg = getPublicSupabaseConfig();
 
-  const [selectedRole, setSelectedRole] = useState<AppRole>(
-    initialRole ?? (mode === "register" ? "kreator" : "owner"),
-  );
-  const [fullName, setFullName] = useState("");
-  const [creatorHandle, setCreatorHandle] = useState("");
+  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [registerIntent, setRegisterIntent] = useState<RegisterIntent>("business");
+  const [businessFlow, setBusinessFlow] = useState<BusinessFlow>("create_brand");
+  const [fullName, setFullName] = useState("");
+  const [brandName, setBrandName] = useState("");
+  const [brandNiche, setBrandNiche] = useState("skincare");
+  const [inviteCode, setInviteCode] = useState("");
+  const [creatorHandle, setCreatorHandle] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError ?? null);
-  const [suggestedRole, setSuggestedRole] = useState<AppRole | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  const roleMeta = ROLE_META[selectedRole];
-  const highlights = ROLE_HIGHLIGHTS[selectedRole];
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "dark" || saved === "light") {
+        const t = window.setTimeout(() => setTheme(saved), 0);
+        return () => window.clearTimeout(t);
+      }
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const t = window.setTimeout(() => setTheme(prefersDark ? "dark" : "light"), 0);
+      return () => window.clearTimeout(t);
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("color-scheme", next);
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.setAttribute("content", next);
+    } catch {
+      // Ignore storage access errors in private browsing.
+    }
+  };
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    setSuggestedRole(null);
     setInfoMsg(null);
 
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) {
-      setErrorMsg("Layanan masuk sedang tidak tersedia sementara. Silakan coba lagi sebentar.");
+    if (!supaCfg.isConfigured) {
+      setErrorMsg("Layanan autentikasi belum terhubung. Hubungi administrator sistem Anda.");
       return;
     }
 
-    setIsSubmitting(true);
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setErrorMsg("Koneksi autentikasi belum siap. Muat ulang halaman lalu coba lagi.");
+      return;
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !password) {
+      setErrorMsg("Masukkan alamat email dan kata sandi Anda terlebih dahulu.");
+      return;
+    }
+
+    if (mode === "register") {
+      if (fullName.trim().length < 2) {
+        setErrorMsg("Isi nama lengkap Anda minimal 2 karakter.");
+        return;
+      }
+      if (password.length < 6) {
+        setErrorMsg("Kata sandi minimal 6 karakter.");
+        return;
+      }
+      if (registerIntent === "business" && businessFlow === "create_brand" && brandName.trim().length < 2) {
+        setErrorMsg("Masukkan nama brand UMKM Anda minimal 2 karakter.");
+        return;
+      }
+      if (registerIntent === "business" && businessFlow === "join_invite" && inviteCode.trim().length < 4) {
+        setErrorMsg("Masukkan kode undangan brand yang Anda terima dari Owner Brand.");
+        return;
+      }
+      if (registerIntent === "creator" && creatorHandle.trim().length < 2) {
+        setErrorMsg("Masukkan akun media sosial (@handle) kreator Anda.");
+        return;
+      }
+    }
+
+    setSubmitting(true);
     try {
-      if (mode === "register") {
-        if (password.length < 8) {
-          setErrorMsg("Kata sandi minimal 8 karakter.");
-          return;
-        }
-        if (roleMeta.needsCreatorHandle && creatorHandle.trim().length < 2) {
-          setErrorMsg("Masukkan nama akun media sosial Anda (contoh: @namaakun).");
-          return;
-        }
-
-        const normalizedHandle = creatorHandle.trim()
-          ? creatorHandle.trim().startsWith("@")
-            ? creatorHandle.trim().toLowerCase()
-            : `@${creatorHandle.trim().toLowerCase()}`
-          : null;
-
-        const { data, error } = await supabase.auth.signUp({
-          email: email.trim(),
-          password,
-          options: {
-            data: {
-              full_name: fullName.trim() || email.trim().split("@")[0],
-              role: selectedRole,
-              creator_handle: normalizedHandle,
-            },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-        if (error) {
-          setErrorMsg(error.message);
-          return;
-        }
-        if (data.session) {
-          const verifyRes = await fetch("/api/auth/verify-role", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ expectedRole: selectedRole }),
-          });
-          const verifyJson = await verifyRes.json();
-          if (verifyRes.ok && verifyJson.redirectTo) {
-            router.push(verifyJson.redirectTo);
-            router.refresh();
-            return;
-          }
-        }
-        setInfoMsg(
-          `Akun ${roleMeta.label} berhasil dibuat. Periksa kotak masuk email Anda untuk tautan konfirmasi, lalu masuk melalui portal ${roleMeta.label}.`,
-        );
-      } else {
+      if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
         if (error) {
           setErrorMsg(
-            error.message === "Invalid login credentials"
-              ? "Email atau kata sandi belum cocok. Periksa kembali atau daftar akun terlebih dahulu."
+            error.message.includes("Invalid login credentials")
+              ? "Email atau kata sandi belum cocok. Periksa kembali lalu coba masuk lagi."
               : error.message,
           );
           return;
         }
 
-        // Strict server-side role session check
-        const verifyRes = await fetch("/api/auth/verify-role", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ expectedRole: selectedRole }),
-        });
-        const verifyJson = await verifyRes.json();
-
-        if (!verifyRes.ok) {
-          await supabase.auth.signOut();
-          setErrorMsg(verifyJson.message || "Peran akun tidak cocok dengan portal masuk ini.");
-          if (verifyJson.actualRole && APP_ROLES.includes(verifyJson.actualRole)) {
-            setSuggestedRole(verifyJson.actualRole as AppRole);
-          }
+        const smartRes = await fetch("/api/auth/smart-login", { method: "POST" });
+        const smartJson = await smartRes.json();
+        if (!smartRes.ok) {
+          setErrorMsg(smartJson.message || "Gagal mengenali ruang kerja akun Anda.");
           return;
         }
 
-        router.push(verifyJson.redirectTo || roleMeta.dashboardPath);
+        router.push(smartJson.redirectTo || "/dashboard");
         router.refresh();
+        return;
       }
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : "Gagal terhubung ke server. Periksa koneksi internet Anda.",
-      );
+
+      const normalizedHandle = creatorHandle.trim()
+        ? creatorHandle.trim().startsWith("@")
+          ? creatorHandle.trim().toLowerCase()
+          : `@${creatorHandle.trim().toLowerCase()}`
+        : null;
+
+      const initialProfileRole =
+        registerIntent === "business" && businessFlow === "create_brand" ? "owner" : "kreator";
+
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          data: {
+            full_name: fullName.trim(),
+            role: initialProfileRole,
+            creator_handle: normalizedHandle,
+          },
+        },
+      });
+
+      if (error) {
+        setErrorMsg(
+          error.message.toLowerCase().includes("already registered")
+            ? "Email ini sudah terdaftar. Silakan masuk melalui tab Masuk."
+            : error.message,
+        );
+        return;
+      }
+
+      if (!data.session) {
+        setInfoMsg(
+          "Akun berhasil dibuat. Periksa kotak masuk email Anda untuk konfirmasi, lalu masuk kembali agar kami arahkan langsung ke ruang kerja Anda.",
+        );
+        return;
+      }
+
+      const onboardingPayload =
+        registerIntent === "business" && businessFlow === "create_brand"
+          ? {
+              mode: "create_brand",
+              fullName: fullName.trim(),
+              brandName: brandName.trim(),
+              niche: brandNiche,
+            }
+          : registerIntent === "business" && businessFlow === "join_invite"
+            ? {
+                mode: "join_with_invite",
+                fullName: fullName.trim(),
+                inviteCode: inviteCode.trim(),
+                creatorHandle: normalizedHandle,
+              }
+            : {
+                mode: "register_kreator",
+                fullName: fullName.trim(),
+                creatorHandle: normalizedHandle ?? `@${cleanEmail.split("@")[0]}`,
+                inviteCode: inviteCode.trim() || null,
+              };
+
+      const onboardRes = await fetch("/api/auth/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(onboardingPayload),
+      });
+      const onboardJson = await onboardRes.json();
+
+      if (!onboardRes.ok) {
+        setErrorMsg(
+          onboardJson.message ||
+            "Akun sudah dibuat, tetapi penyiapan ruang kerja gagal. Anda bisa melanjutkannya setelah masuk.",
+        );
+        return;
+      }
+
+      router.push(onboardJson.redirectTo || "/dashboard");
+      router.refresh();
+    } catch {
+      setErrorMsg("Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.");
     } finally {
-      setIsSubmitting(false);
+      setSubmitting(false);
     }
   }
 
   return (
     <div className="auth-shell">
-      <aside className="auth-aside" aria-label={`Informasi ${roleMeta.loginTitle}`}>
+      <aside className="auth-aside" aria-label="Ringkasan alur kerja AfiliOps">
+        <div className="row-between">
+          <div className="brand-lockup">
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
+              </svg>
+            </span>
+            <span className="brand-name">AfiliOps</span>
+            <span className="brand-tag">Multi-Brand</span>
+          </div>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={theme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+            <span className="theme-toggle-text">{theme === "dark" ? "Terang" : "Gelap"}</span>
+          </button>
+        </div>
+
         <div className="stack-lg">
-          <div className="row-between">
-            <div className="brand-lockup">
-              <span className="brand-mark" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M4 18L10 6L15 15L18 10L21 18H4Z"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span className="brand-name">AfiliOps</span>
-            </div>
-            <span className="status-chip status-safe">{roleMeta.label}</span>
-          </div>
-
           <div className="stack-sm">
-            <h1>{roleMeta.loginTitle}</h1>
-            <p className="muted">{roleMeta.loginDescription}</p>
+            <h1 className="hero-editorial">
+              Kelola afiliasi brand Anda,{" "}
+              <span className="serif-accent">tanpa salah bayar.</span>
+            </h1>
+            <p className="muted" style={{ maxWidth: "48ch" }}>
+              Satu akun cukup untuk masuk. Sistem mengenali brand, peran tim, dan ruang kerja
+              Anda secara otomatis tanpa perlu memilih portal secara manual.
+            </p>
           </div>
 
-          <dl className="auth-pillars">
-            {highlights.map((item) => (
-              <div key={item.title} className="auth-pillar">
-                <dt>{item.title}</dt>
-                <dd>{item.desc}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="auth-showcase-grid">
+            <article className="auth-bento-tile is-mint">
+              <span className="auth-bento-step">01 / PRA-TAYANG</span>
+              <strong>Periksa Draf Video & Naskah</strong>
+              <p className="text-sm">
+                Tandai kalimat klaim berlebihan dan brief wajib per detik sebelum video dipublikasikan.
+              </p>
+            </article>
+
+            <article className="auth-bento-tile">
+              <span className="auth-bento-step">02 / MULTI-BRAND</span>
+              <strong>Ruang Kerja Terpisah per Brand</strong>
+              <p className="text-sm muted">
+                Data tiap brand terisolasi penuh. Kreator bisa bergabung ke banyak brand lewat kode undangan atau kampanye publik.
+              </p>
+            </article>
+
+            <article className="auth-bento-tile is-obsidian">
+              <span className="auth-bento-step">03 / PERSETUJUAN & KOMISI BERSIH</span>
+              <strong>Keputusan Akhir Tetap di Tangan Manusia</strong>
+              <p className="text-sm" style={{ opacity: 0.85 }}>
+                Revisi kreator dan pencairan komisi melewati antrean persetujuan Owner atau Admin, lengkap dengan potongan otomatis untuk pesanan batal atau retur.
+              </p>
+            </article>
+          </div>
         </div>
 
         <p className="text-xs muted">
-          Setiap peran memiliki sesi masuk dan ruang kerja terpisah sesuai kewenangannya.
+          AfiliOps untuk operasional afiliasi UMKM Indonesia: transparan untuk brand, jelas untuk kreator.
         </p>
       </aside>
 
       <main id="main-content" className="auth-main">
-        <div className="auth-card auth-card-wide stack-md">
-          <div className="stack-sm">
-            <h2>
-              {mode === "login"
-                ? `Masuk sebagai ${roleMeta.label}`
-                : `Daftar Akun ${roleMeta.label}`}
-            </h2>
+        <div className={`auth-card stack-md ${mode === "register" ? "auth-card-wide" : ""}`}>
+          <nav className="auth-mode-tabs" aria-label="Pilih mode masuk atau daftar">
+            <Link
+              href="/login"
+              className={`auth-mode-tab ${mode === "login" ? "is-active" : ""}`}
+              aria-current={mode === "login" ? "page" : undefined}
+            >
+              Masuk
+            </Link>
+            <Link
+              href="/register"
+              className={`auth-mode-tab ${mode === "register" ? "is-active" : ""}`}
+              aria-current={mode === "register" ? "page" : undefined}
+            >
+              Daftar Baru
+            </Link>
+          </nav>
+
+          <div className="stack-xs">
+            <h2>{mode === "login" ? "Selamat datang kembali" : "Mulai ruang kerja Anda"}</h2>
             <p className="text-sm muted">
-              Pilih peran Anda terlebih dahulu. Sesi masuk hanya berlaku untuk portal peran yang
-              sesuai dengan akun Anda.
+              {mode === "login"
+                ? "Masukkan email dan kata sandi. Kami arahkan langsung ke dashboard peran & brand Anda."
+                : "Pilih tujuan penggunaan Anda. Peran akun akan diatur otomatis sesuai brand atau undangan."}
             </p>
           </div>
 
-          {/* 5-Role Selector Tabs */}
-          <div className="role-selector-grid" role="radiogroup" aria-label="Pilih peran akun">
-            {APP_ROLES.map((roleId) => {
-              const meta = ROLE_META[roleId];
-              const isSelected = selectedRole === roleId;
-              return (
-                <button
-                  key={roleId}
-                  type="button"
-                  role="radio"
-                  aria-checked={isSelected}
-                  className={`role-pill ${isSelected ? "is-selected" : ""}`}
-                  onClick={() => {
-                    setSelectedRole(roleId);
-                    setErrorMsg(null);
-                    setSuggestedRole(null);
-                  }}
-                >
-                  <span className="role-pill-name">{meta.shortLabel}</span>
-                  <span className="role-pill-hint">{meta.accentHint}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {!supaCfg.isConfigured && (
-            <div className="alert-box alert-error" role="alert">
-              <span>
-                Layanan masuk sedang dalam penyiapan. Muat ulang halaman ini setelah pengaturan
-                selesai.
-              </span>
-            </div>
-          )}
-
           {errorMsg && (
             <div className="alert-box alert-error" role="alert">
-              <div className="stack-xs">
-                <span>{errorMsg}</span>
-                {suggestedRole && (
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={() => {
-                      setSelectedRole(suggestedRole);
-                      setErrorMsg(null);
-                      setSuggestedRole(null);
-                    }}
-                  >
-                    Pindah ke Portal {ROLE_META[suggestedRole].label}
-                  </button>
-                )}
-              </div>
+              <span>{errorMsg}</span>
             </div>
           )}
 
@@ -314,52 +334,178 @@ export function AuthPageView({ mode, initialRole, initialError }: AuthPageViewPr
             </div>
           )}
 
-          <form className="stack-md" onSubmit={handleSubmit}>
+          <form className="stack-md" onSubmit={handleSubmit} noValidate>
             {mode === "register" && (
-              <div className="field-group">
-                <label htmlFor="auth-fullname" className="field-label">
-                  Nama Lengkap {selectedRole === "owner" ? "atau Nama Brand" : ""}
-                </label>
-                <input
-                  id="auth-fullname"
-                  type="text"
-                  className="input"
-                  autoComplete="name"
-                  placeholder="Nama lengkap Anda"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                />
-              </div>
-            )}
+              <>
+                <div className="stack-xs">
+                  <span className="field-label">Anda mendaftar sebagai</span>
+                  <div className="intent-card-grid" role="radiogroup" aria-label="Pilih tujuan pendaftaran">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={registerIntent === "business"}
+                      className={`intent-card ${registerIntent === "business" ? "is-selected" : ""}`}
+                      onClick={() => setRegisterIntent("business")}
+                    >
+                      <span className="intent-card-title">Kelola Brand / Tim Bisnis</span>
+                      <span className="intent-card-desc">
+                        Buat ruang kerja brand baru atau gabung sebagai Admin tim.
+                      </span>
+                    </button>
 
-            {mode === "register" && roleMeta.needsCreatorHandle && (
-              <div className="field-group">
-                <label htmlFor="auth-handle" className="field-label">
-                  Akun Media Sosial / Affiliate Handle
-                </label>
-                <input
-                  id="auth-handle"
-                  type="text"
-                  className="input"
-                  placeholder="@namaakun"
-                  value={creatorHandle}
-                  onChange={(e) => setCreatorHandle(e.target.value)}
-                  required
-                />
-              </div>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={registerIntent === "creator"}
+                      className={`intent-card ${registerIntent === "creator" ? "is-selected" : ""}`}
+                      onClick={() => setRegisterIntent("creator")}
+                    >
+                      <span className="intent-card-title">Kreator & Afiliator</span>
+                      <span className="intent-card-desc">
+                        Unggah video, lamar kampanye publik, dan pantau komisi Anda.
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                {registerIntent === "business" && (
+                  <div className="stack-sm">
+                    <div className="tab-segmented" role="group" aria-label="Cara bergabung tim brand">
+                      <button
+                        type="button"
+                        className="tab-segmented-btn"
+                        aria-pressed={businessFlow === "create_brand"}
+                        onClick={() => setBusinessFlow("create_brand")}
+                      >
+                        Buat Brand Baru
+                      </button>
+                      <button
+                        type="button"
+                        className="tab-segmented-btn"
+                        aria-pressed={businessFlow === "join_invite"}
+                        onClick={() => setBusinessFlow("join_invite")}
+                      >
+                        Punya Kode Undangan Tim
+                      </button>
+                    </div>
+
+                    {businessFlow === "create_brand" ? (
+                      <div className="form-grid-2">
+                        <div className="field-group">
+                          <label htmlFor="auth-brand-name" className="field-label">
+                            Nama Brand Anda
+                          </label>
+                          <input
+                            id="auth-brand-name"
+                            type="text"
+                            className="input"
+                            placeholder="Contoh: GlowSkin Nusantara"
+                            value={brandName}
+                            onChange={(e) => setBrandName(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="field-group">
+                          <label htmlFor="auth-brand-niche" className="field-label">
+                            Kategori Produk
+                          </label>
+                          <select
+                            id="auth-brand-niche"
+                            className="select"
+                            value={brandNiche}
+                            onChange={(e) => setBrandNiche(e.target.value)}
+                          >
+                            {NICHE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="field-group">
+                        <label htmlFor="auth-team-code" className="field-label">
+                          Kode Undangan Brand
+                        </label>
+                        <input
+                          id="auth-team-code"
+                          type="text"
+                          className="input mono"
+                          placeholder="Contoh: GLOW-ADM-9F2A1B"
+                          value={inviteCode}
+                          onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                          required
+                        />
+                        <span className="text-xs muted">
+                          Peran Admin atau Kreator ditentukan otomatis dari kode undangan yang dikirim Owner Brand.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="field-group">
+                  <label htmlFor="auth-full-name" className="field-label">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    id="auth-full-name"
+                    type="text"
+                    autoComplete="name"
+                    className="input"
+                    placeholder="Nama lengkap Anda"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {registerIntent === "creator" && (
+                  <div className="form-grid-2">
+                    <div className="field-group">
+                      <label htmlFor="auth-handle" className="field-label">
+                        Akun Media Sosial (@handle)
+                      </label>
+                      <input
+                        id="auth-handle"
+                        type="text"
+                        className="input mono"
+                        placeholder="@akunanda"
+                        value={creatorHandle}
+                        onChange={(e) => setCreatorHandle(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="field-group">
+                      <label htmlFor="auth-creator-invite" className="field-label">
+                        Kode Undangan Brand (opsional)
+                      </label>
+                      <input
+                        id="auth-creator-invite"
+                        type="text"
+                        className="input mono"
+                        placeholder="Kosongkan jika belum ada"
+                        value={inviteCode}
+                        onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
 
             <div className="field-group">
               <label htmlFor="auth-email" className="field-label">
-                Email
+                Alamat Email
               </label>
               <input
                 id="auth-email"
                 type="email"
-                className="input"
+                inputMode="email"
                 autoComplete="email"
-                placeholder="nama@email.com"
+                className="input"
+                placeholder="email@perusahaan.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -367,57 +513,58 @@ export function AuthPageView({ mode, initialRole, initialError }: AuthPageViewPr
             </div>
 
             <div className="field-group">
-              <div className="row-between">
-                <label htmlFor="auth-password" className="field-label">
-                  Kata Sandi
-                </label>
+              <label htmlFor="auth-password" className="field-label">
+                Kata Sandi
+              </label>
+              <div className="password-field-wrap">
+                <input
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
+                  className="input"
+                  placeholder={mode === "login" ? "Masukkan kata sandi Anda" : "Minimal 6 karakter"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
                 <button
                   type="button"
-                  className="btn-link text-xs"
-                  onClick={() => setShowPassword((v) => !v)}
+                  className="password-toggle-btn"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                 >
-                  {showPassword ? "Sembunyikan" : "Tampilkan"}
+                  {showPassword ? "Tutup" : "Lihat"}
                 </button>
               </div>
-              <input
-                id="auth-password"
-                type={showPassword ? "text" : "password"}
-                className="input"
-                autoComplete={mode === "login" ? "current-password" : "new-password"}
-                placeholder={mode === "register" ? "Minimal 8 karakter" : "Masukkan kata sandi"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                minLength={mode === "register" ? 8 : 1}
-                required
-              />
             </div>
 
             <button
               type="submit"
-              className="btn btn-brand btn-block"
-              disabled={isSubmitting || !supaCfg.isConfigured}
+              className="btn btn-primary btn-block"
+              disabled={submitting}
             >
-              {isSubmitting
+              {submitting
                 ? mode === "login"
-                  ? `Memverifikasi sesi ${roleMeta.shortLabel}...`
-                  : `Mendaftarkan akun ${roleMeta.shortLabel}...`
+                  ? "Mengenali ruang kerja Anda..."
+                  : "Menyiapkan akun & ruang kerja..."
                 : mode === "login"
-                  ? `Masuk sebagai ${roleMeta.label}`
-                  : `Buat Akun ${roleMeta.label}`}
+                  ? "Masuk ke Ruang Kerja"
+                  : registerIntent === "business" && businessFlow === "create_brand"
+                    ? "Buat Brand & Mulai"
+                    : "Daftar & Masuk Sekarang"}
             </button>
           </form>
 
           <div className="auth-switch text-sm muted">
             {mode === "login" ? (
-              <>
-                Belum punya akun {roleMeta.label}?{" "}
-                <Link href={`/register?role=${selectedRole}`}>Daftar di sini</Link>
-              </>
+              <span>
+                Belum punya akun?{" "}
+                <Link href="/register">Daftar brand atau kreator baru</Link>
+              </span>
             ) : (
-              <>
-                Sudah punya akun?{" "}
-                <Link href={`/login?role=${selectedRole}`}>Masuk di sini</Link>
-              </>
+              <span>
+                Sudah punya akun? <Link href="/login">Masuk di sini</Link>
+              </span>
             )}
           </div>
         </div>

@@ -5,8 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export type RealtimeStatus = "SUBSCRIBED" | "CONNECTING" | "DISCONNECTED" | "UNCONFIGURED";
 
-const WATCHED_TABLES = [
-  "user_profiles",
+const BRAND_SCOPED_TABLES = [
   "campaigns",
   "creators",
   "submissions",
@@ -15,10 +14,16 @@ const WATCHED_TABLES = [
   "brand_exceptions",
   "payout_batches",
   "audit_logs",
+  "brand_memberships",
+  "brand_invites",
+  "campaign_applications",
 ] as const;
+
+const GLOBAL_TABLES = ["user_profiles", "brands"] as const;
 
 export function useSupabaseRealtime(params: {
   readonly enabled: boolean;
+  readonly brandId?: string | null;
   readonly onDatabaseChange: () => void;
 }): {
   readonly status: RealtimeStatus;
@@ -52,8 +57,33 @@ export function useSupabaseRealtime(params: {
       }, 280);
     };
 
-    const channel = supabase.channel("afiliops-postgres-realtime");
-    for (const table of WATCHED_TABLES) {
+    const channelName = params.brandId
+      ? `afiliops-brand-${params.brandId}`
+      : "afiliops-postgres-realtime";
+    const channel = supabase.channel(channelName);
+
+    for (const table of BRAND_SCOPED_TABLES) {
+      if (params.brandId) {
+        channel.on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table,
+            filter: `brand_id=eq.${params.brandId}`,
+          },
+          scheduleRefresh,
+        );
+      } else {
+        channel.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table },
+          scheduleRefresh,
+        );
+      }
+    }
+
+    for (const table of GLOBAL_TABLES) {
       channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table },
@@ -77,7 +107,7 @@ export function useSupabaseRealtime(params: {
       }
       void supabase.removeChannel(channel);
     };
-  }, [params.enabled]);
+  }, [params.enabled, params.brandId]);
 
   return { status, lastEventAt };
 }

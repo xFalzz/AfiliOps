@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { DeveloperDashboardApp } from "@/components/DeveloperDashboardApp";
-import { getDashboardPathForRole } from "@/lib/roles";
 import { getAuthenticatedActor } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +7,10 @@ export const dynamic = "force-dynamic";
 export default async function DeveloperDashboardPage() {
   const { actor } = await getAuthenticatedActor();
   if (!actor) {
-    redirect("/login?role=developer");
+    redirect("/login");
   }
-  if (actor.role !== "developer") {
-    redirect(getDashboardPathForRole(actor.role));
+  if (!actor.isPlatformDeveloper) {
+    redirect(actor.recommendedRedirect);
   }
   return <DeveloperDashboardApp initialUser={actor} />;
 }

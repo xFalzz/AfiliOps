@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { runDbFaseACompliance } from "@/services/agent/db-orchestrator";
 
 export async function POST(
@@ -10,7 +10,7 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "submission-audit");
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { brand } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
     const url = new URL(request.url);
     const wantsStream =
@@ -28,7 +28,7 @@ export async function POST(
           };
           try {
             const outcome = await runDbFaseACompliance({
-              ownerId: actor.id,
+              brandId: brand.id,
               submissionId: id,
               triggerSource: "sse_live_audit",
               onEvent: (evt) => send(evt.event, evt.data),
@@ -41,7 +41,7 @@ export async function POST(
             });
           } catch (err) {
             send("error", {
-              message: err instanceof Error ? err.message : "Audit streaming gagal.",
+              message: err instanceof Error ? err.message : "Pemeriksaan video gagal dijalankan.",
             });
           } finally {
             controller.close();
@@ -59,7 +59,7 @@ export async function POST(
     }
 
     const outcome = await runDbFaseACompliance({
-      ownerId: actor.id,
+      brandId: brand.id,
       submissionId: id,
       triggerSource: "api_audit",
     });

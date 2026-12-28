@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ApiError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit, MAX_CSV_BYTES } from "@/lib/security";
 import { serializePayoutBatch } from "@/lib/serialize";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { runDbFaseBReconciliation } from "@/services/agent/db-orchestrator";
 
 const jsonReconcileSchema = z.object({
@@ -17,7 +17,7 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "reconcile");
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { actor, brand } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
     const contentType = request.headers.get("content-type") ?? "";
 
@@ -53,7 +53,8 @@ export async function POST(
     }
 
     const result = await runDbFaseBReconciliation({
-      ownerId: actor.id,
+      brandId: brand.id,
+      actorUserId: actor.id,
       campaignId: id,
       csvText,
       period,

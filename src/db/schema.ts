@@ -12,12 +12,6 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
-/**
- * 9 Core Relational Tables for AfiliOps (Supabase PostgreSQL 17 + Drizzle ORM).
- * Aligned with multi-tenant Supabase Auth (owner_id), Supabase Realtime,
- * persistent transactional rollback (payload_before), and Zero-LLM-Arithmetic BIGINT IDR rules.
- */
-
 export const userProfiles = pgTable(
   "user_profiles",
   {
@@ -26,32 +20,123 @@ export const userProfiles = pgTable(
     fullName: varchar("full_name", { length: 120 }).notNull(),
     role: varchar("role", { length: 24 }).default("kreator").notNull(),
     creatorHandle: varchar("creator_handle", { length: 80 }),
+    isPlatformDeveloper: boolean("is_platform_developer").default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [index("user_profiles_role_idx").on(table.role)],
 );
 
+export const brands = pgTable(
+  "brands",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    name: varchar("name", { length: 160 }).notNull(),
+    slug: varchar("slug", { length: 120 }).notNull().unique(),
+    niche: varchar("niche", { length: 64 }).default("skincare").notNull(),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("brands_created_by_idx").on(table.createdBy, table.createdAt)],
+);
+
+export const brandMemberships = pgTable(
+  "brand_memberships",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: uuid("user_id").notNull(),
+    role: varchar("role", { length: 24 }).notNull(),
+    status: varchar("status", { length: 24 }).default("active").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("brand_memberships_brand_id_user_id_key").on(table.brandId, table.userId),
+    index("brand_memberships_user_status_idx").on(table.userId, table.status),
+    index("brand_memberships_brand_role_status_idx").on(table.brandId, table.role, table.status),
+  ],
+);
+
+export const brandInvites = pgTable(
+  "brand_invites",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    code: varchar("code", { length: 32 }).notNull().unique(),
+    targetRole: varchar("target_role", { length: 24 }).notNull(),
+    isActive: boolean("is_active").default(true).notNull(),
+    maxUses: integer("max_uses"),
+    usedCount: integer("used_count").default(0).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdBy: uuid("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("brand_invites_brand_role_active_idx").on(table.brandId, table.targetRole, table.isActive),
+  ],
+);
+
 export const campaigns = pgTable(
   "campaigns",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
     ownerId: uuid("owner_id"),
-    slug: varchar("slug", { length: 120 }).notNull().unique(),
+    slug: varchar("slug", { length: 120 }).notNull(),
     name: varchar("name", { length: 180 }).notNull(),
     niche: varchar("niche", { length: 64 }).notNull(),
+    isPublic: boolean("is_public").default(false).notNull(),
     rulebookPreset: varchar("rulebook_preset", { length: 64 }).notNull(),
     rulebookConfig: jsonb("rulebook_config").notNull(),
     autonomyPolicy: jsonb("autonomy_policy").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("campaigns_owner_created_idx").on(table.ownerId, table.createdAt)],
+  (table) => [
+    uniqueIndex("campaigns_brand_slug_uidx").on(table.brandId, table.slug),
+    index("campaigns_brand_created_idx").on(table.brandId, table.createdAt),
+    index("campaigns_owner_created_idx").on(table.ownerId, table.createdAt),
+  ],
+);
+
+export const campaignApplications = pgTable(
+  "campaign_applications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: uuid("user_id").notNull(),
+    creatorHandle: varchar("creator_handle", { length: 80 }).notNull(),
+    pitchNote: text("pitch_note").default("").notNull(),
+    status: varchar("status", { length: 24 }).default("PENDING").notNull(),
+    reviewedBy: uuid("reviewed_by"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("campaign_applications_campaign_id_user_id_key").on(table.campaignId, table.userId),
+    index("campaign_applications_brand_status_idx").on(table.brandId, table.status, table.createdAt),
+    index("campaign_applications_user_created_idx").on(table.userId, table.createdAt),
+  ],
 );
 
 export const creators = pgTable(
   "creators",
   {
     id: uuid("id").defaultRandom().primaryKey(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
     ownerId: uuid("owner_id"),
     userId: uuid("user_id"),
     handle: varchar("handle", { length: 80 }).notNull(),
@@ -64,6 +149,8 @@ export const creators = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index("creators_brand_created_idx").on(table.brandId, table.createdAt),
+    index("creators_user_brand_idx").on(table.userId, table.brandId),
     index("creators_owner_created_idx").on(table.ownerId, table.createdAt),
     index("creators_user_id_idx").on(table.userId),
   ],
@@ -73,8 +160,15 @@ export const submissions = pgTable(
   "submissions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
-    creatorId: uuid("creator_id").references(() => creators.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
+    creatorId: uuid("creator_id")
+      .references(() => creators.id, { onDelete: "cascade" })
+      .notNull(),
     parentSubmissionId: uuid("parent_submission_id"),
     version: integer("version").default(1).notNull(),
     sourceEngine: varchar("source_engine", { length: 32 }).default("direct_upload").notNull(),
@@ -91,6 +185,8 @@ export const submissions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index("submissions_brand_campaign_created_idx").on(table.brandId, table.campaignId, table.createdAt),
+    index("submissions_brand_creator_idx").on(table.brandId, table.creatorId),
     index("submissions_campaign_created_idx").on(table.campaignId, table.createdAt),
     index("submissions_creator_idx").on(table.creatorId),
   ],
@@ -100,7 +196,12 @@ export const agentRuns = pgTable(
   "agent_runs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
     submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "set null" }),
     creatorId: uuid("creator_id").references(() => creators.id, { onDelete: "set null" }),
     phase: varchar("phase", { length: 32 }).notNull(),
@@ -114,6 +215,7 @@ export const agentRuns = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index("agent_runs_brand_campaign_created_idx").on(table.brandId, table.campaignId, table.createdAt),
     index("agent_runs_campaign_created_idx").on(table.campaignId, table.createdAt),
     index("agent_runs_submission_created_idx").on(table.submissionId, table.createdAt),
   ],
@@ -123,7 +225,12 @@ export const toolCallLogs = pgTable(
   "tool_call_logs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    agentRunId: uuid("agent_run_id").references(() => agentRuns.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    agentRunId: uuid("agent_run_id")
+      .references(() => agentRuns.id, { onDelete: "cascade" })
+      .notNull(),
     sequenceNo: integer("sequence_no").notNull(),
     toolName: varchar("tool_name", { length: 80 }).notNull(),
     tier: varchar("tier", { length: 16 }).notNull(),
@@ -136,15 +243,25 @@ export const toolCallLogs = pgTable(
     latencyMs: integer("latency_ms").default(0).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("tool_call_logs_run_seq_idx").on(table.agentRunId, table.sequenceNo)],
+  (table) => [
+    index("tool_call_logs_brand_run_seq_idx").on(table.brandId, table.agentRunId, table.sequenceNo),
+    index("tool_call_logs_run_seq_idx").on(table.agentRunId, table.sequenceNo),
+  ],
 );
 
 export const payoutBatches = pgTable(
   "payout_batches",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
-    creatorId: uuid("creator_id").references(() => creators.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
+    creatorId: uuid("creator_id")
+      .references(() => creators.id, { onDelete: "cascade" })
+      .notNull(),
     period: varchar("period", { length: 32 }).notNull(),
     idempotencyKey: varchar("idempotency_key", { length: 120 }).notNull().unique(),
     baseFeeIdr: bigint("base_fee_idr", { mode: "bigint" }).notNull(),
@@ -168,6 +285,7 @@ export const payoutBatches = pgTable(
       table.creatorId,
       table.period,
     ),
+    index("payout_batches_brand_campaign_period_idx").on(table.brandId, table.campaignId, table.period),
     index("payout_batches_campaign_period_idx").on(table.campaignId, table.period),
   ],
 );
@@ -176,8 +294,15 @@ export const approvalRequests = pgTable(
   "approval_requests",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    agentRunId: uuid("agent_run_id").references(() => agentRuns.id, { onDelete: "cascade" }).notNull(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    agentRunId: uuid("agent_run_id")
+      .references(() => agentRuns.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
     submissionId: uuid("submission_id").references(() => submissions.id, { onDelete: "set null" }),
     creatorId: uuid("creator_id").references(() => creators.id, { onDelete: "set null" }),
     payoutBatchId: uuid("payout_batch_id").references(() => payoutBatches.id, { onDelete: "set null" }),
@@ -201,6 +326,12 @@ export const approvalRequests = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index("approval_requests_brand_campaign_status_idx").on(
+      table.brandId,
+      table.campaignId,
+      table.status,
+      table.createdAt,
+    ),
     index("approval_requests_campaign_status_idx").on(
       table.campaignId,
       table.status,
@@ -213,7 +344,12 @@ export const brandExceptions = pgTable(
   "brand_exceptions",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
     ruleCode: varchar("rule_code", { length: 80 }).notNull(),
     exceptionPattern: varchar("exception_pattern", { length: 300 }).notNull(),
     rationale: text("rationale").notNull(),
@@ -222,6 +358,11 @@ export const brandExceptions = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    index("brand_exceptions_brand_campaign_active_idx").on(
+      table.brandId,
+      table.campaignId,
+      table.isActive,
+    ),
     index("brand_exceptions_campaign_active_idx").on(table.campaignId, table.isActive),
   ],
 );
@@ -230,7 +371,12 @@ export const auditLogs = pgTable(
   "audit_logs",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    campaignId: uuid("campaign_id").references(() => campaigns.id, { onDelete: "cascade" }).notNull(),
+    brandId: uuid("brand_id")
+      .references(() => brands.id, { onDelete: "cascade" })
+      .notNull(),
+    campaignId: uuid("campaign_id")
+      .references(() => campaigns.id, { onDelete: "cascade" })
+      .notNull(),
     agentRunId: uuid("agent_run_id").references(() => agentRuns.id, { onDelete: "set null" }),
     actorType: varchar("actor_type", { length: 32 }).notNull(),
     actorId: varchar("actor_id", { length: 120 }).notNull(),
@@ -244,5 +390,8 @@ export const auditLogs = pgTable(
     payloadAfter: jsonb("payload_after"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("audit_logs_campaign_created_idx").on(table.campaignId, table.createdAt)],
+  (table) => [
+    index("audit_logs_brand_campaign_created_idx").on(table.brandId, table.campaignId, table.createdAt),
+    index("audit_logs_campaign_created_idx").on(table.campaignId, table.createdAt),
+  ],
 );

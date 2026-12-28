@@ -4,6 +4,9 @@ import type {
   ApprovalRequestRecord,
   AuditLogRecord,
   BrandExceptionRecord,
+  BrandMembershipRecord,
+  BrandRecord,
+  BrandRole,
   CampaignRecord,
   CutFixDirective,
   PayoutAnomaly,
@@ -29,11 +32,19 @@ export interface AuthUserDto {
   readonly email: string;
   readonly displayName: string;
   readonly role: AppRole;
+  readonly profileRole?: AppRole;
+  readonly isPlatformDeveloper?: boolean;
   readonly creatorHandle: string | null;
+  readonly memberships?: readonly BrandMembershipRecord[];
+  readonly activeBrand?: BrandRecord | null;
+  readonly activeBrandRole?: BrandRole | null;
+  readonly availableBrands?: readonly BrandRecord[];
+  readonly recommendedRedirect?: string;
 }
 
 export interface SerializedCreatorDto {
   readonly id: string;
+  readonly brandId?: string;
   readonly handle: string;
   readonly displayName: string;
   readonly initials: string;
@@ -45,6 +56,8 @@ export interface SerializedCreatorDto {
 
 export interface SerializedPayoutBatch {
   readonly id: string;
+  readonly brandId?: string;
+  readonly brandName?: string;
   readonly campaignId: string;
   readonly creatorId: string;
   readonly creatorHandle: string;
@@ -106,6 +119,7 @@ export interface RevisionGuideDto {
 }
 
 export interface DashboardBootstrapState {
+  readonly activeBrand: BrandRecord | null;
   readonly campaigns: readonly CampaignRecord[];
   readonly activeCampaign: CampaignRecord | null;
   readonly creators: readonly SerializedCreatorDto[];

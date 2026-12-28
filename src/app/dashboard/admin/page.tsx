@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import { AfiliOpsDashboardApp } from "@/components/AfiliOpsDashboardApp";
-import { getDashboardPathForRole } from "@/lib/roles";
 import { getAuthenticatedActor } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -8,10 +7,15 @@ export const dynamic = "force-dynamic";
 export default async function AdminDashboardPage() {
   const { actor } = await getAuthenticatedActor();
   if (!actor) {
-    redirect("/login?role=admin");
+    redirect("/login");
   }
-  if (actor.role !== "admin" && actor.role !== "developer") {
-    redirect(getDashboardPathForRole(actor.role));
+  if (!actor.isPlatformDeveloper) {
+    const hasAdminAccess = actor.memberships.some(
+      (m) => m.status === "active" && (m.role === "admin" || m.role === "owner"),
+    );
+    if (!hasAdminAccess) {
+      redirect(actor.recommendedRedirect);
+    }
   }
   return <AfiliOpsDashboardApp initialUser={actor} portalRole="admin" />;
 }

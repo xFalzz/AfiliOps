@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
-import { listApprovalsForCampaign, listCampaignsForOwner } from "@/db/repository";
+import { listApprovalsForCampaign, listCampaignsForBrand } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   try {
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { brand } = await requireBrandAccess(["owner", "admin"]);
     const url = new URL(request.url);
     let campaignId = url.searchParams.get("campaignId")?.trim() || null;
     const statusFilter = url.searchParams.get("status");
 
     if (!campaignId) {
-      const campaigns = await listCampaignsForOwner(actor.id);
+      const campaigns = await listCampaignsForBrand(brand.id);
       campaignId = campaigns[0]?.id ?? null;
     }
     if (!campaignId) {
@@ -21,7 +21,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const res = await listApprovalsForCampaign(actor.id, campaignId, statusFilter);
+    const res = await listApprovalsForCampaign(brand.id, campaignId, statusFilter);
     return NextResponse.json(res, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return handleApiError(error);

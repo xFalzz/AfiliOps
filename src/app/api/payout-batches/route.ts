@@ -1,17 +1,17 @@
 import { NextResponse } from "next/server";
-import { listCampaignsForOwner, listPayoutBatchesForCampaign } from "@/db/repository";
+import { listCampaignsForBrand, listPayoutBatchesForCampaign } from "@/db/repository";
 import { handleApiError } from "@/lib/errors";
 import { serializePayoutBatch } from "@/lib/serialize";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
   try {
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { brand } = await requireBrandAccess(["owner", "admin"]);
     const url = new URL(request.url);
     let campaignId = url.searchParams.get("campaignId")?.trim() || null;
 
     if (!campaignId) {
-      const campaigns = await listCampaignsForOwner(actor.id);
+      const campaigns = await listCampaignsForBrand(brand.id);
       campaignId = campaigns[0]?.id ?? null;
     }
     if (!campaignId) {
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const batches = await listPayoutBatchesForCampaign(actor.id, campaignId);
+    const batches = await listPayoutBatchesForCampaign(brand.id, campaignId);
 
     const totalValidOrders = batches.reduce((s, b) => s + b.orderStats.validCompletedCount, 0);
     const totalDroppedOrders = batches.reduce(

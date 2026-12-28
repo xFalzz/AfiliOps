@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getApprovalForOwner } from "@/db/repository";
+import { getApprovalForBrand } from "@/db/repository";
 import { ApiError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit } from "@/lib/security";
-import { requireAuthenticatedRole } from "@/lib/supabase/server";
+import { requireBrandAccess } from "@/lib/supabase/server";
 import { processDbApprovalDecision } from "@/services/agent/db-orchestrator";
 
 const decisionSchema = z.object({
@@ -19,15 +19,18 @@ export async function POST(
 ) {
   try {
     enforceRateLimit(request, "approval-decision");
-    const { actor } = await requireAuthenticatedRole(["owner", "admin", "developer"]);
+    const { actor, brand, brandRole } = await requireBrandAccess(["owner", "admin"]);
     const { id } = await context.params;
     const parsed = decisionSchema.parse(await request.json());
 
-    const existingApproval = await getApprovalForOwner(actor.id, id);
+    const existingApproval = await getApprovalForBrand(brand.id, id);
+    if (!existingApproval) {
+      throw new ApiError(404, "APPROVAL_NOT_FOUND", "Antrean persetujuan tidak ditemukan pada brand aktif.");
+    }
     if (
-      existingApproval?.type === "PAYOUT" &&
-      actor.role !== "owner" &&
-      actor.role !== "developer"
+      existingApproval.type === "PAYOUT" &&
+      brandRole !== "owner" &&
+      !actor.isPlatformDeveloper
     ) {
       throw new ApiError(
         403,
@@ -36,9 +39,8 @@ export async function POST(
       );
     }
 
-    // Identity derived strictly from verified Supabase Auth session (Zero-Trust)
     const result = await processDbApprovalDecision({
-      ownerId: actor.id,
+      brandId: brand.id,
       approvalId: id,
       actorLabel: `${actor.displayName} (${actor.email})`,
       decision: parsed.decision,

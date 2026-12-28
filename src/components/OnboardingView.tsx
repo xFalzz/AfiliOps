@@ -1,0 +1,238 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { AuthenticatedActor } from "@/lib/supabase/server";
+
+interface OnboardingViewProps {
+  readonly user: AuthenticatedActor;
+}
+
+type OnboardingChoice = "create_brand" | "join_with_invite" | "register_kreator";
+
+export function OnboardingView({ user }: OnboardingViewProps) {
+  const router = useRouter();
+  const [choice, setChoice] = useState<OnboardingChoice>("create_brand");
+  const [brandName, setBrandName] = useState("");
+  const [niche, setNiche] = useState("skincare");
+  const [inviteCode, setInviteCode] = useState("");
+  const [creatorHandle, setCreatorHandle] = useState(user.creatorHandle ?? "");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSubmitting(true);
+
+    try {
+      const payload =
+        choice === "create_brand"
+          ? { mode: "create_brand", brandName: brandName.trim(), niche }
+          : choice === "join_with_invite"
+            ? {
+                mode: "join_with_invite",
+                inviteCode: inviteCode.trim(),
+                creatorHandle: creatorHandle.trim() || null,
+              }
+            : {
+                mode: "register_kreator",
+                creatorHandle: creatorHandle.trim(),
+                inviteCode: inviteCode.trim() || null,
+              };
+
+      const res = await fetch("/api/auth/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(json.message || "Gagal menyelesaikan penyiapan ruang kerja.");
+        return;
+      }
+
+      router.push(json.redirectTo || "/dashboard");
+      router.refresh();
+    } catch {
+      setErrorMsg("Gagal menghubungi server. Coba lagi beberapa saat.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  return (
+    <main id="main-content" className="auth-main" style={{ minBlockSize: "100dvh", border: 0 }}>
+      <div className="auth-card auth-card-wide stack-md">
+        <div className="row-between">
+          <div className="brand-lockup">
+            <span className="brand-mark" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
+              </svg>
+            </span>
+            <span className="brand-name">AfiliOps</span>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={handleLogout}>
+            Keluar
+          </button>
+        </div>
+
+        <div className="stack-xs">
+          <h1 className="hero-editorial" style={{ fontSize: "clamp(1.45rem, 1.2rem + 0.8vw, 1.9rem)" }}>
+            Halo {user.displayName},{" "}
+            <span className="serif-accent">siapkan ruang kerja Anda.</span>
+          </h1>
+          <p className="text-sm muted">
+            Akun Anda ({user.email}) belum terhubung dengan brand mana pun. Pilih langkah awal di bawah ini.
+          </p>
+        </div>
+
+        {errorMsg && (
+          <div className="alert-box alert-error" role="alert">
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="tab-segmented" role="group" aria-label="Pilih cara memulai">
+          <button
+            type="button"
+            className="tab-segmented-btn"
+            aria-pressed={choice === "create_brand"}
+            onClick={() => setChoice("create_brand")}
+          >
+            Buat Brand Baru
+          </button>
+          <button
+            type="button"
+            className="tab-segmented-btn"
+            aria-pressed={choice === "join_with_invite"}
+            onClick={() => setChoice("join_with_invite")}
+          >
+            Pakai Kode Undangan
+          </button>
+          <button
+            type="button"
+            className="tab-segmented-btn"
+            aria-pressed={choice === "register_kreator"}
+            onClick={() => setChoice("register_kreator")}
+          >
+            Masuk sebagai Kreator
+          </button>
+        </div>
+
+        <form className="stack-md" onSubmit={handleSubmit}>
+          {choice === "create_brand" && (
+            <div className="form-grid-2">
+              <div className="field-group">
+                <label htmlFor="onb-brand-name" className="field-label">
+                  Nama Brand UMKM
+                </label>
+                <input
+                  id="onb-brand-name"
+                  type="text"
+                  className="input"
+                  placeholder="Contoh: GlowSkin Indonesia"
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field-group">
+                <label htmlFor="onb-niche" className="field-label">
+                  Kategori Utama
+                </label>
+                <select
+                  id="onb-niche"
+                  className="select"
+                  value={niche}
+                  onChange={(e) => setNiche(e.target.value)}
+                >
+                  <option value="skincare">Skincare & Kecantikan</option>
+                  <option value="fnb">Makanan & Minuman Sehat</option>
+                  <option value="fashion">Fashion & Aksesoris Lokal</option>
+                  <option value="kesehatan">Kesehatan & Herbal</option>
+                  <option value="lainnya">Produk UMKM Lainnya</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {choice === "join_with_invite" && (
+            <div className="stack-sm">
+              <div className="field-group">
+                <label htmlFor="onb-invite" className="field-label">
+                  Kode Undangan Brand
+                </label>
+                <input
+                  id="onb-invite"
+                  type="text"
+                  className="input mono"
+                  placeholder="Contoh: GLOW-ADM-9F2A1B"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  required
+                />
+              </div>
+              <div className="field-group">
+                <label htmlFor="onb-invite-handle" className="field-label">
+                  Akun @handle (isi jika diundang sebagai Kreator)
+                </label>
+                <input
+                  id="onb-invite-handle"
+                  type="text"
+                  className="input mono"
+                  placeholder="@akunanda"
+                  value={creatorHandle}
+                  onChange={(e) => setCreatorHandle(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
+          {choice === "register_kreator" && (
+            <div className="form-grid-2">
+              <div className="field-group">
+                <label htmlFor="onb-kreator-handle" className="field-label">
+                  Akun Media Sosial (@handle)
+                </label>
+                <input
+                  id="onb-kreator-handle"
+                  type="text"
+                  className="input mono"
+                  placeholder="@akunanda"
+                  value={creatorHandle}
+                  onChange={(e) => setCreatorHandle(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="field-group">
+                <label htmlFor="onb-kreator-invite" className="field-label">
+                  Kode Undangan Brand (opsional)
+                </label>
+                <input
+                  id="onb-kreator-invite"
+                  type="text"
+                  className="input mono"
+                  placeholder="Kosongkan untuk jelajah kampanye publik"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                />
+              </div>
+            </div>
+          )}
+
+          <button type="submit" className="btn btn-primary btn-block" disabled={submitting}>
+            {submitting ? "Menyimpan..." : "Lanjutkan ke Dashboard"}
+          </button>
+        </form>
+      </div>
+    </main>
+  );
+}
