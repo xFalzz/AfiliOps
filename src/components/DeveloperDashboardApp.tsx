@@ -279,11 +279,16 @@ export function DeveloperDashboardApp({
     );
   });
 
-  const devNav: readonly { readonly id: DevTab; readonly label: string; readonly subtitle: string }[] = [
-    { id: "health", label: "System Health", subtitle: "PostgreSQL pooler, Gemini API, Supabase Realtime, and BE-Local-Engine bridge" },
-    { id: "agent_logs", label: "Agent & Tool Logs", subtitle: "Phase A & Phase B orchestration traces and CutFixDirective JSON" },
-    { id: "database", label: "Database & Audit", subtitle: "Append-only public.audit_logs stream scoped by tenant" },
-    { id: "users", label: "Tenants & Users", subtitle: "Active multi-tenant brands and registered accounts" },
+  const devNav: readonly {
+    readonly id: DevTab;
+    readonly label: string;
+    readonly shortLabel: string;
+    readonly subtitle: string;
+  }[] = [
+    { id: "health", label: "System Health", shortLabel: "Health", subtitle: "PostgreSQL pooler, Gemini API, Supabase Realtime, and BE-Local-Engine bridge" },
+    { id: "agent_logs", label: "Agent & Tool Logs", shortLabel: "Agent Logs", subtitle: "Phase A & Phase B orchestration traces and CutFixDirective JSON" },
+    { id: "database", label: "Database & Audit", shortLabel: "Audit Logs", subtitle: "Append-only public.audit_logs stream scoped by tenant" },
+    { id: "users", label: "Tenants & Users", shortLabel: "Tenants", subtitle: "Active multi-tenant brands and registered accounts" },
   ];
   const activeDevMeta = devNav.find((d) => d.id === activeTab) ?? devNav[0]!;
 
@@ -434,13 +439,6 @@ export function DeveloperDashboardApp({
               Menu
             </button>
 
-            <div className="topbar-title-group">
-              <h1 className="topbar-title">{activeDevMeta.label}</h1>
-              <span className="topbar-subtitle text-xs muted">{activeDevMeta.subtitle}</span>
-            </div>
-          </div>
-
-          <div className="topbar-right">
             <div className="workspace-switcher">
               <span className="text-xs mono muted" style={{ fontWeight: 600 }}>
                 Tenant:
@@ -462,7 +460,23 @@ export function DeveloperDashboardApp({
                 ))}
               </select>
             </div>
+          </div>
 
+          <nav className="topbar-pill-nav" aria-label="Developer quick navigation">
+            {devNav.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="topbar-pill-btn"
+                aria-current={activeTab === item.id ? "page" : undefined}
+                onClick={() => setActiveTab(item.id)}
+              >
+                {item.shortLabel}
+              </button>
+            ))}
+          </nav>
+
+          <div className="topbar-right">
             <span
               className={`status-chip mono ${rtStatus === "SUBSCRIBED" ? "status-safe" : "status-hitl"}`}
             >
@@ -484,6 +498,10 @@ export function DeveloperDashboardApp({
         </header>
 
         <main id="main-content" className="app-canvas">
+          <div className="page-header-strip">
+            <h1 className="page-header-title">{activeDevMeta.label}</h1>
+            <span className="text-xs muted">{activeDevMeta.subtitle}</span>
+          </div>
 
           {errorMsg && (
             <div className="alert-box alert-error" role="alert" style={{ marginBottom: "1rem" }}>

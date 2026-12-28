@@ -241,6 +241,7 @@ export function AfiliOpsDashboardApp({
   const router = useRouter();
   const isOwner = portalRole === "owner";
   const navGroups = isOwner ? OWNER_NAV_GROUPS : ADMIN_NAV_GROUPS;
+  const flatNavItems = navGroups.flatMap((g) => g.items);
 
   const [user] = useState<AuthUserDto>(initialUser);
   const [availableBrands, setAvailableBrands] = useState<BrandRecord[]>(
@@ -875,7 +876,7 @@ export function AfiliOpsDashboardApp({
         </div>
       </aside>
 
-      {/* Main Workspace with Contextual Header & Brand Switcher */}
+      {/* Main Workspace with Top Obsidian Pill Bar & Brand Switcher */}
       <div className="app-workspace">
         <header className="app-topbar">
           <div className="topbar-left">
@@ -890,19 +891,6 @@ export function AfiliOpsDashboardApp({
               Menu
             </button>
 
-            <div className="topbar-title-group">
-              <h1 className="topbar-title">{TAB_TITLES[activeTab]}</h1>
-              <span className="topbar-subtitle text-xs muted">
-                {activeBrand
-                  ? state.activeCampaign
-                    ? `${activeBrand.name} · ${state.activeCampaign.name}`
-                    : activeBrand.name
-                  : ROLE_META[portalRole].label}
-              </span>
-            </div>
-          </div>
-
-          <div className="topbar-right">
             <div className="workspace-switcher">
               <span className="text-xs muted" style={{ fontWeight: 600 }}>
                 Brand:
@@ -926,7 +914,7 @@ export function AfiliOpsDashboardApp({
                   </select>
                 </>
               ) : (
-                <span className="text-sm" style={{ fontWeight: 600, paddingInlineEnd: "0.35rem" }}>
+                <span className="text-sm" style={{ fontWeight: 700, paddingInlineEnd: "0.35rem" }}>
                   Belum Ada Brand
                 </span>
               )}
@@ -934,7 +922,7 @@ export function AfiliOpsDashboardApp({
                 <button
                   type="button"
                   className="btn btn-sm"
-                  style={{ minBlockSize: "34px", padding: "0.2rem 0.6rem" }}
+                  style={{ minBlockSize: "34px", padding: "0.2rem 0.7rem" }}
                   onClick={() => {
                     setBrandFormError(null);
                     setBrandModalOpen(true);
@@ -944,7 +932,26 @@ export function AfiliOpsDashboardApp({
                 </button>
               )}
             </div>
+          </div>
 
+          <nav className="topbar-pill-nav" aria-label="Navigasi cepat atas">
+            {flatNavItems.slice(0, 5).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="topbar-pill-btn"
+                aria-current={activeTab === item.id ? "page" : undefined}
+                onClick={() => navigateTo(item.id)}
+              >
+                <span>{item.shortLabel}</span>
+                {item.id === "approvals" && pendingHitlCount > 0 && (
+                  <span className="nav-badge">{pendingHitlCount}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          <div className="topbar-right">
             <span className={`status-chip ${syncBadge.cls}`} role="status" aria-live="polite">
               <span
                 className={`state-dot ${syncBadge.live ? "is-live" : "is-warn"}`}
@@ -970,6 +977,16 @@ export function AfiliOpsDashboardApp({
         </header>
 
         <main id="main-content" className="app-canvas">
+          <div className="page-header-strip">
+            <h1 className="page-header-title">{TAB_TITLES[activeTab]}</h1>
+            <span className="text-xs muted">
+              {activeBrand
+                ? state.activeCampaign
+                  ? `${activeBrand.name} · ${state.activeCampaign.name}`
+                  : `${activeBrand.name} · ${ROLE_META[portalRole].label}`
+                : ROLE_META[portalRole].label}
+            </span>
+          </div>
 
           {toast && (
             <div
@@ -1002,205 +1019,356 @@ export function AfiliOpsDashboardApp({
               <div className="skeleton-line" style={{ maxWidth: "70%" }} />
             </section>
           ) : !activeBrand ? (
-            <section className="onboarding-grid" aria-labelledby="first-brand-heading">
-              <div className="surface-card stack-md">
-                <div className="stack-xs">
-                  <h2 id="first-brand-heading" className="hero-editorial">
-                    Buat ruang kerja brand pertama Anda
-                  </h2>
-                  <p className="muted">
-                    Setiap brand memiliki database kampanye, daftar kreator, laporan komisi, dan
-                    kode undangan yang terpisah penuh sehingga tidak pernah bercampur.
-                  </p>
+            <section className="stack-lg" aria-labelledby="first-brand-heading">
+              <div className="bento-hero-grid">
+                <div className="surface-card stack-md" style={{ justifyContent: "space-between" }}>
+                  <div className="stack-sm">
+                    <div className="row-wrap">
+                      <span className="status-chip status-safe">Langkah 1: Buat Brand</span>
+                      <span className="status-chip">Isolasi Data Multi-Brand</span>
+                    </div>
+                    <h2 id="first-brand-heading" className="hero-editorial">
+                      Buat ruang kerja brand pertama Anda
+                    </h2>
+                    <p className="text-sm muted" style={{ maxWidth: "60ch" }}>
+                      Setiap brand memiliki kampanye, daftar kreator, laporan komisi, dan kode
+                      undangan yang terpisah penuh sehingga operasional antar merek tidak pernah
+                      bercampur.
+                    </p>
+                  </div>
+
+                  {brandFormError && (
+                    <div className="alert-box alert-error" role="alert">
+                      <span>{brandFormError}</span>
+                    </div>
+                  )}
+
+                  <form className="stack-md" onSubmit={handleCreateBrand}>
+                    <div className="form-grid-2">
+                      <div className="field-group">
+                        <label htmlFor="first-brand-name" className="field-label">
+                          Nama Brand
+                        </label>
+                        <input
+                          id="first-brand-name"
+                          type="text"
+                          className="input"
+                          placeholder="Contoh: GlowSkin Nusantara"
+                          value={newBrandName}
+                          onChange={(e) => setNewBrandName(e.target.value)}
+                          required
+                          minLength={2}
+                        />
+                      </div>
+                      <div className="field-group">
+                        <label htmlFor="first-brand-niche" className="field-label">
+                          Kategori Produk
+                        </label>
+                        <select
+                          id="first-brand-niche"
+                          className="select"
+                          value={newBrandNiche}
+                          onChange={(e) => setNewBrandNiche(e.target.value)}
+                        >
+                          <option value="skincare">Skincare &amp; Kecantikan</option>
+                          <option value="fnb">Makanan &amp; Minuman Sehat</option>
+                          <option value="fashion">Fashion Lokal</option>
+                          <option value="kesehatan">Kesehatan &amp; Herbal</option>
+                          <option value="lainnya">Produk UMKM Lainnya</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="row-wrap">
+                      <button type="submit" className="btn btn-primary" disabled={isCreatingBrand}>
+                        {isCreatingBrand ? "Menyiapkan Brand..." : "Buat Brand & Mulai"}
+                      </button>
+                      <span className="text-xs muted">
+                        Kode undangan Admin &amp; Kreator dibuat otomatis setelah brand tersimpan.
+                      </span>
+                    </div>
+                  </form>
                 </div>
 
-                {brandFormError && (
-                  <div className="alert-box alert-error" role="alert">
-                    <span>{brandFormError}</span>
+                {/* Interlocked Mint + Obsidian Architecture Highlights */}
+                <div className="focal-pair-stack">
+                  <div className="focal-mint-card">
+                    <svg className="focal-rings" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+                      <circle cx="110" cy="50" r="34" stroke="currentColor" strokeWidth="1.2" />
+                      <circle cx="110" cy="50" r="54" stroke="currentColor" strokeWidth="1.2" />
+                      <circle cx="110" cy="50" r="72" stroke="currentColor" strokeWidth="1.2" />
+                    </svg>
+                    <span className="text-sm" style={{ fontWeight: 700 }}>
+                      Isolasi Multi-Brand
+                    </span>
+                    <div className="stack-xs">
+                      <span className="focal-big-figure">0% Tabrakan Data</span>
+                      <p className="focal-subnote">
+                        Video kreator, aturan produk, dan rekonsiliasi CSV terkunci ketat di level
+                        database per brand.
+                      </p>
+                    </div>
                   </div>
-                )}
 
-                <form className="stack-md" onSubmit={handleCreateBrand}>
-                  <div className="form-grid-2">
-                    <div className="field-group">
-                      <label htmlFor="first-brand-name" className="field-label">
-                        Nama Brand
-                      </label>
-                      <input
-                        id="first-brand-name"
-                        type="text"
-                        className="input"
-                        placeholder="Contoh: GlowSkin Nusantara"
-                        value={newBrandName}
-                        onChange={(e) => setNewBrandName(e.target.value)}
-                        required
-                        minLength={2}
+                  <button
+                    type="button"
+                    className="focal-notch-btn"
+                    aria-label="Fokus ke input nama brand"
+                    onClick={() => document.getElementById("first-brand-name")?.focus()}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M7 17L17 7M17 7H9M17 7V15"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
-                    </div>
-                    <div className="field-group">
-                      <label htmlFor="first-brand-niche" className="field-label">
-                        Kategori Produk
-                      </label>
-                      <select
-                        id="first-brand-niche"
-                        className="select"
-                        value={newBrandNiche}
-                        onChange={(e) => setNewBrandNiche(e.target.value)}
-                      >
-                        <option value="skincare">Skincare &amp; Kecantikan</option>
-                        <option value="fnb">Makanan &amp; Minuman Sehat</option>
-                        <option value="fashion">Fashion Lokal</option>
-                        <option value="kesehatan">Kesehatan &amp; Herbal</option>
-                        <option value="lainnya">Produk UMKM Lainnya</option>
-                      </select>
+                    </svg>
+                  </button>
+
+                  <div className="focal-obsidian-card">
+                    <svg className="focal-rings" viewBox="0 0 160 160" fill="none" aria-hidden="true">
+                      <circle cx="110" cy="110" r="34" stroke="#86F0A8" strokeWidth="1.2" />
+                      <circle cx="110" cy="110" r="54" stroke="#86F0A8" strokeWidth="1.2" />
+                    </svg>
+                    <span className="text-sm" style={{ fontWeight: 700, opacity: 0.9 }}>
+                      Kendali Manusia &amp; Komisi Presisi
+                    </span>
+                    <div className="stack-xs">
+                      <span className="focal-big-figure focal-obsidian-figure">
+                        100% Terverifikasi
+                      </span>
+                      <p className="focal-subnote">
+                        Revisi konten dan pencairan komisi besar selalu melewati persetujuan Anda
+                        dengan perhitungan Rupiah eksak.
+                      </p>
                     </div>
                   </div>
-                  <button type="submit" className="btn btn-primary" disabled={isCreatingBrand}>
-                    {isCreatingBrand ? "Menyiapkan Brand..." : "Buat Brand & Mulai"}
-                  </button>
-                </form>
+                </div>
               </div>
 
-              <div className="surface-card stack-md">
-                <h2>Keunggulan Isolasi Multi-Brand</h2>
-                <ol className="onboarding-steps">
-                  <li>
-                    <strong>0% Tabrakan Data:</strong> Video kreator, aturan produk, dan rekonsiliasi
-                    CSV terkunci pada masing-masing brand.
-                  </li>
-                  <li>
-                    <strong>Kode Undangan Terpisah:</strong> Kode khusus Admin Operasional dan kode
-                    khusus Kreator &amp; Afiliator dibuat otomatis.
-                  </li>
-                  <li>
-                    <strong>Mendukung Banyak Brand:</strong> Owner dapat mengelola beberapa merek
-                    sekaligus dan berpindah ruang kerja dari header atas.
-                  </li>
-                </ol>
+              <div className="bento-3-grid">
+                <article className="surface-card stack-sm">
+                  <div className="row-between">
+                    <h3>Audit Video Pra-Tayang</h3>
+                    <span
+                      className={`status-chip ${state.companion?.available ? "status-safe" : ""}`}
+                    >
+                      {state.companion?.available ? "Luna Lokal Aktif" : "Mode Cloud Siap"}
+                    </span>
+                  </div>
+                  <p className="text-sm muted">
+                    Deteksi otomatis kalimat klaim berlebihan per detik dan buat panduan edit siap
+                    kirim ke kreator atau Luna Local Studio.
+                  </p>
+                </article>
+
+                <article className="surface-card stack-sm">
+                  <div className="row-between">
+                    <h3>Rekonsiliasi Komisi Bersih</h3>
+                    <span className="status-chip">Anti Salah Bayar</span>
+                  </div>
+                  <p className="text-sm muted">
+                    Unggah laporan CSV TikTok Shop atau Shopee Video untuk memisahkan pesanan
+                    batal/retur secara otomatis dan mengunduh slip komisi.
+                  </p>
+                </article>
+
+                <article className="surface-card stack-sm">
+                  <div className="row-between">
+                    <h3>Undangan &amp; Kampanye Publik</h3>
+                    <span className="status-chip status-safe">Multi-Peran</span>
+                  </div>
+                  <p className="text-sm muted">
+                    Undang Admin operasional dan Kreator lewat kode khusus, atau buka kampanye
+                    publik agar kreator baru dapat melamar langsung.
+                  </p>
+                </article>
               </div>
             </section>
           ) : !state.activeCampaign && activeTab !== "creators" && activeTab !== "team" ? (
-            <section className="onboarding-grid" aria-labelledby="first-campaign-heading">
-              <div className="surface-card stack-md">
-                <div className="stack-sm">
-                  <h2 id="first-campaign-heading" className="hero-editorial">
-                    Siapkan kampanye pertama untuk {activeBrand.name}
-                  </h2>
-                  <p className="muted">
-                    Buat kampanye afiliasi pertama agar kreator di brand ini dapat mengunggah draf
-                    video dan Anda bisa menghitung komisi bersih secara otomatis.
-                  </p>
+            <section className="stack-lg" aria-labelledby="first-campaign-heading">
+              <div className="bento-hero-grid">
+                <div className="surface-card stack-md" style={{ justifyContent: "space-between" }}>
+                  <div className="stack-sm">
+                    <div className="row-wrap">
+                      <span className="status-chip status-safe">Langkah 2: Buat Kampanye</span>
+                      <span className="status-chip">{activeBrand.name}</span>
+                    </div>
+                    <h2 id="first-campaign-heading" className="hero-editorial">
+                      Siapkan kampanye pertama untuk {activeBrand.name}
+                    </h2>
+                    <p className="text-sm muted" style={{ maxWidth: "60ch" }}>
+                      Buat kampanye afiliasi pertama agar kreator di brand ini dapat mengunggah draf
+                      video dan Anda bisa menghitung komisi bersih secara otomatis.
+                    </p>
+                  </div>
+
+                  {campFormError && (
+                    <div className="alert-box alert-error" role="alert">
+                      <span>{campFormError}</span>
+                    </div>
+                  )}
+
+                  <form className="stack-md" onSubmit={handleCreateCampaign}>
+                    <div className="form-grid-2">
+                      <div className="field-group">
+                        <label htmlFor="onboard-camp-name" className="field-label">
+                          Nama Kampanye
+                        </label>
+                        <input
+                          id="onboard-camp-name"
+                          type="text"
+                          className="input"
+                          placeholder="Contoh: Promo Serum Wajah Ramadan"
+                          value={newCampName}
+                          onChange={(e) => setNewCampName(e.target.value)}
+                          required
+                          minLength={3}
+                        />
+                      </div>
+                      <div className="field-group">
+                        <label htmlFor="onboard-camp-niche" className="field-label">
+                          Kategori Produk
+                        </label>
+                        <input
+                          id="onboard-camp-niche"
+                          type="text"
+                          className="input"
+                          placeholder="Contoh: Perawatan Kulit, Minuman, Busana"
+                          value={newCampNiche}
+                          onChange={(e) => setNewCampNiche(e.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    <div className="field-group">
+                      <label htmlFor="onboard-camp-preset" className="field-label">
+                        Standar Pemeriksaan Produk
+                      </label>
+                      <select
+                        id="onboard-camp-preset"
+                        className="select"
+                        value={newCampPreset}
+                        onChange={(e) =>
+                          setNewCampPreset(e.target.value as CampaignRecord["rulebookPreset"])
+                        }
+                      >
+                        {state.rulebooks.map((rb) => (
+                          <option key={rb.presetId} value={rb.presetId}>
+                            {rb.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={newCampPublic}
+                        onChange={(e) => setNewCampPublic(e.target.checked)}
+                      />
+                      <span className="text-sm">
+                        Buka sebagai <strong>Kampanye Publik</strong> agar kreator baru dapat melihat dan melamar
+                      </span>
+                    </label>
+
+                    <div className="row-wrap">
+                      <button type="submit" className="btn btn-primary" disabled={isCreatingCamp}>
+                        {isCreatingCamp ? "Menyimpan..." : "Buat Kampanye Pertama"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => navigateTo("team")}
+                      >
+                        Lihat Kode Undangan
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => navigateTo("creators")}
+                      >
+                        Daftar Kreator ({state.creators.length})
+                      </button>
+                    </div>
+                  </form>
                 </div>
 
-                {campFormError && (
-                  <div className="alert-box alert-error" role="alert">
-                    <span>{campFormError}</span>
-                  </div>
-                )}
-
-                <form className="stack-md" onSubmit={handleCreateCampaign}>
-                  <div className="form-grid-2">
-                    <div className="field-group">
-                      <label htmlFor="onboard-camp-name" className="field-label">
-                        Nama Kampanye
-                      </label>
-                      <input
-                        id="onboard-camp-name"
-                        type="text"
-                        className="input"
-                        placeholder="Contoh: Promo Serum Wajah Ramadan"
-                        value={newCampName}
-                        onChange={(e) => setNewCampName(e.target.value)}
-                        required
-                        minLength={3}
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label htmlFor="onboard-camp-niche" className="field-label">
-                        Kategori Produk
-                      </label>
-                      <input
-                        id="onboard-camp-niche"
-                        type="text"
-                        className="input"
-                        placeholder="Contoh: Perawatan Kulit, Minuman, Busana"
-                        value={newCampNiche}
-                        onChange={(e) => setNewCampNiche(e.target.value)}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="field-group">
-                    <label htmlFor="onboard-camp-preset" className="field-label">
-                      Standar Pemeriksaan Produk
-                    </label>
-                    <select
-                      id="onboard-camp-preset"
-                      className="select"
-                      value={newCampPreset}
-                      onChange={(e) =>
-                        setNewCampPreset(e.target.value as CampaignRecord["rulebookPreset"])
-                      }
-                    >
-                      {state.rulebooks.map((rb) => (
-                        <option key={rb.presetId} value={rb.presetId}>
-                          {rb.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <label className="checkbox-row">
-                    <input
-                      type="checkbox"
-                      checked={newCampPublic}
-                      onChange={(e) => setNewCampPublic(e.target.checked)}
-                    />
-                    <span className="text-sm">
-                      Buka sebagai <strong>Kampanye Publik</strong> agar kreator baru dapat melihat dan melamar
+                <div className="focal-pair-stack">
+                  <div className="focal-mint-card">
+                    <span className="text-sm" style={{ fontWeight: 700 }}>
+                      Standar Pemeriksaan Siap Pakai
                     </span>
-                  </label>
-
-                  <div className="row-wrap">
-                    <button type="submit" className="btn btn-primary" disabled={isCreatingCamp}>
-                      {isCreatingCamp ? "Menyimpan..." : "Buat Kampanye Pertama"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => navigateTo("team")}
-                    >
-                      Lihat Kode Undangan Brand
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => navigateTo("creators")}
-                    >
-                      Daftar Kreator ({state.creators.length})
-                    </button>
+                    <div className="stack-xs">
+                      <span className="focal-big-figure">
+                        {state.rulebooks.length} Panduan Produk
+                      </span>
+                      <p className="focal-subnote">
+                        Mencakup Skincare anti-overclaim, F&amp;B kesehatan, dan Fashion lokal
+                        dengan pengecualian kalimat yang bisa Anda sesuaikan.
+                      </p>
+                    </div>
                   </div>
-                </form>
+
+                  <button
+                    type="button"
+                    className="focal-notch-btn"
+                    aria-label="Buka menu Tim dan Kode Undangan"
+                    onClick={() => navigateTo("team")}
+                  >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M7 17L17 7M17 7H9M17 7V15"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+
+                  <div className="focal-obsidian-card">
+                    <span className="text-sm" style={{ fontWeight: 700, opacity: 0.9 }}>
+                      Kreator Tergabung Saat Ini
+                    </span>
+                    <div className="stack-xs">
+                      <span className="focal-big-figure focal-obsidian-figure">
+                        {state.creators.length} Kreator
+                      </span>
+                      <p className="focal-subnote">
+                        Bagikan Kode Undangan Brand di menu Tim &amp; Undangan agar kreator segera
+                        masuk ke ruang kerja {activeBrand.name}.
+                      </p>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <div className="surface-card stack-md">
-                <h2>Alur Kerja AfiliOps</h2>
-                <ol className="onboarding-steps">
-                  <li>
-                    <strong>Buat kampanye &amp; pilih panduan produk:</strong> Sesuaikan aturan
-                    klaim dengan kategori produk Anda (Skincare, F&amp;B Kesehatan, atau Fashion).
-                  </li>
-                  <li>
-                    <strong>Undang tim &amp; kreator:</strong> Bagikan Kode Undangan Brand di menu
-                    Tim &amp; Undangan, atau buka Kampanye Publik agar kreator bisa melamar.
-                  </li>
-                  <li>
-                    <strong>Periksa video &amp; hitung komisi:</strong> Unggah draf video untuk cek
-                    keamanan klaim, lalu unggah laporan penjualan agar komisi bersih terhitung
-                    otomatis.
-                  </li>
-                </ol>
+              <div className="bento-3-grid">
+                <article className="surface-card stack-sm">
+                  <h3>1. Tentukan Aturan Produk</h3>
+                  <p className="text-sm muted">
+                    Pilih standar pemeriksaan sesuai kategori produk Anda agar sistem mengenali
+                    klaim berisiko sebelum konten dipublikasikan.
+                  </p>
+                </article>
+                <article className="surface-card stack-sm">
+                  <h3>2. Undang Tim &amp; Kreator</h3>
+                  <p className="text-sm muted">
+                    Gunakan Kode Undangan terpisah untuk Admin dan Kreator, atau aktifkan Kampanye
+                    Publik untuk menerima lamaran kreator baru.
+                  </p>
+                </article>
+                <article className="surface-card stack-sm">
+                  <h3>3. Audit Video &amp; Hitung Komisi</h3>
+                  <p className="text-sm muted">
+                    Periksa draf video per detik, kirim revisi setelah Anda setujui, lalu unggah
+                    laporan penjualan CSV untuk menerbitkan slip komisi bersih.
+                  </p>
+                </article>
               </div>
             </section>
           ) : (

@@ -650,13 +650,18 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     }
   }
 
-  const navItems: readonly { readonly id: KreatorTab; readonly label: string; readonly subtitle: string }[] = [
-    { id: "home", label: "Beranda", subtitle: "Ringkasan konten, status revisi, dan komisi lintas brand" },
-    { id: "explore", label: "Jelajah & Gabung", subtitle: "Gabung brand lewat kode undangan atau lamar kampanye publik" },
-    { id: "upload", label: "Unggah Video", subtitle: "Kirim draf video baru dengan pemeriksa naskah otomatis" },
-    { id: "drafts", label: "Draf & Revisi", subtitle: "Pantau skor kepatuhan dan panduan edit per detik" },
-    { id: "commissions", label: "Komisi & Slip", subtitle: "Rekap komisi bersih, retur, dan unduhan slip CSV" },
-    { id: "profile", label: "Profil & Tarif", subtitle: "Kelola akun @handle dan kesepakatan tarif per brand" },
+  const navItems: readonly {
+    readonly id: KreatorTab;
+    readonly label: string;
+    readonly shortLabel: string;
+    readonly subtitle: string;
+  }[] = [
+    { id: "home", label: "Beranda", shortLabel: "Beranda", subtitle: "Ringkasan konten, status revisi, dan komisi lintas brand" },
+    { id: "explore", label: "Jelajah & Gabung", shortLabel: "Jelajah", subtitle: "Gabung brand lewat kode undangan atau lamar kampanye publik" },
+    { id: "upload", label: "Unggah Video", shortLabel: "Unggah", subtitle: "Kirim draf video baru dengan pemeriksa naskah otomatis" },
+    { id: "drafts", label: "Draf & Revisi", shortLabel: "Draf", subtitle: "Pantau skor kepatuhan dan panduan edit per detik" },
+    { id: "commissions", label: "Komisi & Slip", shortLabel: "Komisi", subtitle: "Rekap komisi bersih, retur, dan unduhan slip CSV" },
+    { id: "profile", label: "Profil & Tarif", shortLabel: "Profil", subtitle: "Kelola akun @handle dan kesepakatan tarif per brand" },
   ];
   const activeNavMeta = navItems.find((n) => n.id === activeTab) ?? navItems[0]!;
 
@@ -795,13 +800,6 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
               Menu
             </button>
 
-            <div className="topbar-title-group">
-              <h1 className="topbar-title">{activeNavMeta.label}</h1>
-              <span className="topbar-subtitle text-xs muted">{activeNavMeta.subtitle}</span>
-            </div>
-          </div>
-
-          <div className="topbar-right">
             <div className="workspace-switcher">
               <span className="text-xs muted" style={{ fontWeight: 600 }}>
                 Brand:
@@ -823,7 +821,23 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                 ))}
               </select>
             </div>
+          </div>
 
+          <nav className="topbar-pill-nav" aria-label="Navigasi cepat kreator">
+            {navItems.slice(0, 5).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="topbar-pill-btn"
+                aria-current={activeTab === item.id ? "page" : undefined}
+                onClick={() => setActiveTab(item.id)}
+              >
+                <span>{item.shortLabel}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="topbar-right">
             <span className={`status-chip ${rtStatus === "SUBSCRIBED" ? "status-safe" : ""}`}>
               <span
                 className={`state-dot ${rtStatus === "SUBSCRIBED" ? "is-live" : "is-warn"}`}
@@ -853,6 +867,10 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
         </header>
 
         <main id="main-content" className="app-canvas">
+          <div className="page-header-strip">
+            <h1 className="page-header-title">{activeNavMeta.label}</h1>
+            <span className="text-xs muted">{activeNavMeta.subtitle}</span>
+          </div>
 
           {toast && (
             <div className="alert-box alert-safe" role="status" style={{ marginBottom: "1rem" }}>
