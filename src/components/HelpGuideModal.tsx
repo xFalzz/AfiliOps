@@ -31,6 +31,7 @@ export function HelpGuideTrigger({
     role,
     open ? (selectedFeatureId ?? featureId) : featureId,
   );
+  const hasMultipleTopics = catalog.items.length > 1;
 
   function handleOpen() {
     setSelectedFeatureId(featureId);
@@ -134,7 +135,7 @@ export function HelpGuideTrigger({
 
       <dialog
         ref={dialogRef}
-        className="guide-dialog"
+        className={`guide-dialog ${hasMultipleTopics ? "has-rail" : "is-single"}`}
         aria-labelledby={titleId}
         onCancel={(e) => {
           e.preventDefault();
@@ -157,6 +158,7 @@ export function HelpGuideTrigger({
             <h2 id={titleId} className="guide-dialog-title">
               {activeGuide.title}
             </h2>
+            <p className="text-xs muted">{activeGuide.summary}</p>
           </div>
 
           <button
@@ -176,62 +178,70 @@ export function HelpGuideTrigger({
           </button>
         </div>
 
-        {catalog.items.length > 1 && (
-          <div className="guide-feature-switcher" role="tablist" aria-label="Pilih panduan fitur">
-            {catalog.items.map((item) => {
-              const isSelected = item.id === activeGuide.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  className={`guide-tab-pill ${isSelected ? "is-active" : ""}`}
-                  onClick={() => setSelectedFeatureId(item.id)}
-                >
-                  {item.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="guide-dialog-body">
-          <p className="text-sm">{activeGuide.summary}</p>
-
-          <div className="stack-sm">
-            <h3 className="guide-section-heading">Langkah Penggunaan</h3>
-            <ol className="guide-step-list">
-              {activeGuide.steps.map((step, index) => (
-                <li key={step.title} className="guide-step-card">
-                  <span className="guide-step-num" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <div className="stack-xs" style={{ minInlineSize: 0 }}>
-                    <strong className="text-sm">{step.title}</strong>
-                    <p className="text-xs muted">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-
-          {activeGuide.tips.length > 0 && (
-            <div className="surface-subtle stack-xs">
-              <h3 className="guide-section-heading">Tips &amp; Hal Penting</h3>
-              <ul className="guide-tip-list">
-                {activeGuide.tips.map((tip) => (
-                  <li key={tip} className="text-xs">
-                    {tip}
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <div className={`guide-dialog-layout ${hasMultipleTopics ? "has-rail" : ""}`}>
+          {hasMultipleTopics && (
+            <aside className="guide-topic-rail" aria-label="Daftar panduan fitur">
+              <div className="guide-feature-switcher" role="tablist" aria-label="Pilih panduan fitur">
+                {catalog.items.map((item) => {
+                  const isSelected = item.id === activeGuide.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      className={`guide-tab-pill ${isSelected ? "is-active" : ""}`}
+                      onClick={() => setSelectedFeatureId(item.id)}
+                    >
+                      {item.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
           )}
 
-          <div className="guide-scope-box">
-            <strong className="text-xs">Hak Akses {catalog.roleLabel}:</strong>{" "}
-            <span className="text-xs muted">{activeGuide.roleScopeNote}</span>
+          <div className="guide-dialog-body">
+            <div className="stack-xs">
+              <h3 className="guide-section-heading">Langkah Penggunaan</h3>
+              <ol
+                className={`guide-step-list ${
+                  activeGuide.steps.length <= 2 ? "is-few" : ""
+                }`}
+              >
+                {activeGuide.steps.map((step, index) => (
+                  <li key={step.title} className="guide-step-card">
+                    <span className="guide-step-num" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <div className="stack-xs" style={{ minInlineSize: 0 }}>
+                      <strong className="text-sm">{step.title}</strong>
+                      <p className="text-xs muted">{step.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="guide-bottom-grid">
+              {activeGuide.tips.length > 0 && (
+                <div className="guide-tips-box stack-xs">
+                  <h3 className="guide-section-heading">Tips &amp; Hal Penting</h3>
+                  <ul className="guide-tip-list">
+                    {activeGuide.tips.map((tip) => (
+                      <li key={tip} className="text-xs">
+                        {tip}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div className="guide-scope-box stack-xs">
+                <strong className="text-xs">Hak Akses {catalog.roleLabel}</strong>
+                <p className="text-xs muted">{activeGuide.roleScopeNote}</p>
+              </div>
+            </div>
           </div>
         </div>
 

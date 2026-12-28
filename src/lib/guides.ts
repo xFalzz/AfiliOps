@@ -809,7 +809,7 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
   },
 
   auth: {
-    roleLabel: "Akses Akun Pintar",
+    roleLabel: "Masuk & Daftar",
     roleBadgeClass: "status-safe",
     overviewNote:
       "AfiliOps menggunakan sistem Masuk & Daftar Pintar: Anda cukup memakai satu akun, dan sistem akan langsung mengarahkan Anda ke portal peran dan brand yang tepat.",
