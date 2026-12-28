@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { AiDashboardSummary, CampaignRecord, SubmissionRecord } from "@/db/types";
 import { labelPayoutStatus, labelSeverity, labelSubmissionStatus } from "@/lib/labels";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
-import { formatRp, type WorkspaceTab } from "./types";
+import { SocialLinksBadges } from "./SocialPlatformUi";
+import { formatRp, type SerializedCreatorDto, type WorkspaceTab } from "./types";
 
 interface OverviewTabProps {
   readonly actorName: string;
@@ -12,6 +13,7 @@ interface OverviewTabProps {
   readonly summary: AiDashboardSummary | null;
   readonly companion: CompanionStatusResponse | null;
   readonly campaign: CampaignRecord;
+  readonly creators?: readonly SerializedCreatorDto[];
   readonly submissions: readonly SubmissionRecord[];
   readonly isAnalyzing: boolean;
   readonly onRefreshAi: () => void;
@@ -34,6 +36,7 @@ export function OverviewTab({
   summary,
   companion,
   campaign,
+  creators = [],
   submissions,
   isAnalyzing,
   onRefreshAi,
@@ -544,9 +547,19 @@ export function OverviewTab({
                     const matchingSub = submissions.find(
                       (s) => s.creatorHandle.toLowerCase() === creator.handle.toLowerCase(),
                     );
+                    const matchedCreator = creators.find(
+                      (c) => c.handle.toLowerCase() === creator.handle.toLowerCase(),
+                    );
                     return (
                       <tr key={creator.handle}>
-                        <td style={{ fontWeight: 700 }}>{creator.handle}</td>
+                        <td>
+                          <div className="stack-xs">
+                            <strong className="mono">{creator.handle}</strong>
+                            {matchedCreator && matchedCreator.socialAccounts.length > 0 && (
+                              <SocialLinksBadges accounts={matchedCreator.socialAccounts} />
+                            )}
+                          </div>
+                        </td>
                         <td className="mono">
                           {creator.complianceScore !== null
                             ? `${creator.complianceScore}/100`

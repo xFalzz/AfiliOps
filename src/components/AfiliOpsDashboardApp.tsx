@@ -1399,6 +1399,7 @@ export function AfiliOpsDashboardApp({
                   summary={state.summary}
                   companion={state.companion}
                   campaign={state.activeCampaign}
+                  creators={state.creators}
                   submissions={state.submissions}
                   isAnalyzing={isAnalyzingAi}
                   onRefreshAi={() => void handleRefreshAi()}

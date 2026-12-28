@@ -2,6 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { labelPlatform } from "@/lib/labels";
+import {
+  normalizeSocialPlatformId,
+  resolveSocialAccountsWithFallback,
+  sanitizeSocialAccounts,
+  type SocialAccountDraft,
+} from "@/lib/social-platforms";
+import { SocialAccountsPicker, SocialLinksBadges } from "./SocialPlatformUi";
 import { formatRp, type SerializedCreatorDto } from "./types";
 
 interface CreatorsTabProps {
@@ -10,10 +17,11 @@ interface CreatorsTabProps {
 }
 
 export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
-  const [handle, setHandle] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [tier, setTier] = useState("Kreator Mikro");
-  const [platform, setPlatform] = useState("tiktok_shop");
+  const [createSocials, setCreateSocials] = useState<SocialAccountDraft[]>([
+    { platform: "tiktok_shop", username: "" },
+  ]);
   const [baseFeeIdr, setBaseFeeIdr] = useState("0");
   const [commissionPct, setCommissionPct] = useState("10");
   const [searchQuery, setSearchQuery] = useState("");
@@ -26,7 +34,9 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
   const [editingCreator, setEditingCreator] = useState<SerializedCreatorDto | null>(null);
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editTier, setEditTier] = useState("Kreator Mikro");
-  const [editPlatform, setEditPlatform] = useState("tiktok_shop");
+  const [editSocials, setEditSocials] = useState<SocialAccountDraft[]>([
+    { platform: "tiktok_shop", username: "" },
+  ]);
   const [editBaseFeeIdr, setEditBaseFeeIdr] = useState("0");
   const [editCommissionPct, setEditCommissionPct] = useState("10");
   const [isUpdating, setIsUpdating] = useState(false);
@@ -47,7 +57,21 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
     setEditingCreator(creator);
     setEditDisplayName(creator.displayName);
     setEditTier(creator.tier);
-    setEditPlatform(creator.platform);
+    const resolved = resolveSocialAccountsWithFallback(
+      creator.socialAccounts,
+      creator.platform,
+      creator.handle,
+    );
+    setEditSocials(
+      resolved.length > 0
+        ? resolved.map((acc) => ({ platform: acc.platform, username: acc.username }))
+        : [
+            {
+              platform: normalizeSocialPlatformId(creator.platform),
+              username: creator.handle.replace(/^@+/, ""),
+            },
+          ],
+    );
     setEditBaseFeeIdr(String(creator.defaultBaseFeeIdr ?? "0"));
     setEditCommissionPct((creator.defaultCommissionBps / 100).toFixed(1));
   }
@@ -55,17 +79,30 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
   const filtered = creators.filter((c) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return true;
+    const matchesSocial = (c.socialAccounts ?? []).some(
+      (s) =>
+        s.handle.toLowerCase().includes(q) ||
+        s.username.toLowerCase().includes(q) ||
+        labelPlatform(s.platform).toLowerCase().includes(q),
+    );
     return (
       c.handle.toLowerCase().includes(q) ||
       c.displayName.toLowerCase().includes(q) ||
       labelPlatform(c.platform).toLowerCase().includes(q) ||
-      c.tier.toLowerCase().includes(q)
+      c.tier.toLowerCase().includes(q) ||
+      matchesSocial
     );
   });
 
   async function handleCreateCreator(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
+    const cleanSocials = sanitizeSocialAccounts(createSocials);
+    if (cleanSocials.length === 0) {
+      setErrorMsg("Pilih minimal satu platform sosial media dan isi username kreator.");
+      return;
+    }
+
     setIsSaving(true);
     try {
       const pctNum = Number(commissionPct);
@@ -74,10 +111,11 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          handle: handle.trim(),
+          handle: cleanSocials[0]!.handle,
           displayName: displayName.trim(),
           tier: tier.trim(),
-          platform,
+          platform: cleanSocials[0]!.platform,
+          socialAccounts: cleanSocials,
           defaultBaseFeeIdr: baseFeeIdr.replace(/[^0-9]/g, "") || "0",
           defaultCommissionBps: bps,
         }),
@@ -86,8 +124,8 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
       if (!res.ok) {
         throw new Error(data.message || "Gagal mendaftarkan kreator.");
       }
-      setHandle("");
       setDisplayName("");
+      setCreateSocials([{ platform: "tiktok_shop", username: "" }]);
       setBaseFeeIdr("0");
       setCommissionPct("10");
       await onDataMutated(`Kreator ${data.creator.handle} berhasil ditambahkan.`);
@@ -102,6 +140,12 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
     e.preventDefault();
     if (!editingCreator) return;
     setEditError(null);
+    const cleanSocials = sanitizeSocialAccounts(editSocials);
+    if (cleanSocials.length === 0) {
+      setEditError("Pilih minimal satu platform sosial media dan isi username kreator.");
+      return;
+    }
+
     setIsUpdating(true);
     try {
       const pctNum = Number(editCommissionPct);
@@ -113,7 +157,8 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
           id: editingCreator.id,
           displayName: editDisplayName.trim(),
           tier: editTier.trim(),
-          platform: editPlatform,
+          platform: cleanSocials[0]!.platform,
+          socialAccounts: cleanSocials,
           defaultBaseFeeIdr: editBaseFeeIdr.replace(/[^0-9]/g, "") || "0",
           defaultCommissionBps: bps,
         }),
@@ -124,7 +169,7 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
       }
       const handleLabel = editingCreator.handle;
       setEditingCreator(null);
-      await onDataMutated(`Tarif dan profil kreator ${handleLabel} berhasil diperbarui.`);
+      await onDataMutated(`Profil, sosial media, dan tarif ${handleLabel} berhasil diperbarui.`);
     } catch (err) {
       setEditError(err instanceof Error ? err.message : "Gagal memperbarui data kreator.");
     } finally {
@@ -158,8 +203,8 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
           <div>
             <h2>Kreator Terdaftar ({creators.length})</h2>
             <p className="text-sm muted">
-              Fee tetap dan persentase komisi di sini otomatis dipakai saat menghitung laporan
-              penjualan brand ini.
+              Klik lencana sosial media untuk membuka profil resmi kreator secara langsung. Fee tetap
+              dan komisi otomatis dipakai saat menghitung laporan penjualan.
             </p>
           </div>
           <div className="field-group" style={{ minWidth: "210px" }}>
@@ -170,7 +215,7 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
               id="creator-search"
               type="search"
               className="input"
-              placeholder="Cari akun atau nama..."
+              placeholder="Cari akun, nama, atau sosmed..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -197,9 +242,8 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Akun Kreator</th>
-                  <th>Nama</th>
-                  <th>Platform</th>
+                  <th>Kreator</th>
+                  <th>Sosial Media (Klik untuk Kunjungi)</th>
                   <th>Kategori</th>
                   <th className="num">Fee Tetap</th>
                   <th className="num">Komisi</th>
@@ -207,37 +251,48 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((c) => (
-                  <tr key={c.id}>
-                    <td className="mono" style={{ fontWeight: 600 }}>
-                      {c.handle}
-                    </td>
-                    <td>{c.displayName}</td>
-                    <td>{labelPlatform(c.platform)}</td>
-                    <td>{c.tier}</td>
-                    <td className="num mono">{formatRp(c.defaultBaseFeeIdr)}</td>
-                    <td className="num mono">{(c.defaultCommissionBps / 100).toFixed(1)}%</td>
-                    <td>
-                      <div className="row-wrap">
-                        <button
-                          type="button"
-                          className="btn btn-sm"
-                          onClick={() => openEditModal(c)}
-                        >
-                          Ubah Tarif
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          disabled={deletingId === c.id}
-                          onClick={() => void handleDeleteCreator(c.id, c.handle)}
-                        >
-                          {deletingId === c.id ? "Menghapus..." : "Hapus"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((c) => {
+                  const accounts = resolveSocialAccountsWithFallback(
+                    c.socialAccounts,
+                    c.platform,
+                    c.handle,
+                  );
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <div className="stack-xs">
+                          <strong>{c.displayName}</strong>
+                          <span className="text-xs muted mono">{c.handle}</span>
+                        </div>
+                      </td>
+                      <td>
+                        <SocialLinksBadges accounts={accounts} />
+                      </td>
+                      <td>{c.tier}</td>
+                      <td className="num mono">{formatRp(c.defaultBaseFeeIdr)}</td>
+                      <td className="num mono">{(c.defaultCommissionBps / 100).toFixed(1)}%</td>
+                      <td>
+                        <div className="row-wrap">
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => openEditModal(c)}
+                          >
+                            Ubah
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            disabled={deletingId === c.id}
+                            onClick={() => void handleDeleteCreator(c.id, c.handle)}
+                          >
+                            {deletingId === c.id ? "Menghapus..." : "Hapus"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -248,23 +303,9 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
         <div className="stack-xs">
           <h2>Tambah Kreator Baru</h2>
           <p className="text-sm muted">
-            Atur profil dan kesepakatan komisi kreator agar perhitungan pembayaran selalu konsisten.
+            Pilih satu atau lebih sosial media kreator beserta tarif komisinya agar tautan profil dan
+            perhitungan pembayaran selalu akurat.
           </p>
-        </div>
-
-        <div className="field-group">
-          <label htmlFor="creator-handle" className="field-label">
-            Nama Akun Media Sosial
-          </label>
-          <input
-            id="creator-handle"
-            type="text"
-            className="input mono"
-            placeholder="@namakreator"
-            value={handle}
-            onChange={(e) => setHandle(e.target.value)}
-            required
-          />
         </div>
 
         <div className="field-group">
@@ -282,40 +323,28 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
           />
         </div>
 
-        <div className="form-grid-2">
-          <div className="field-group">
-            <label htmlFor="creator-platform" className="field-label">
-              Platform Utama
-            </label>
-            <select
-              id="creator-platform"
-              className="select"
-              value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
-            >
-              <option value="tiktok_shop">TikTok Shop</option>
-              <option value="shopee_video">Shopee Video</option>
-              <option value="instagram_reels">Instagram Reels</option>
-              <option value="youtube_shorts">YouTube Shorts</option>
-            </select>
-          </div>
+        <SocialAccountsPicker
+          idPrefix="create-creator-social"
+          value={createSocials}
+          onChange={setCreateSocials}
+          compact
+        />
 
-          <div className="field-group">
-            <label htmlFor="creator-tier" className="field-label">
-              Kategori Kreator
-            </label>
-            <select
-              id="creator-tier"
-              className="select"
-              value={tier}
-              onChange={(e) => setTier(e.target.value)}
-            >
-              <option value="Kreator Nano">Kreator Nano</option>
-              <option value="Kreator Mikro">Kreator Mikro</option>
-              <option value="Kreator Menengah">Kreator Menengah</option>
-              <option value="Kreator Utama">Kreator Utama</option>
-            </select>
-          </div>
+        <div className="field-group">
+          <label htmlFor="creator-tier" className="field-label">
+            Kategori Kreator
+          </label>
+          <select
+            id="creator-tier"
+            className="select"
+            value={tier}
+            onChange={(e) => setTier(e.target.value)}
+          >
+            <option value="Kreator Nano">Kreator Nano</option>
+            <option value="Kreator Mikro">Kreator Mikro</option>
+            <option value="Kreator Menengah">Kreator Menengah</option>
+            <option value="Kreator Utama">Kreator Utama</option>
+          </select>
         </div>
 
         <div className="form-grid-2">
@@ -360,7 +389,7 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
         </button>
       </form>
 
-      {/* Edit Creator Rate & Profile Dialog */}
+      {/* Edit Creator Socials, Rate & Profile Dialog */}
       <dialog
         ref={editDialogRef}
         className="modal-dialog"
@@ -374,7 +403,7 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
                 Ubah Profil &amp; Tarif {editingCreator?.handle}
               </h2>
               <p className="text-xs muted">
-                Perubahan berlaku untuk perhitungan komisi periode berikutnya di brand ini.
+                Perbarui tautan sosial media dan kesepakatan tarif kreator pada brand ini.
               </p>
             </div>
             <button
@@ -392,37 +421,20 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
             </div>
           )}
 
-          <div className="field-group">
-            <label htmlFor="edit-creator-name" className="field-label">
-              Nama Lengkap
-            </label>
-            <input
-              id="edit-creator-name"
-              type="text"
-              className="input"
-              value={editDisplayName}
-              onChange={(e) => setEditDisplayName(e.target.value)}
-              required
-              minLength={2}
-            />
-          </div>
-
           <div className="form-grid-2">
             <div className="field-group">
-              <label htmlFor="edit-creator-platform" className="field-label">
-                Platform Utama
+              <label htmlFor="edit-creator-name" className="field-label">
+                Nama Lengkap
               </label>
-              <select
-                id="edit-creator-platform"
-                className="select"
-                value={editPlatform}
-                onChange={(e) => setEditPlatform(e.target.value)}
-              >
-                <option value="tiktok_shop">TikTok Shop</option>
-                <option value="shopee_video">Shopee Video</option>
-                <option value="instagram_reels">Instagram Reels</option>
-                <option value="youtube_shorts">YouTube Shorts</option>
-              </select>
+              <input
+                id="edit-creator-name"
+                type="text"
+                className="input"
+                value={editDisplayName}
+                onChange={(e) => setEditDisplayName(e.target.value)}
+                required
+                minLength={2}
+              />
             </div>
 
             <div className="field-group">
@@ -442,6 +454,14 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
               </select>
             </div>
           </div>
+
+          <SocialAccountsPicker
+            idPrefix="edit-creator-social"
+            value={editSocials}
+            onChange={setEditSocials}
+            compact
+            label="Akun Sosial Media Kreator"
+          />
 
           <div className="form-grid-2">
             <div className="field-group">

@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       userId: actor.id,
       code: parsed.data.code,
       creatorHandle: parsed.data.creatorHandle ?? actor.creatorHandle,
+      socialAccounts: actor.socialAccounts,
       fallbackDisplayName: actor.displayName,
     });
 

@@ -24,6 +24,10 @@ export function labelPlatform(platform: string): string {
       return "Instagram Reels";
     case "youtube_shorts":
       return "YouTube Shorts";
+    case "facebook":
+      return "Facebook";
+    case "x_twitter":
+      return "X (Twitter)";
     default:
       return platform;
   }

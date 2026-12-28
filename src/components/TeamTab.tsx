@@ -8,6 +8,8 @@ import type {
   CampaignApplicationRecord,
 } from "@/db/types";
 import { ROLE_META } from "@/lib/roles";
+import type { SocialAccountEntry } from "@/lib/social-platforms";
+import { SocialLinksBadges } from "./SocialPlatformUi";
 
 interface BrandMemberDto {
   readonly id: string;
@@ -18,6 +20,7 @@ interface BrandMemberDto {
   readonly role: BrandRole;
   readonly status: "active" | "suspended";
   readonly creatorHandle: string | null;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly joinedAt: string;
 }
 
@@ -342,8 +345,10 @@ export function TeamTab({
                 {applications.map((app) => (
                   <tr key={app.id}>
                     <td>
-                      <strong>{app.creatorHandle}</strong>
-                      <div className="text-xs muted">{app.applicantName}</div>
+                      <div className="stack-xs">
+                        <strong>{app.applicantName}</strong>
+                        <SocialLinksBadges accounts={app.socialAccounts} emptyLabel={app.creatorHandle} />
+                      </div>
                     </td>
                     <td>
                       <strong>{app.campaignName}</strong>
@@ -495,7 +500,12 @@ export function TeamTab({
                           )}
                         </td>
                         <td className="text-sm">{m.email}</td>
-                        <td className="text-sm mono muted">{m.creatorHandle ?? "-"}</td>
+                        <td>
+                          <SocialLinksBadges
+                            accounts={m.socialAccounts}
+                            emptyLabel={m.creatorHandle ?? "-"}
+                          />
+                        </td>
                         <td>
                           <span className="status-chip">{ROLE_META[m.role].label}</span>
                         </td>

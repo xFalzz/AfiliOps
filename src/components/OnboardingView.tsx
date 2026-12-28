@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { AuthenticatedActor } from "@/lib/supabase/server";
+import {
+  sanitizeSocialAccounts,
+  type SocialAccountDraft,
+} from "@/lib/social-platforms";
 import { HelpGuideTrigger } from "./HelpGuideModal";
+import { SocialAccountsPicker } from "./SocialPlatformUi";
 
 interface OnboardingViewProps {
   readonly user: AuthenticatedActor;
@@ -17,7 +22,17 @@ export function OnboardingView({ user }: OnboardingViewProps) {
   const [brandName, setBrandName] = useState("");
   const [niche, setNiche] = useState("skincare");
   const [inviteCode, setInviteCode] = useState("");
-  const [creatorHandle, setCreatorHandle] = useState(user.creatorHandle ?? "");
+  const [socialDrafts, setSocialDrafts] = useState<SocialAccountDraft[]>(() => {
+    if (user.socialAccounts && user.socialAccounts.length > 0) {
+      return user.socialAccounts.map((s) => ({ platform: s.platform, username: s.username }));
+    }
+    return [
+      {
+        platform: "tiktok_shop",
+        username: user.creatorHandle ? user.creatorHandle.replace(/^@+/, "") : "",
+      },
+    ];
+  });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -27,6 +42,13 @@ export function OnboardingView({ user }: OnboardingViewProps) {
     setSubmitting(true);
 
     try {
+      const cleanSocials = sanitizeSocialAccounts(socialDrafts);
+      if (choice === "register_kreator" && cleanSocials.length === 0) {
+        setErrorMsg("Pilih minimal satu platform sosial media dan isi username Anda.");
+        setSubmitting(false);
+        return;
+      }
+
       const payload =
         choice === "create_brand"
           ? { mode: "create_brand", brandName: brandName.trim(), niche }
@@ -34,11 +56,13 @@ export function OnboardingView({ user }: OnboardingViewProps) {
             ? {
                 mode: "join_with_invite",
                 inviteCode: inviteCode.trim(),
-                creatorHandle: creatorHandle.trim() || null,
+                creatorHandle: cleanSocials[0]?.handle ?? null,
+                socialAccounts: cleanSocials,
               }
             : {
                 mode: "register_kreator",
-                creatorHandle: creatorHandle.trim(),
+                creatorHandle: cleanSocials[0]?.handle ?? "",
+                socialAccounts: cleanSocials,
                 inviteCode: inviteCode.trim() || null,
               };
 
@@ -188,38 +212,24 @@ export function OnboardingView({ user }: OnboardingViewProps) {
                   required
                 />
               </div>
-              <div className="field-group">
-                <label htmlFor="onb-invite-handle" className="field-label">
-                  Akun @handle (isi jika diundang sebagai Kreator)
-                </label>
-                <input
-                  id="onb-invite-handle"
-                  type="text"
-                  className="input mono"
-                  placeholder="@akunanda"
-                  value={creatorHandle}
-                  onChange={(e) => setCreatorHandle(e.target.value)}
-                />
-              </div>
+              <SocialAccountsPicker
+                idPrefix="onb-invite-social"
+                value={socialDrafts}
+                onChange={setSocialDrafts}
+                compact
+                label="Sosial Media (isi jika diundang sebagai Kreator)"
+              />
             </div>
           )}
 
           {choice === "register_kreator" && (
-            <div className="form-grid-2">
-              <div className="field-group">
-                <label htmlFor="onb-kreator-handle" className="field-label">
-                  Akun Media Sosial (@handle)
-                </label>
-                <input
-                  id="onb-kreator-handle"
-                  type="text"
-                  className="input mono"
-                  placeholder="@akunanda"
-                  value={creatorHandle}
-                  onChange={(e) => setCreatorHandle(e.target.value)}
-                  required
-                />
-              </div>
+            <div className="stack-sm">
+              <SocialAccountsPicker
+                idPrefix="onb-kreator-social"
+                value={socialDrafts}
+                onChange={setSocialDrafts}
+                compact
+              />
               <div className="field-group">
                 <label htmlFor="onb-kreator-invite" className="field-label">
                   Kode Undangan Brand (opsional)

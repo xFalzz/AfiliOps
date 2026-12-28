@@ -18,6 +18,7 @@ import {
 } from "@/lib/labels";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
+import { SocialLinksBadges } from "./SocialPlatformUi";
 import { StoryboardCanvas } from "./StoryboardCanvas";
 import type {
   RevisionGuideDto,
@@ -65,6 +66,11 @@ export function ComplianceTab({
 }: ComplianceTabProps) {
   const activeSubmission =
     submissions.find((s) => s.id === selectedSubmissionId) ?? submissions[0] ?? null;
+  const activeCreator = activeSubmission
+    ? creators.find(
+        (c) => c.handle.toLowerCase() === activeSubmission.creatorHandle.toLowerCase(),
+      ) ?? null
+    : null;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [currentSec, setCurrentSec] = useState(
@@ -398,7 +404,7 @@ export function ComplianceTab({
           {activeSubmission ? (
             <div className="surface-card stack-md">
               <div className="row-between">
-                <div>
+                <div className="stack-xs">
                   <h2>
                     {activeSubmission.creatorHandle} (Versi {activeSubmission.version})
                   </h2>
@@ -407,6 +413,9 @@ export function ComplianceTab({
                       ? "Video terunggah dan siap diputar"
                       : "Draf naskah dan caption"}
                   </p>
+                  {activeCreator && activeCreator.socialAccounts.length > 0 && (
+                    <SocialLinksBadges accounts={activeCreator.socialAccounts} />
+                  )}
                 </div>
                 <div className="row-wrap">
                   <span

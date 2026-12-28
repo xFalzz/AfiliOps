@@ -23,7 +23,13 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
+import {
+  resolveSocialAccountsWithFallback,
+  sanitizeSocialAccounts,
+  type SocialAccountDraft,
+} from "@/lib/social-platforms";
 import { HelpGuideTrigger } from "./HelpGuideModal";
+import { SocialAccountsPicker, SocialLinksBadges } from "./SocialPlatformUi";
 import { formatRp, type AuthUserDto, type SerializedPayoutBatch } from "./types";
 
 type KreatorTab = "home" | "explore" | "upload" | "drafts" | "commissions" | "profile";
@@ -200,7 +206,16 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
 
   // Profile state
   const [fullName, setFullName] = useState(initialUser.displayName);
-  const [creatorHandle, setCreatorHandle] = useState(initialUser.creatorHandle ?? "");
+  const [socialDrafts, setSocialDrafts] = useState<SocialAccountDraft[]>(() => {
+    const resolved = resolveSocialAccountsWithFallback(
+      initialUser.socialAccounts,
+      "tiktok_shop",
+      initialUser.creatorHandle,
+    );
+    return resolved.length > 0
+      ? resolved.map((acc) => ({ platform: acc.platform, username: acc.username }))
+      : [{ platform: "tiktok_shop", username: "" }];
+  });
   const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Earnings simulator state
@@ -444,6 +459,8 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     setVideoFile(file);
   }
 
+  const primaryHandleFromDrafts = sanitizeSocialAccounts(socialDrafts)[0]?.handle ?? "";
+
   async function handleJoinByCode(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -454,7 +471,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: joinCode.trim(),
-          creatorHandle: user.creatorHandle || creatorHandle.trim() || null,
+          creatorHandle: user.creatorHandle || primaryHandleFromDrafts || null,
         }),
       });
       const json = await res.json();
@@ -471,7 +488,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
 
   async function handleApplyPublicCampaign(targetCampaignId: string, campName: string) {
     setErrorMsg(null);
-    const activeHandle = user.creatorHandle || creatorHandle.trim();
+    const activeHandle = user.creatorHandle || primaryHandleFromDrafts;
     if (!activeHandle) {
       setErrorMsg("Simpan akun media sosial (@handle) Anda dulu di menu Profil sebelum melamar.");
       setActiveTab("profile");
@@ -502,7 +519,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    const activeHandle = user.creatorHandle || creatorHandle.trim();
+    const activeHandle = user.creatorHandle || primaryHandleFromDrafts;
     if (!activeHandle) {
       setErrorMsg("Atur akun media sosial (@handle) Anda terlebih dahulu di menu Profil.");
       setActiveTab("profile");
@@ -560,15 +577,21 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
-    setIsSavingProfile(true);
     setErrorMsg(null);
+    const cleanSocials = sanitizeSocialAccounts(socialDrafts);
+    if (cleanSocials.length === 0) {
+      setErrorMsg("Pilih minimal satu platform sosial media dan isi username Anda (minimal 2 karakter).");
+      return;
+    }
+    setIsSavingProfile(true);
     try {
       const res = await fetch("/api/auth/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           fullName: fullName.trim(),
-          creatorHandle: creatorHandle.trim() || null,
+          creatorHandle: cleanSocials[0]!.handle,
+          socialAccounts: cleanSocials,
         }),
       });
       const data = await res.json();
@@ -577,8 +600,9 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
         ...prev,
         displayName: data.profile.fullName,
         creatorHandle: data.profile.creatorHandle,
+        socialAccounts: data.profile.socialAccounts,
       }));
-      setToast("Profil dan akun media sosial (@handle) berhasil disimpan.");
+      setToast("Profil dan semua tautan sosial media berhasil disimpan dan disinkronkan ke seluruh brand.");
       await loadData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Gagal menyimpan profil.");
@@ -2128,8 +2152,9 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                   <form className="surface-card stack-md" onSubmit={handleSaveProfile}>
                     <h2>Profil &amp; Akun Media Sosial</h2>
                     <p className="text-sm muted">
-                      Akun @handle Anda dipakai untuk mencocokkan draf video dan laporan pesanan di
-                      semua brand yang Anda ikuti.
+                      Tambahkan seluruh akun sosial media aktif Anda (TikTok, Instagram, Shopee,
+                      YouTube, Facebook, X). Owner dan Admin brand bisa langsung mengunjungi profil
+                      Anda melalui tautan terverifikasi.
                     </p>
                     <div className="field-group">
                       <label htmlFor="kr-prof-name" className="field-label">
@@ -2144,22 +2169,21 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                         required
                       />
                     </div>
-                    <div className="field-group">
-                      <label htmlFor="kr-prof-handle" className="field-label">
-                        Akun Media Sosial / Affiliate Handle (@handle)
-                      </label>
-                      <input
-                        id="kr-prof-handle"
-                        type="text"
-                        className="input mono"
-                        placeholder="@namakreator"
-                        value={creatorHandle}
-                        onChange={(e) => setCreatorHandle(e.target.value)}
-                        required
-                      />
-                    </div>
+                    <SocialAccountsPicker
+                      idPrefix="kr-prof-social"
+                      value={socialDrafts}
+                      onChange={setSocialDrafts}
+                    />
+                    {user.socialAccounts && user.socialAccounts.length > 0 && (
+                      <div className="surface-subtle stack-xs">
+                        <span className="text-xs muted" style={{ fontWeight: 600 }}>
+                          Tautan Tersimpan Saat Ini (Terlihat oleh Owner &amp; Admin)
+                        </span>
+                        <SocialLinksBadges accounts={user.socialAccounts} />
+                      </div>
+                    )}
                     <button type="submit" className="btn btn-primary" disabled={isSavingProfile}>
-                      {isSavingProfile ? "Menyimpan..." : "Simpan Profil"}
+                      {isSavingProfile ? "Menyimpan..." : "Simpan Profil & Sosial Media"}
                     </button>
                   </form>
 

@@ -7,6 +7,7 @@ import {
 import { updateOwnUserProfile } from "@/db/rbac-repository";
 import { ApiError, handleApiError } from "@/lib/errors";
 import { getDashboardPathForRole } from "@/lib/roles";
+import { sanitizeSocialAccounts, SOCIAL_PLATFORM_IDS } from "@/lib/social-platforms";
 import {
   ACTIVE_BRAND_COOKIE,
   requireAuthenticatedActor,
@@ -21,6 +22,11 @@ const COOKIE_OPTS = {
   maxAge: 60 * 60 * 24 * 30,
 };
 
+const SocialAccountInputSchema = z.object({
+  platform: z.enum(SOCIAL_PLATFORM_IDS),
+  username: z.string().trim().min(1).max(160),
+});
+
 const OnboardingSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("create_brand"),
@@ -33,11 +39,13 @@ const OnboardingSchema = z.discriminatedUnion("mode", [
     fullName: z.string().trim().min(2).max(120).optional(),
     inviteCode: z.string().trim().min(4, "Masukkan kode undangan yang valid.").max(40),
     creatorHandle: z.string().trim().max(80).optional().nullable(),
+    socialAccounts: z.array(SocialAccountInputSchema).max(6).optional(),
   }),
   z.object({
     mode: z.literal("register_kreator"),
     fullName: z.string().trim().min(2).max(120).optional(),
-    creatorHandle: z.string().trim().min(2, "Isi akun @handle kreator minimal 2 karakter.").max(80),
+    creatorHandle: z.string().trim().max(80).optional().nullable(),
+    socialAccounts: z.array(SocialAccountInputSchema).max(6).optional(),
     inviteCode: z.string().trim().max(40).optional().nullable(),
   }),
 ]);
@@ -87,16 +95,20 @@ export async function POST(request: Request) {
     }
 
     if (input.mode === "join_with_invite") {
-      if (input.creatorHandle) {
+      const cleanSocials = sanitizeSocialAccounts(input.socialAccounts);
+      const primaryHandle = cleanSocials[0]?.handle ?? input.creatorHandle ?? actor.creatorHandle;
+      if (cleanSocials.length > 0 || input.creatorHandle) {
         await updateOwnUserProfile({
           userId: actor.id,
-          creatorHandle: input.creatorHandle,
+          creatorHandle: primaryHandle,
+          socialAccounts: cleanSocials.length > 0 ? cleanSocials : undefined,
         });
       }
       const joined = await redeemBrandInviteCode({
         userId: actor.id,
         code: input.inviteCode,
-        creatorHandle: input.creatorHandle ?? actor.creatorHandle,
+        creatorHandle: primaryHandle,
+        socialAccounts: cleanSocials.length > 0 ? cleanSocials : actor.socialAccounts,
         fallbackDisplayName: input.fullName ?? actor.displayName,
       });
 
@@ -119,10 +131,21 @@ export async function POST(request: Request) {
       return response;
     }
 
+    const cleanSocials = sanitizeSocialAccounts(input.socialAccounts);
+    const resolvedHandle = cleanSocials[0]?.handle ?? input.creatorHandle?.trim() ?? null;
+    if (!resolvedHandle || resolvedHandle.replace(/^@+/, "").length < 2) {
+      throw new ApiError(
+        422,
+        "CREATOR_SOCIAL_REQUIRED",
+        "Pilih minimal satu platform sosial media dan isi username kreator Anda.",
+      );
+    }
+
     await updateOwnUserProfile({
       userId: actor.id,
       fullName: input.fullName,
-      creatorHandle: input.creatorHandle,
+      creatorHandle: resolvedHandle,
+      socialAccounts: cleanSocials.length > 0 ? cleanSocials : undefined,
     });
 
     let joinedBrand = null;
@@ -131,7 +154,8 @@ export async function POST(request: Request) {
       const joined = await redeemBrandInviteCode({
         userId: actor.id,
         code: input.inviteCode,
-        creatorHandle: input.creatorHandle,
+        creatorHandle: resolvedHandle,
+        socialAccounts: cleanSocials,
         fallbackDisplayName: input.fullName ?? actor.displayName,
       });
       joinedBrand = joined.brand;

@@ -37,6 +37,11 @@ import type {
   ToolTier,
 } from "./types";
 import { ApiError } from "@/lib/errors";
+import {
+  resolveSocialAccountsWithFallback,
+  sanitizeSocialAccounts,
+  type SocialAccountEntry,
+} from "@/lib/social-platforms";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 
 export const DEFAULT_REALTIME_POLICY: AutonomyPolicy = {
@@ -107,6 +112,11 @@ function mapCreator(row: typeof creators.$inferSelect): CreatorRecord {
     initials: row.initials,
     tier: row.tier,
     platform: row.platform,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      row.socialAccounts,
+      row.platform,
+      row.handle,
+    ),
     defaultBaseFeeIdr: BigInt(row.defaultBaseFeeIdr ?? 0),
     defaultCommissionBps: row.defaultCommissionBps,
   };
@@ -397,12 +407,22 @@ export async function findOrCreateCreatorForBrand(params: {
   readonly displayName?: string;
   readonly tier?: string;
   readonly platform?: string;
+  readonly socialAccounts?: readonly SocialAccountEntry[];
   readonly defaultBaseFeeIdr?: bigint;
   readonly defaultCommissionBps?: number;
 }): Promise<CreatorRecord> {
-  const normalized = params.handle.trim().startsWith("@")
-    ? params.handle.trim().toLowerCase()
-    : `@${params.handle.trim().toLowerCase()}`;
+  const cleanSocials = sanitizeSocialAccounts(params.socialAccounts);
+  const normalized =
+    cleanSocials[0]?.handle ??
+    (params.handle.trim().startsWith("@")
+      ? params.handle.trim().toLowerCase()
+      : `@${params.handle.trim().toLowerCase()}`);
+  const resolvedPlatform = cleanSocials[0]?.platform ?? params.platform?.trim() ?? "tiktok_shop";
+  const effectiveSocials = resolveSocialAccountsWithFallback(
+    cleanSocials,
+    resolvedPlatform,
+    normalized,
+  );
 
   const existing = await db()
     .select()
@@ -448,7 +468,8 @@ export async function findOrCreateCreatorForBrand(params: {
       displayName,
       initials,
       tier: params.tier?.trim() || "Kreator Mikro",
-      platform: params.platform?.trim() || "tiktok_shop",
+      platform: resolvedPlatform,
+      socialAccounts: effectiveSocials,
       defaultBaseFeeIdr: params.defaultBaseFeeIdr ?? 0n,
       defaultCommissionBps: params.defaultCommissionBps ?? 1000,
     })
@@ -464,12 +485,16 @@ export async function createCreatorForBrand(params: {
   readonly displayName: string;
   readonly tier: string;
   readonly platform: string;
+  readonly socialAccounts?: readonly SocialAccountEntry[];
   readonly defaultBaseFeeIdr: bigint;
   readonly defaultCommissionBps: number;
 }): Promise<CreatorRecord> {
-  const normalized = params.handle.trim().startsWith("@")
-    ? params.handle.trim().toLowerCase()
-    : `@${params.handle.trim().toLowerCase()}`;
+  const cleanSocials = sanitizeSocialAccounts(params.socialAccounts);
+  const normalized =
+    cleanSocials[0]?.handle ??
+    (params.handle.trim().startsWith("@")
+      ? params.handle.trim().toLowerCase()
+      : `@${params.handle.trim().toLowerCase()}`);
 
   const existing = await db()
     .select()
@@ -487,7 +512,8 @@ export async function createCreatorForBrand(params: {
     handle: normalized,
     displayName: params.displayName,
     tier: params.tier,
-    platform: params.platform,
+    platform: cleanSocials[0]?.platform ?? params.platform,
+    socialAccounts: cleanSocials,
     defaultBaseFeeIdr: params.defaultBaseFeeIdr,
     defaultCommissionBps: params.defaultCommissionBps,
   });
@@ -499,6 +525,7 @@ export async function updateCreatorForBrand(params: {
   readonly displayName?: string;
   readonly tier?: string;
   readonly platform?: string;
+  readonly socialAccounts?: readonly SocialAccountEntry[];
   readonly defaultBaseFeeIdr?: bigint;
   readonly defaultCommissionBps?: number;
 }): Promise<CreatorRecord | null> {
@@ -520,13 +547,33 @@ export async function updateCreatorForBrand(params: {
       .join("")
       .slice(0, 4) || existing[0].initials;
 
+  const cleanSocials =
+    params.socialAccounts !== undefined
+      ? sanitizeSocialAccounts(params.socialAccounts)
+      : undefined;
+
+  const nextPlatform =
+    cleanSocials && cleanSocials[0]
+      ? cleanSocials[0].platform
+      : params.platform?.trim() || existing[0].platform;
+
+  const nextSocialAccounts =
+    cleanSocials && cleanSocials.length > 0
+      ? cleanSocials
+      : resolveSocialAccountsWithFallback(
+          existing[0].socialAccounts,
+          nextPlatform,
+          existing[0].handle,
+        );
+
   const [updated] = await db()
     .update(creators)
     .set({
       displayName: nextDisplayName,
       initials: nextInitials,
       tier: params.tier?.trim() || existing[0].tier,
-      platform: params.platform?.trim() || existing[0].platform,
+      platform: nextPlatform,
+      socialAccounts: nextSocialAccounts,
       defaultBaseFeeIdr: params.defaultBaseFeeIdr ?? existing[0].defaultBaseFeeIdr,
       defaultCommissionBps: params.defaultCommissionBps ?? existing[0].defaultCommissionBps,
     })

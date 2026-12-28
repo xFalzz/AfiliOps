@@ -1,3 +1,5 @@
+import type { SocialAccountEntry } from "@/lib/social-platforms";
+
 export type RulebookPresetId = "skincare_anti_overclaim" | "fnb_health" | "fashion_local";
 
 export type BrandRole = "owner" | "admin" | "kreator";
@@ -50,6 +52,7 @@ export interface CampaignApplicationRecord {
   readonly applicantName: string;
   readonly applicantEmail: string;
   readonly creatorHandle: string;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly pitchNote: string;
   readonly status: CampaignApplicationStatus;
   readonly reviewedBy: string | null;
@@ -181,6 +184,7 @@ export interface CreatorRecord {
   readonly initials: string;
   readonly tier: string;
   readonly platform: string;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly defaultBaseFeeIdr: bigint;
   readonly defaultCommissionBps: number;
 }

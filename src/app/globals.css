@@ -1996,6 +1996,328 @@ body:has(dialog[open]) {
 }
 
 /* ==========================================================================
+   Multi-Platform Social Media Picker & Clickable Profile Links
+   ========================================================================== */
+.social-picker-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.social-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.42rem;
+}
+
+.social-platform-grid.is-compact {
+  gap: 0.36rem;
+}
+
+.social-chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-block-size: 44px;
+  padding: 0.32rem 0.58rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  text-align: start;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.social-chip-toggle:hover {
+  background: var(--bg-subtle);
+  border-color: var(--border-control);
+}
+
+.social-chip-toggle.is-active {
+  background: var(--safe-bg);
+  border-color: var(--brand-pine);
+  box-shadow: inset 0 0 0 1px var(--brand-pine);
+}
+
+.social-chip-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social-chip-check {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.social-chip-toggle.is-active .social-chip-check {
+  color: var(--safe-fg);
+}
+
+/* Authentic Brand Icon Badges (High Contrast Light & Dark) */
+.social-icon-badge {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 26px;
+  block-size: 26px;
+  border-radius: var(--radius-xs);
+  flex-shrink: 0;
+}
+
+.social-icon-badge.is-xs {
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 6px;
+}
+
+.social-icon-badge.is-tiktok_shop {
+  background: light-dark(#111315, #222926);
+  color: #ffffff;
+}
+
+.social-icon-badge.is-instagram_reels {
+  background: linear-gradient(135deg, #f58529 0%, #dd2a7b 52%, #8134af 100%);
+  color: #ffffff;
+}
+
+.social-icon-badge.is-shopee_video {
+  background: #ee4d2d;
+  color: #ffffff;
+}
+
+.social-icon-badge.is-youtube_shorts {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.social-icon-badge.is-facebook {
+  background: #1877f2;
+  color: #ffffff;
+}
+
+.social-icon-badge.is-x_twitter {
+  background: light-dark(#0f1419, #27302c);
+  color: #ffffff;
+}
+
+.social-inputs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.social-input-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+
+.social-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.social-input-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-inline-size: 112px;
+  font-size: 0.8rem;
+  color: var(--ink-primary);
+}
+
+.social-input-platform-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.social-primary-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  padding: 0.08rem 0.38rem;
+  border-radius: var(--radius-pill);
+  background: var(--focal-mint-bg);
+  color: var(--focal-mint-fg);
+}
+
+.social-input-field-wrap {
+  flex: 1 1 180px;
+  min-inline-size: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-xs);
+  background: var(--bg-elevated);
+  overflow: hidden;
+  min-block-size: 44px;
+}
+
+.social-input-field-wrap:focus-within {
+  outline: 2.5px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.social-url-prefix {
+  padding: 0 0.48rem;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  background: var(--bg-subtle);
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  border-inline-end: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.social-username-input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  padding: 0.4rem 0.58rem;
+  font-size: 0.875rem;
+  min-block-size: 44px;
+  outline: none;
+}
+
+@media (max-width: 1023px) {
+  .social-username-input {
+    font-size: 1rem;
+  }
+}
+
+.social-remove-btn {
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-canvas);
+  color: var(--ink-muted);
+  font-size: 1.1rem;
+  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.social-remove-btn:hover {
+  background: var(--crit-bg);
+  border-color: var(--crit-border);
+  color: var(--crit-fg);
+}
+
+.social-preview-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding-inline-start: 0.15rem;
+}
+
+.social-preview-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--brand-pine);
+  text-decoration: none;
+}
+
+.social-preview-link:hover {
+  text-decoration: underline;
+}
+
+/* Clickable Social Profile Pills in Owner & Admin Tables */
+.social-links-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.social-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  min-block-size: 36px;
+  padding: 0.22rem 0.58rem 0.22rem 0.28rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-primary);
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.social-link-pill:hover {
+  background: var(--safe-bg);
+  border-color: var(--brand-pine);
+  color: var(--safe-fg);
+}
+
+.social-link-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.social-link-platform {
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.social-link-pill:hover .social-link-platform {
+  color: var(--safe-fg);
+}
+
+.social-link-ext {
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.social-link-pill:hover .social-link-ext {
+  color: var(--safe-fg);
+}
+
+@media (max-width: 560px) {
+  .social-platform-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .social-url-prefix {
+    display: none;
+  }
+
+  .social-link-pill,
+  .social-preview-link {
+    min-block-size: 44px;
+  }
+}
+
+/* ==========================================================================
    Smart Login, Smart Register & Onboarding Shell (Balanced 50/50 + Mobile Form-First)
    ========================================================================== */
 .auth-shell {

@@ -22,6 +22,11 @@ import type {
 } from "./types";
 import { ApiError } from "@/lib/errors";
 import type { AppRole } from "@/lib/roles";
+import {
+  resolveSocialAccountsWithFallback,
+  sanitizeSocialAccounts,
+  type SocialAccountEntry,
+} from "@/lib/social-platforms";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 
 export interface BrandMemberDetail {
@@ -33,6 +38,7 @@ export interface BrandMemberDetail {
   readonly role: BrandRole;
   readonly status: "active" | "suspended";
   readonly creatorHandle: string | null;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly joinedAt: string;
 }
 
@@ -444,9 +450,21 @@ async function ensureCreatorInBrandTx(
     readonly userId: string;
     readonly handle: string;
     readonly displayName: string;
+    readonly socialAccounts?: readonly SocialAccountEntry[];
   },
 ): Promise<void> {
-  const normalized = normalizeHandle(params.handle) ?? `@kreator.${params.userId.slice(0, 6)}`;
+  const cleanSocials = sanitizeSocialAccounts(params.socialAccounts);
+  const normalized =
+    cleanSocials[0]?.handle ??
+    normalizeHandle(params.handle) ??
+    `@kreator.${params.userId.slice(0, 6)}`;
+  const primaryPlatform = cleanSocials[0]?.platform ?? "tiktok_shop";
+  const effectiveSocials = resolveSocialAccountsWithFallback(
+    cleanSocials,
+    primaryPlatform,
+    normalized,
+  );
+
   const existing = await tx
     .select()
     .from(creators)
@@ -454,11 +472,14 @@ async function ensureCreatorInBrandTx(
     .limit(1);
 
   if (existing[0]) {
-    if (!existing[0].userId) {
-      await tx
-        .update(creators)
-        .set({ userId: params.userId })
-        .where(eq(creators.id, existing[0].id));
+    const patch: Partial<typeof creators.$inferInsert> = {};
+    if (!existing[0].userId) patch.userId = params.userId;
+    if (cleanSocials.length > 0) {
+      patch.socialAccounts = effectiveSocials;
+      patch.platform = primaryPlatform;
+    }
+    if (Object.keys(patch).length > 0) {
+      await tx.update(creators).set(patch).where(eq(creators.id, existing[0].id));
     }
     return;
   }
@@ -480,7 +501,8 @@ async function ensureCreatorInBrandTx(
     displayName: params.displayName,
     initials,
     tier: "Kreator & Afiliator",
-    platform: "tiktok_shop",
+    platform: primaryPlatform,
+    socialAccounts: effectiveSocials,
     defaultBaseFeeIdr: 0n,
     defaultCommissionBps: 1000,
   });
@@ -490,6 +512,7 @@ export async function redeemBrandInviteCode(params: {
   readonly userId: string;
   readonly code: string;
   readonly creatorHandle?: string | null;
+  readonly socialAccounts?: readonly SocialAccountEntry[];
   readonly fallbackDisplayName?: string;
 }): Promise<{
   readonly brand: BrandRecord;
@@ -582,7 +605,14 @@ export async function redeemBrandInviteCode(params: {
         .where(eq(brandInvites.id, found.invite.id));
     }
 
+    const mergedSocials = sanitizeSocialAccounts(
+      params.socialAccounts && params.socialAccounts.length > 0
+        ? params.socialAccounts
+        : profile?.socialAccounts,
+    );
+
     const resolvedHandle =
+      mergedSocials[0]?.handle ??
       normalizeHandle(params.creatorHandle) ??
       normalizeHandle(profile?.creatorHandle) ??
       `@${(profile?.email.split("@")[0] ?? "kreator").replace(/[^a-z0-9._-]/gi, "").toLowerCase()}`;
@@ -593,6 +623,7 @@ export async function redeemBrandInviteCode(params: {
         userId: params.userId,
         handle: resolvedHandle,
         displayName: profile?.fullName || params.fallbackDisplayName || "Kreator",
+        socialAccounts: mergedSocials,
       });
     }
 
@@ -607,6 +638,9 @@ export async function redeemBrandInviteCode(params: {
       }
       if (targetRole === "kreator" && !profile.creatorHandle) {
         nextProfileUpdates.creatorHandle = resolvedHandle;
+      }
+      if (mergedSocials.length > 0) {
+        nextProfileUpdates.socialAccounts = mergedSocials;
       }
       await tx.update(userProfiles).set(nextProfileUpdates).where(eq(userProfiles.id, params.userId));
     }
@@ -649,6 +683,11 @@ export async function listBrandMembers(brandId: string): Promise<BrandMemberDeta
     role: r.membership.role as BrandRole,
     status: r.membership.status as "active" | "suspended",
     creatorHandle: r.profile.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      r.profile.socialAccounts,
+      "tiktok_shop",
+      r.profile.creatorHandle,
+    ),
     joinedAt: r.membership.createdAt.toISOString(),
   }));
 }
@@ -714,6 +753,11 @@ export async function updateBrandMemberRole(params: {
     role: updated.role as BrandRole,
     status: updated.status as "active" | "suspended",
     creatorHandle: target.profile.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      target.profile.socialAccounts,
+      "tiktok_shop",
+      target.profile.creatorHandle,
+    ),
     joinedAt: updated.createdAt.toISOString(),
   };
 }
@@ -798,6 +842,13 @@ export async function listUserCampaignApplications(
     applicantName: r.profile.fullName,
     applicantEmail: r.profile.email,
     creatorHandle: r.app.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      Array.isArray(r.app.socialAccounts) && (r.app.socialAccounts as unknown[]).length > 0
+        ? r.app.socialAccounts
+        : r.profile.socialAccounts,
+      "tiktok_shop",
+      r.app.creatorHandle,
+    ),
     pitchNote: r.app.pitchNote,
     status: r.app.status as CampaignApplicationStatus,
     reviewedBy: r.app.reviewedBy,
@@ -879,6 +930,18 @@ export async function applyToPublicCampaign(params: {
     throw new ApiError(422, "INVALID_HANDLE", "Isi akun @handle kreator minimal 2 karakter sebelum melamar.");
   }
 
+  const [profile] = await db
+    .select()
+    .from(userProfiles)
+    .where(eq(userProfiles.id, params.userId))
+    .limit(1);
+
+  const profileSocials = resolveSocialAccountsWithFallback(
+    profile?.socialAccounts,
+    "tiktok_shop",
+    normalizedHandle,
+  );
+
   const [inserted] = await db
     .insert(campaignApplications)
     .values({
@@ -886,16 +949,11 @@ export async function applyToPublicCampaign(params: {
       campaignId: found.campaign.id,
       userId: params.userId,
       creatorHandle: normalizedHandle,
+      socialAccounts: profileSocials,
       pitchNote: params.pitchNote.trim().slice(0, 600),
       status: "PENDING",
     })
     .returning();
-
-  const [profile] = await db
-    .select()
-    .from(userProfiles)
-    .where(eq(userProfiles.id, params.userId))
-    .limit(1);
 
   return {
     id: inserted.id,
@@ -908,6 +966,7 @@ export async function applyToPublicCampaign(params: {
     applicantName: profile?.fullName ?? "Kreator",
     applicantEmail: profile?.email ?? "",
     creatorHandle: inserted.creatorHandle,
+    socialAccounts: profileSocials,
     pitchNote: inserted.pitchNote,
     status: inserted.status as CampaignApplicationStatus,
     reviewedBy: null,
@@ -945,6 +1004,13 @@ export async function listBrandApplications(
     applicantName: r.profile.fullName,
     applicantEmail: r.profile.email,
     creatorHandle: r.app.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      Array.isArray(r.app.socialAccounts) && (r.app.socialAccounts as unknown[]).length > 0
+        ? r.app.socialAccounts
+        : r.profile.socialAccounts,
+      "tiktok_shop",
+      r.app.creatorHandle,
+    ),
     pitchNote: r.app.pitchNote,
     status: r.app.status as CampaignApplicationStatus,
     reviewedBy: r.app.reviewedBy,
@@ -1020,11 +1086,20 @@ export async function reviewCampaignApplication(params: {
         });
       }
 
+      const appSocials = resolveSocialAccountsWithFallback(
+        Array.isArray(found.app.socialAccounts) && (found.app.socialAccounts as unknown[]).length > 0
+          ? found.app.socialAccounts
+          : found.profile.socialAccounts,
+        "tiktok_shop",
+        found.app.creatorHandle,
+      );
+
       await ensureCreatorInBrandTx(tx, {
         brandId: params.brandId,
         userId: found.app.userId,
         handle: found.app.creatorHandle,
         displayName: found.profile.fullName,
+        socialAccounts: appSocials,
       });
     }
 
@@ -1058,6 +1133,13 @@ export async function reviewCampaignApplication(params: {
     applicantName: found.profile.fullName,
     applicantEmail: found.profile.email,
     creatorHandle: found.app.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      Array.isArray(found.app.socialAccounts) && (found.app.socialAccounts as unknown[]).length > 0
+        ? found.app.socialAccounts
+        : found.profile.socialAccounts,
+      "tiktok_shop",
+      found.app.creatorHandle,
+    ),
     pitchNote: found.app.pitchNote,
     status: params.decision,
     reviewedBy: params.reviewerUserId,

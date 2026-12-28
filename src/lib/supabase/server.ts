@@ -12,6 +12,7 @@ import type { BrandMembershipRecord, BrandRecord, BrandRole } from "@/db/types";
 import { getSupabasePublicEnv } from "@/lib/env";
 import { ApiError } from "@/lib/errors";
 import { ROLE_META, type AppRole } from "@/lib/roles";
+import type { SocialAccountEntry } from "@/lib/social-platforms";
 
 export const ROLE_PORTAL_COOKIE = "afiliops_role_portal";
 export const ACTIVE_BRAND_COOKIE = "afiliops_active_brand";
@@ -24,6 +25,7 @@ export interface AuthenticatedActor {
   readonly profileRole: AppRole;
   readonly isPlatformDeveloper: boolean;
   readonly creatorHandle: string | null;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly memberships: readonly BrandMembershipRecord[];
   readonly activeBrand: BrandRecord | null;
   readonly activeBrandRole: BrandRole | null;
@@ -69,6 +71,7 @@ async function resolveVerifiedActor(user: User): Promise<AuthenticatedActor> {
     typeof user.user_metadata?.creator_handle === "string"
       ? user.user_metadata.creator_handle
       : null;
+  const metaSocialAccounts = user.user_metadata?.social_accounts;
 
   const [profile, memberships, cookieStore] = await Promise.all([
     getOrSyncUserProfile({
@@ -77,6 +80,7 @@ async function resolveVerifiedActor(user: User): Promise<AuthenticatedActor> {
       fallbackName,
       metadataRole: user.user_metadata?.role,
       metadataHandle: metaHandle,
+      metadataSocialAccounts: metaSocialAccounts,
     }),
     listUserBrandMemberships(user.id),
     cookies(),
@@ -120,6 +124,7 @@ async function resolveVerifiedActor(user: User): Promise<AuthenticatedActor> {
     profileRole: profile.role,
     isPlatformDeveloper: profile.isPlatformDeveloper,
     creatorHandle: profile.creatorHandle,
+    socialAccounts: profile.socialAccounts,
     memberships,
     activeBrand,
     activeBrandRole: activeMembership?.role ?? null,

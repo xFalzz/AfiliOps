@@ -15,6 +15,7 @@ import type {
   SubmissionRecord,
 } from "@/db/types";
 import type { AppRole } from "@/lib/roles";
+import type { SocialAccountEntry } from "@/lib/social-platforms";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 
 export type WorkspaceTab =
@@ -35,6 +36,7 @@ export interface AuthUserDto {
   readonly profileRole?: AppRole;
   readonly isPlatformDeveloper?: boolean;
   readonly creatorHandle: string | null;
+  readonly socialAccounts?: readonly SocialAccountEntry[];
   readonly memberships?: readonly BrandMembershipRecord[];
   readonly activeBrand?: BrandRecord | null;
   readonly activeBrandRole?: BrandRole | null;
@@ -50,6 +52,7 @@ export interface SerializedCreatorDto {
   readonly initials: string;
   readonly tier: string;
   readonly platform: string;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly defaultBaseFeeIdr: string;
   readonly defaultCommissionBps: number;
 }

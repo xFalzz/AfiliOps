@@ -27,6 +27,11 @@ import {
 } from "./brand-repository";
 import { ApiError } from "@/lib/errors";
 import { normalizeAppRole, type AppRole } from "@/lib/roles";
+import {
+  resolveSocialAccountsWithFallback,
+  sanitizeSocialAccounts,
+  type SocialAccountEntry,
+} from "@/lib/social-platforms";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import type {
   AgentRunRecord,
@@ -50,6 +55,7 @@ export interface UserProfileRecord {
   readonly fullName: string;
   readonly role: AppRole;
   readonly creatorHandle: string | null;
+  readonly socialAccounts: readonly SocialAccountEntry[];
   readonly isPlatformDeveloper: boolean;
   readonly createdAt: string;
 }
@@ -66,6 +72,7 @@ export async function getOrSyncUserProfile(params: {
   readonly fallbackName: string;
   readonly metadataRole?: unknown;
   readonly metadataHandle?: string | null;
+  readonly metadataSocialAccounts?: unknown;
 }): Promise<UserProfileRecord> {
   const db = getPostgresDb();
   const existing = await db
@@ -82,6 +89,11 @@ export async function getOrSyncUserProfile(params: {
       fullName: existing[0].fullName,
       role: isDev ? "developer" : normalizeAppRole(existing[0].role, "kreator"),
       creatorHandle: existing[0].creatorHandle,
+      socialAccounts: resolveSocialAccountsWithFallback(
+        existing[0].socialAccounts,
+        "tiktok_shop",
+        existing[0].creatorHandle,
+      ),
       isPlatformDeveloper: isDev,
       createdAt: existing[0].createdAt.toISOString(),
     };
@@ -89,7 +101,8 @@ export async function getOrSyncUserProfile(params: {
 
   // Public fallback insert can never assign developer or admin privileges.
   const safeRole = sanitizePublicSignupRole(params.metadataRole);
-  const handle = normalizeHandle(params.metadataHandle);
+  const socialAccounts = sanitizeSocialAccounts(params.metadataSocialAccounts);
+  const handle = socialAccounts[0]?.handle ?? normalizeHandle(params.metadataHandle);
   const [inserted] = await db
     .insert(userProfiles)
     .values({
@@ -98,6 +111,7 @@ export async function getOrSyncUserProfile(params: {
       fullName: params.fallbackName,
       role: safeRole,
       creatorHandle: handle,
+      socialAccounts,
       isPlatformDeveloper: false,
     })
     .onConflictDoUpdate({
@@ -116,6 +130,11 @@ export async function getOrSyncUserProfile(params: {
     fullName: inserted.fullName,
     role: isDev ? "developer" : normalizeAppRole(inserted.role, "kreator"),
     creatorHandle: inserted.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      inserted.socialAccounts,
+      "tiktok_shop",
+      inserted.creatorHandle,
+    ),
     isPlatformDeveloper: isDev,
     createdAt: inserted.createdAt.toISOString(),
   };
@@ -125,16 +144,30 @@ export async function updateOwnUserProfile(params: {
   readonly userId: string;
   readonly fullName?: string;
   readonly creatorHandle?: string | null;
+  readonly socialAccounts?: readonly SocialAccountEntry[] | null;
 }): Promise<UserProfileRecord> {
   const db = getPostgresDb();
-  const handle = normalizeHandle(params.creatorHandle);
+  const cleanAccounts =
+    params.socialAccounts !== undefined && params.socialAccounts !== null
+      ? sanitizeSocialAccounts(params.socialAccounts)
+      : undefined;
+  const handle =
+    cleanAccounts && cleanAccounts.length > 0
+      ? cleanAccounts[0]!.handle
+      : normalizeHandle(params.creatorHandle);
+
   const values: Partial<typeof userProfiles.$inferInsert> = {
     updatedAt: new Date(),
   };
   if (params.fullName && params.fullName.trim().length >= 2) {
     values.fullName = params.fullName.trim();
   }
-  if (params.creatorHandle !== undefined) {
+  if (cleanAccounts !== undefined) {
+    values.socialAccounts = cleanAccounts;
+    if (cleanAccounts[0]) {
+      values.creatorHandle = cleanAccounts[0].handle;
+    }
+  } else if (params.creatorHandle !== undefined) {
     values.creatorHandle = handle;
   }
 
@@ -148,12 +181,18 @@ export async function updateOwnUserProfile(params: {
     throw new ApiError(404, "PROFILE_NOT_FOUND", "Profil pengguna tidak ditemukan.");
   }
 
-  if (handle) {
+  const creatorUpdate: Partial<typeof creators.$inferInsert> = {
+    displayName: updated.fullName,
+  };
+  if (cleanAccounts && cleanAccounts.length > 0) {
+    creatorUpdate.socialAccounts = cleanAccounts;
+    creatorUpdate.platform = cleanAccounts[0]!.platform;
+  }
+
+  if (handle || (cleanAccounts && cleanAccounts.length > 0)) {
     await db
       .update(creators)
-      .set({
-        displayName: updated.fullName,
-      })
+      .set(creatorUpdate)
       .where(eq(creators.userId, params.userId));
   }
 
@@ -164,6 +203,11 @@ export async function updateOwnUserProfile(params: {
     fullName: updated.fullName,
     role: isDev ? "developer" : normalizeAppRole(updated.role, "kreator"),
     creatorHandle: updated.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      updated.socialAccounts,
+      "tiktok_shop",
+      updated.creatorHandle,
+    ),
     isPlatformDeveloper: isDev,
     createdAt: updated.createdAt.toISOString(),
   };
@@ -181,6 +225,11 @@ export async function listAllUserProfiles(): Promise<UserProfileRecord[]> {
     fullName: r.fullName,
     role: r.isPlatformDeveloper ? "developer" : normalizeAppRole(r.role, "kreator"),
     creatorHandle: r.creatorHandle,
+    socialAccounts: resolveSocialAccountsWithFallback(
+      r.socialAccounts,
+      "tiktok_shop",
+      r.creatorHandle,
+    ),
     isPlatformDeveloper: Boolean(r.isPlatformDeveloper),
     createdAt: r.createdAt.toISOString(),
   }));

@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { createSupabaseBrowserClient, getPublicSupabaseConfig } from "@/lib/supabase/client";
+import {
+  sanitizeSocialAccounts,
+  type SocialAccountDraft,
+} from "@/lib/social-platforms";
 import { HelpGuideTrigger } from "./HelpGuideModal";
+import { SocialAccountsPicker } from "./SocialPlatformUi";
 
 interface AuthPageViewProps {
   readonly mode: "login" | "register";
@@ -37,7 +42,9 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
   const [brandName, setBrandName] = useState("");
   const [brandNiche, setBrandNiche] = useState("skincare");
   const [inviteCode, setInviteCode] = useState("");
-  const [creatorHandle, setCreatorHandle] = useState("");
+  const [socialDrafts, setSocialDrafts] = useState<SocialAccountDraft[]>([
+    { platform: "tiktok_shop", username: "" },
+  ]);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError ?? null);
@@ -109,9 +116,19 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
         setErrorMsg("Masukkan kode undangan brand yang Anda terima dari Owner Brand.");
         return;
       }
-      if (registerIntent === "creator" && creatorHandle.trim().length < 2) {
-        setErrorMsg("Masukkan akun media sosial (@handle) kreator Anda.");
-        return;
+      if (registerIntent === "creator") {
+        const validSocials = sanitizeSocialAccounts(socialDrafts);
+        if (validSocials.length === 0) {
+          setErrorMsg("Pilih minimal satu platform sosial media dan isi username kreator Anda (minimal 2 karakter).");
+          return;
+        }
+        const hasBlankSelected = socialDrafts.some(
+          (d) => d.username.trim().replace(/^@+/, "").length < 2,
+        );
+        if (hasBlankSelected) {
+          setErrorMsg("Lengkapi username untuk setiap sosial media yang dipilih, atau hapus platform yang belum digunakan.");
+          return;
+        }
       }
     }
 
@@ -143,11 +160,9 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
         return;
       }
 
-      const normalizedHandle = creatorHandle.trim()
-        ? creatorHandle.trim().startsWith("@")
-          ? creatorHandle.trim().toLowerCase()
-          : `@${creatorHandle.trim().toLowerCase()}`
-        : null;
+      const verifiedSocials =
+        registerIntent === "creator" ? sanitizeSocialAccounts(socialDrafts) : [];
+      const normalizedHandle = verifiedSocials[0]?.handle ?? null;
 
       const initialProfileRole =
         registerIntent === "business" && businessFlow === "create_brand" ? "owner" : "kreator";
@@ -161,6 +176,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
             full_name: fullName.trim(),
             role: initialProfileRole,
             creator_handle: normalizedHandle,
+            social_accounts: verifiedSocials,
           },
         },
       });
@@ -200,6 +216,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                 mode: "register_kreator",
                 fullName: fullName.trim(),
                 creatorHandle: normalizedHandle ?? `@${cleanEmail.split("@")[0]}`,
+                socialAccounts: verifiedSocials,
                 inviteCode: inviteCode.trim() || null,
               };
 
@@ -493,30 +510,22 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
                 )}
 
                 {registerIntent === "creator" && (
-                  <div className="form-grid-2">
-                    <div className="field-group">
-                      <label htmlFor="auth-handle" className="field-label">
-                        Akun Media Sosial (@handle)
-                      </label>
-                      <input
-                        id="auth-handle"
-                        type="text"
-                        className="input mono"
-                        placeholder="@akunanda"
-                        value={creatorHandle}
-                        onChange={(e) => setCreatorHandle(e.target.value)}
-                        required
-                      />
-                    </div>
+                  <div className="stack-sm">
+                    <SocialAccountsPicker
+                      idPrefix="auth-social"
+                      value={socialDrafts}
+                      onChange={setSocialDrafts}
+                      compact
+                    />
                     <div className="field-group">
                       <label htmlFor="auth-creator-invite" className="field-label">
-                        Kode Undangan (opsional)
+                        Kode Undangan Brand (opsional)
                       </label>
                       <input
                         id="auth-creator-invite"
                         type="text"
                         className="input mono"
-                        placeholder="Kosongkan jika belum ada"
+                        placeholder="Kosongkan jika belum ada (bisa melamar kampanye publik)"
                         value={inviteCode}
                         onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                       />
