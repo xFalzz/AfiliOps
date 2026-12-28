@@ -48,7 +48,7 @@ export const SKINCARE_ANTI_OVERCLAIM_RULEBOOK: RulebookConfig = {
       semanticRegexes: [
         /(?:putih|cerah|kinclong|glowing)\s+(?:permanen|selamanya|seumur hidup)/i,
         /(?:putih|kinclong|cerah|hilang|musnah)\s+(?:dalam|cuma|hanya)?\s*(?:1|2|3|tiga|72)\s*(?:hari|jam)/i,
-        /(?:jerawat|flek|bekas)\s+(?:musnah|lenyap|sembuh|hilang)\s+(?:total|selamanya|permanen|seketika)/i,
+        /(?:jerawat|flek|bekas)(?:\s+\w+){0,2}\s+(?:musnah|lenyap|sembuh|hilang)\s+(?:total|selamanya|permanen|seketika)/i,
         /(?:dijamin|pasti)\s+(?:putih|sembuh|hilang|berhasil)\s*100/i,
       ],
       safeAlternativeHint:

@@ -23,3 +23,11 @@ Thumbs.db
 *.log
 *.tsbuildinfo
 next-env.d.ts
+
+# Python Engine
+.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { runPlpgsqlRecomputePayoutGates } from "@/db/plpgsql-engine";
 import {
   appendAuditLogRecord,
   commitApprovalApproveTransaction,
@@ -48,6 +49,11 @@ import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import { detectPayoutAnomalies } from "@/services/payout/anomaly-detector";
 import { calculateDeterministicPayouts } from "@/services/payout/calculator";
 import { parseAndCleanAffiliateCsv } from "@/services/payout/csv-parser";
+import {
+  buildRevisionGuideWithPythonEngine,
+  evaluateComplianceWithPythonEngine,
+  reconcileCampaignCsvWithPythonEngine,
+} from "@/services/python-engine-client";
 import {
   extractSemanticComplianceWithGemini,
   generateDashboardAiNarrative,
@@ -243,15 +249,31 @@ export async function runDbFaseACompliance(params: {
         env,
       });
 
-      ctx.latestEvalResult = evaluateComplianceRules({
-        inspection,
-        caption: submission.caption,
-        rulebook,
-        activeExceptions,
-        policy: campaign.autonomyPolicy,
-        durationSec: submission.durationSec,
-        semanticFindings,
-      });
+      const pyResult = await evaluateComplianceWithPythonEngine(
+        {
+          inspection,
+          caption: submission.caption,
+          rulebookPreset: rulebook.presetId,
+          activeExceptions,
+          policy: campaign.autonomyPolicy,
+          durationSec: submission.durationSec,
+          semanticFindings,
+        },
+        env,
+      );
+
+      const usedEngineLabel = pyResult ? "Python FastAPI" : "TypeScript Fallback";
+      ctx.latestEvalResult =
+        pyResult ??
+        evaluateComplianceRules({
+          inspection,
+          caption: submission.caption,
+          rulebook,
+          activeExceptions,
+          policy: campaign.autonomyPolicy,
+          durationSec: submission.durationSec,
+          semanticFindings,
+        });
 
       submission.complianceScore = ctx.latestEvalResult.score;
       submission.violations = ctx.latestEvalResult.violations;
@@ -266,10 +288,10 @@ export async function runDbFaseACompliance(params: {
       await recordTool(
         toolName,
         "AUTO_EXECUTED",
-        { submissionId: submission.id, campaignId: campaign.id },
+        { submissionId: submission.id, campaignId: campaign.id, engine: usedEngineLabel },
         ctx.latestEvalResult.autoApproved
-          ? `Skor ${ctx.latestEvalResult.score}/100 (0 pelanggaran kritis, ${ctx.latestEvalResult.suppressedByExceptionIds.length} disaring memori brand): LULUS OTOMATIS.`
-          : `Skor ${ctx.latestEvalResult.score}/100: ${critCount} KRITIS, ${warnCount} PERINGATAN (${ctx.latestEvalResult.suppressedByExceptionIds.length} disaring memori brand).`,
+          ? `[${usedEngineLabel}] Skor ${ctx.latestEvalResult.score}/100 (0 pelanggaran kritis, ${ctx.latestEvalResult.suppressedByExceptionIds.length} disaring memori brand): LULUS OTOMATIS.`
+          : `[${usedEngineLabel}] Skor ${ctx.latestEvalResult.score}/100: ${critCount} KRITIS, ${warnCount} PERINGATAN (${ctx.latestEvalResult.suppressedByExceptionIds.length} disaring memori brand).`,
         Math.max(12, Date.now() - t0),
       );
 
@@ -279,17 +301,26 @@ export async function runDbFaseACompliance(params: {
           autoApproved: ctx.latestEvalResult.autoApproved,
           requiresHitl: ctx.latestEvalResult.requiresHitl,
           violationsCount: ctx.latestEvalResult.violations.length,
+          engine: usedEngineLabel,
         },
       };
     }
 
     if (toolName === "draft_timestamped_revision") {
-      const guide = buildRevisionGuideAndDirective(
-        submission,
-        run.id,
-        companion.studioUrl,
-        false,
+      const pyGuide = await buildRevisionGuideWithPythonEngine(
+        {
+          submissionId: submission.id,
+          runId: run.id,
+          durationSec: submission.durationSec,
+          violations: submission.violations,
+          lunaStudioUrl: companion.studioUrl,
+          approvedByHuman: false,
+        },
+        env,
       );
+      const guide =
+        pyGuide ??
+        buildRevisionGuideAndDirective(submission, run.id, companion.studioUrl, false);
       ctx.latestDirective = guide.cutFixDirective;
 
       const firstV = submission.violations[0];
@@ -300,8 +331,12 @@ export async function runDbFaseACompliance(params: {
       await recordTool(
         toolName,
         "AUTO_DRAFTED",
-        { submissionId: submission.id, operationsCount: guide.cutFixDirective.operations.length },
-        `Menyiapkan saran pesan revisi dan ${guide.cutFixDirective.operations.length} panduan perbaikan per detik.`,
+        {
+          submissionId: submission.id,
+          operationsCount: guide.cutFixDirective.operations.length,
+          engine: pyGuide ? "Python FastAPI" : "TypeScript Fallback",
+        },
+        `[${pyGuide ? "Python FastAPI" : "TypeScript Fallback"}] Menyiapkan saran pesan revisi dan ${guide.cutFixDirective.operations.length} panduan perbaikan per detik.`,
         Math.max(12, Date.now() - t0),
       );
       return {
@@ -565,6 +600,47 @@ export async function runDbFaseBReconciliation(params: {
   await insertToolCallRecord(brandId, csvToolEntry);
 
   const campaignSubs = await listSubmissionsForCampaign(brandId, campaignId);
+  const resolvedCreators = await Promise.all(
+    cleaned.uniqueCreators.map(async (handle) => {
+      const creator = await findOrCreateCreatorForBrand({
+        brandId,
+        ownerId: actorUserId,
+        handle,
+        defaultBaseFeeIdr: 0n,
+        defaultCommissionBps: 1000,
+      });
+      const creatorSubs = campaignSubs
+        .filter((s) => s.creatorHandle.toLowerCase() === handle.toLowerCase())
+        .sort((a, b) => b.version - a.version);
+      const latestSub = creatorSubs[0];
+      const phaseACleared =
+        !latestSub ||
+        latestSub.status === "APPROVED_TO_PUBLISH" ||
+        latestSub.status === "OVERRIDDEN_APPROVED";
+      return { handle, creator, latestSub, phaseACleared };
+    }),
+  );
+
+  // Delegate deterministic IDR finance + anomaly reconciliation to Python FastAPI when running
+  const pyReconcile = await reconcileCampaignCsvWithPythonEngine({
+    campaignId,
+    period,
+    csvText,
+    policy: campaign.autonomyPolicy,
+    creators: resolvedCreators.map(({ creator, phaseACleared }) => ({
+      creatorId: creator.id,
+      creatorHandle: creator.handle,
+      baseFeeIdr: creator.defaultBaseFeeIdr.toString(),
+      bonusIdr: "0",
+      commissionBps: creator.defaultCommissionBps,
+      phaseACleared,
+    })),
+  });
+
+  const pyBatchByHandle = new Map(
+    (pyReconcile?.batches ?? []).map((b) => [b.creatorHandle.toLowerCase(), b]),
+  );
+
   const createdBatches: PayoutBatchRecord[] = [];
   const pendingHitlInputs: Array<{
     readonly batch: PayoutBatchRecord;
@@ -572,23 +648,45 @@ export async function runDbFaseBReconciliation(params: {
     readonly isAnomaly: boolean;
   }> = [];
 
-  for (const handle of cleaned.uniqueCreators) {
-    const creator = await findOrCreateCreatorForBrand({
-      brandId,
-      ownerId: actorUserId,
-      handle,
-      defaultBaseFeeIdr: 0n,
-      defaultCommissionBps: 1000,
-    });
+  for (const { handle, creator, latestSub, phaseACleared } of resolvedCreators) {
+    const pyBatch = pyBatchByHandle.get(handle.toLowerCase());
 
-    const creatorSubs = campaignSubs
-      .filter((s) => s.creatorHandle.toLowerCase() === handle.toLowerCase())
-      .sort((a, b) => b.version - a.version);
-    const latestSub = creatorSubs[0];
-    const phaseACleared =
-      !latestSub ||
-      latestSub.status === "APPROVED_TO_PUBLISH" ||
-      latestSub.status === "OVERRIDDEN_APPROVED";
+    if (pyBatch) {
+      const batch: PayoutBatchRecord = {
+        id: randomUUID(),
+        brandId,
+        campaignId,
+        creatorId: creator.id,
+        creatorHandle: creator.handle,
+        creatorInitials: creator.initials,
+        creatorTier: creator.tier,
+        period,
+        idempotencyKey: pyBatch.idempotencyKey,
+        baseFeeIdr: BigInt(pyBatch.baseFeeIdr),
+        grossSalesIdr: BigInt(pyBatch.grossSalesIdr),
+        validCommissionIdr: BigInt(pyBatch.validCommissionIdr),
+        bonusIdr: BigInt(pyBatch.bonusIdr),
+        returnDeductionIdr: BigInt(pyBatch.returnDeductionIdr),
+        carryForwardDebtIdr: BigInt(pyBatch.carryForwardDebtIdr),
+        netPayoutIdr: BigInt(pyBatch.netPayoutIdr),
+        preventedLeakageIdr: BigInt(pyBatch.preventedLeakageIdr),
+        commissionBpsApplied: pyBatch.commissionBpsApplied,
+        orderStats: pyBatch.orderStats,
+        anomalies: [...pyBatch.anomalies],
+        phaseACleared,
+        status: pyBatch.status,
+        createdAt: new Date().toISOString(),
+      };
+      createdBatches.push(batch);
+      if (pyBatch.requiresHitl) {
+        pendingHitlInputs.push({
+          batch,
+          latestSubId: latestSub?.id ?? null,
+          isAnomaly: pyBatch.anomalies.length > 0,
+        });
+      }
+      continue;
+    }
 
     const anomalies = detectPayoutAnomalies({
       creatorHandle: handle,
@@ -808,6 +906,9 @@ export async function recomputeDbPayoutStatusesForPolicy(
     });
     updated.push(batch);
   }
+
+  // Enforce atomic PostgreSQL PLpgSQL policy gate reconciliation
+  await runPlpgsqlRecomputePayoutGates(brandId, campaignId);
 
   return updated;
 }

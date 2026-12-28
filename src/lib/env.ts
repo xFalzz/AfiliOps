@@ -16,6 +16,13 @@ export interface CompanionEnvConfig {
   readonly timeoutMs: number;
 }
 
+export interface PythonEngineEnvConfig {
+  readonly url: string | null;
+  readonly apiKey: string | null;
+  readonly timeoutMs: number;
+  readonly isDefaultLoopback: boolean;
+}
+
 export interface SupabasePublicEnvConfig {
   readonly url: string | null;
   readonly anonKey: string | null;
@@ -96,5 +103,19 @@ export function getCompanionEnv(env: EnvSource = process.env): CompanionEnvConfi
     lunaUrl: isVercel ? null : env.LUNA_LOCAL_URL?.trim() || null,
     beEngineUrl: env.BE_ENGINE_URL?.trim() || null,
     timeoutMs,
+  };
+}
+
+export function getPythonEngineEnv(env: EnvSource = process.env): PythonEngineEnvConfig {
+  const isVercel = env.VERCEL === "1";
+  const explicit = env.AFILIOPS_PY_ENGINE_URL?.trim() || null;
+  const fallbackLocal = isVercel ? null : "http://127.0.0.1:8001";
+  const timeoutMs = parsePositiveInt(env.AFILIOPS_PY_TIMEOUT_MS, 2500, 300, 15000);
+
+  return {
+    url: explicit ?? fallbackLocal,
+    apiKey: env.AFILIOPS_PY_ENGINE_KEY?.trim() || null,
+    timeoutMs,
+    isDefaultLoopback: !explicit && Boolean(fallbackLocal),
   };
 }

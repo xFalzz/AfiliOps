@@ -45,6 +45,21 @@ interface DeveloperPayload {
       readonly studioUrl: string | null;
       readonly beEngineConnected: boolean;
     };
+    readonly pythonEngine?: {
+      readonly available: boolean;
+      readonly url: string | null;
+      readonly rttMs: number | null;
+      readonly version: string | null;
+      readonly pythonVersion: string | null;
+      readonly capabilities: readonly string[];
+      readonly fallbackActive: boolean;
+      readonly message: string;
+    };
+    readonly plpgsqlCore?: {
+      readonly enabled: boolean;
+      readonly postgresVersion: string | null;
+      readonly plpgsqlCoreVersion: string | null;
+    };
     readonly timestamp: string;
   };
   readonly tableCounts: Readonly<Record<string, number>>;
@@ -235,15 +250,18 @@ export function DeveloperDashboardApp({
     }
   }
 
-  async function runEndpointProbe(endpoint: "/api/health" | "/api/local-engine/status") {
+  async function runEndpointProbe(
+    endpoint: "/api/health" | "/api/local-engine/status" | "/api/python-engine/eval",
+    method: "GET" | "POST" = "GET",
+  ) {
     setIsPinging(true);
     const t0 = performance.now();
     try {
-      const res = await fetch(endpoint, { cache: "no-store" });
+      const res = await fetch(endpoint, { method, cache: "no-store" });
       const rttMs = Math.round(performance.now() - t0);
       const body = await res.json();
       setPingResult({
-        endpoint,
+        endpoint: method === "POST" ? `POST ${endpoint}` : endpoint,
         ok: res.ok,
         httpStatus: res.status,
         rttMs,
@@ -251,7 +269,7 @@ export function DeveloperDashboardApp({
       });
     } catch (err) {
       setPingResult({
-        endpoint,
+        endpoint: method === "POST" ? `POST ${endpoint}` : endpoint,
         ok: false,
         httpStatus: 0,
         rttMs: Math.round(performance.now() - t0),
@@ -651,6 +669,14 @@ export function DeveloperDashboardApp({
                               type="button"
                               className="btn btn-sm"
                               disabled={isPinging}
+                              onClick={() => void runEndpointProbe("/api/python-engine/eval", "POST")}
+                            >
+                              Run Python 20-Case Eval
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm"
+                              disabled={isPinging}
                               onClick={() => void runEndpointProbe("/api/local-engine/status")}
                             >
                               Test Local Engine
@@ -660,7 +686,23 @@ export function DeveloperDashboardApp({
 
                         <div className="divider-list">
                           <div className="divider-item row-between text-xs mono">
-                            <span className="muted">Luna Local Companion</span>
+                            <span className="muted">Python FastAPI Engine (:8001)</span>
+                            <strong>
+                              {data.health.pythonEngine?.available
+                                ? `ONLINE (Py ${data.health.pythonEngine.pythonVersion ?? "3.12"} · ${data.health.pythonEngine.rttMs ?? 0} ms)`
+                                : "standby (TypeScript fallback)"}
+                            </strong>
+                          </div>
+                          <div className="divider-item row-between text-xs mono">
+                            <span className="muted">Supabase PLpgSQL Core</span>
+                            <strong>
+                              {data.health.plpgsqlCore?.enabled
+                                ? `ACTIVE (PG ${data.health.plpgsqlCore.postgresVersion ?? "17"} · v${data.health.plpgsqlCore.plpgsqlCoreVersion ?? "0.2.0"})`
+                                : "checking"}
+                            </strong>
+                          </div>
+                          <div className="divider-item row-between text-xs mono">
+                            <span className="muted">Luna Local Companion (:8000)</span>
                             <strong>
                               {data.health.companion.available
                                 ? data.health.companion.studioUrl ?? "CONNECTED"

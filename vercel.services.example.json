@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": ".",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "py_engine",
+          "format": "url",
+          "env": "AFILIOPS_PY_ENGINE_URL"
+        }
+      ]
+    },
+    "py_engine": {
+      "root": "engines/afiliops-py",
+      "entrypoint": "app.main:app"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/py-engine/(.*)",
+      "destination": { "service": "py_engine" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "web" }
+    }
+  ]
+}
