@@ -133,20 +133,21 @@ export function HelpGuideTrigger({
         </svg>
       </button>
 
-      <dialog
-        ref={dialogRef}
-        className={`guide-dialog ${hasMultipleTopics ? "has-rail" : "is-single"}`}
-        aria-labelledby={titleId}
-        onCancel={(e) => {
-          e.preventDefault();
-          handleClose();
-        }}
-        onClick={(e) => {
-          if (e.target === dialogRef.current) {
+      {open && (
+        <dialog
+          ref={dialogRef}
+          className={`guide-dialog ${hasMultipleTopics ? "has-rail" : "is-single"}`}
+          aria-labelledby={titleId}
+          onCancel={(e) => {
+            e.preventDefault();
             handleClose();
-          }
-        }}
-      >
+          }}
+          onClick={(e) => {
+            if (e.target === dialogRef.current) {
+              handleClose();
+            }
+          }}
+        >
         <div className="guide-dialog-header">
           <div className="stack-xs" style={{ minInlineSize: 0 }}>
             <div className="row-wrap">
@@ -251,7 +252,8 @@ export function HelpGuideTrigger({
             Mengerti, Tutup Panduan
           </button>
         </div>
-      </dialog>
+        </dialog>
+      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -23,8 +24,24 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { CompanionStatusResponse } from "@/services/be-bridge";
 import { getRulebookPreset } from "@/services/compliance/rulebooks";
 import { HelpGuideTrigger } from "./HelpGuideModal";
-import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
 import { formatRp, type AuthUserDto, type SerializedPayoutBatch } from "./types";
+
+const ProfileSettingsPanel = dynamic(
+  () => import("./ProfileSettingsPanel").then((m) => m.ProfileSettingsPanel),
+  {
+    loading: () => (
+      <div
+        className="panel"
+        aria-busy="true"
+        style={{ minHeight: "14rem", display: "grid", placeItems: "center" }}
+      >
+        <span className="muted" style={{ fontSize: "0.875rem" }}>
+          Memuat pengaturan profil...
+        </span>
+      </div>
+    ),
+  },
+);
 
 type KreatorTab = "home" | "explore" | "upload" | "drafts" | "commissions" | "profile";
 

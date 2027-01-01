@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,17 +14,56 @@ import type { BrandRecord, CampaignRecord } from "@/db/types";
 import { useSupabaseRealtime, type RealtimeStatus } from "@/hooks/useSupabaseRealtime";
 import { ROLE_META } from "@/lib/roles";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { ApprovalsTab } from "./ApprovalsTab";
-import { AuditLogsTab } from "./AuditLogsTab";
-import { ComplianceTab } from "./ComplianceTab";
-import { CreatorsTab } from "./CreatorsTab";
 import { HelpGuideTrigger } from "./HelpGuideModal";
 import { OverviewTab } from "./OverviewTab";
-import { PayoutsTab } from "./PayoutsTab";
-import { PoliciesTab } from "./PoliciesTab";
-import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
-import { TeamTab } from "./TeamTab";
 import type { AuthUserDto, DashboardBootstrapState, WorkspaceTab } from "./types";
+
+function TabModuleSkeleton() {
+  return (
+    <div
+      className="panel"
+      aria-busy="true"
+      style={{ minHeight: "16rem", display: "grid", placeItems: "center" }}
+    >
+      <span className="muted" style={{ fontSize: "0.875rem" }}>
+        Memuat modul ruang kerja...
+      </span>
+    </div>
+  );
+}
+
+const ApprovalsTab = dynamic(
+  () => import("./ApprovalsTab").then((m) => m.ApprovalsTab),
+  { loading: TabModuleSkeleton },
+);
+const AuditLogsTab = dynamic(
+  () => import("./AuditLogsTab").then((m) => m.AuditLogsTab),
+  { loading: TabModuleSkeleton },
+);
+const ComplianceTab = dynamic(
+  () => import("./ComplianceTab").then((m) => m.ComplianceTab),
+  { loading: TabModuleSkeleton },
+);
+const CreatorsTab = dynamic(
+  () => import("./CreatorsTab").then((m) => m.CreatorsTab),
+  { loading: TabModuleSkeleton },
+);
+const PayoutsTab = dynamic(
+  () => import("./PayoutsTab").then((m) => m.PayoutsTab),
+  { loading: TabModuleSkeleton },
+);
+const PoliciesTab = dynamic(
+  () => import("./PoliciesTab").then((m) => m.PoliciesTab),
+  { loading: TabModuleSkeleton },
+);
+const ProfileSettingsPanel = dynamic(
+  () => import("./ProfileSettingsPanel").then((m) => m.ProfileSettingsPanel),
+  { loading: TabModuleSkeleton },
+);
+const TeamTab = dynamic(
+  () => import("./TeamTab").then((m) => m.TeamTab),
+  { loading: TabModuleSkeleton },
+);
 
 interface NavGroup {
   readonly label: string;

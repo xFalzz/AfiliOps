@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,8 +13,24 @@ import type {
 import { useSupabaseRealtime } from "@/hooks/useSupabaseRealtime";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { HelpGuideTrigger } from "./HelpGuideModal";
-import { ProfileSettingsPanel } from "./ProfileSettingsPanel";
 import type { AuthUserDto } from "./types";
+
+const ProfileSettingsPanel = dynamic(
+  () => import("./ProfileSettingsPanel").then((m) => m.ProfileSettingsPanel),
+  {
+    loading: () => (
+      <div
+        className="panel"
+        aria-busy="true"
+        style={{ minHeight: "14rem", display: "grid", placeItems: "center" }}
+      >
+        <span className="muted" style={{ fontSize: "0.875rem" }}>
+          Memuat pengaturan profil...
+        </span>
+      </div>
+    ),
+  },
+);
 
 type DevTab = "health" | "agent_logs" | "database" | "users" | "profile";
 
