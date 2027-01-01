@@ -3,6 +3,145 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-02 02:00 WIB] [CHANGED] Semua unsur merah diganti Biru #2373F4 sebagai warna utama (aksen, status penting, kanvas cerita)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+
+[2027-01-02 01:50 WIB] [UPDATED] Warna merek Biru #2373F4, putih, hitam pada logo, favicon, gambar OpenGraph; tambah docs/BRAND_STORY.md (asal usul logo)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+
+[2027-01-02 01:35 WIB] [UPDATED] Penyederhanaan bahasa ramah pengguna (bebas jargon developer) dan peningkatan tampilan responsif mobile/tablet (360px hingga 1024px)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/lib/landing-data.ts
+  * [UPDATED] apps/landing/src/lib/site-metadata.ts
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/components/PricingPortalsSection.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+  * [UPDATED] apps/landing/src/components/ConsentPill.tsx
+  * [UPDATED] apps/landing/src/app/arsitektur/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/app/opengraph-image.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/public/media/reel-dashboard.webm, reel-engine.webm (label HUD ramah pengguna)
+- Ringkasan: Membersihkan seluruh istilah developer (RLS, HITL, Tier 3, BigInt, JSON, FastAPI, PostgreSQL, OpenAPI, GitHub Issues, AGPL, localStorage, prefers-reduced-motion) menjadi bahasa bisnis Indonesia yang mudah dipahami UMKM dan kreator di beranda, simulator, halaman Keamanan (/arsitektur), dan Privasi (/privasi). Memperkuat mode responsif mobile/tablet: tombol Menu berlabel (>= 44px), kartu pratinjau mobile khusus pada adegan Kategori, Asisten AI, dan Ekspor, input 16px anti-zoom iOS, serta safe-area inset pada bar bawah.
+
+[2027-01-02 01:25 WIB] [UPDATED] Pembaruan logo AfiliOps ke monogram arsitektural Split-A & Precision-O (mewah, minimalis, anti-slop, nol loop canvas footer)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/components/PremotioPrimitives.tsx
+  * [UPDATED] apps/landing/src/app/icon.svg
+  * [UPDATED] apps/landing/src/app/opengraph-image.tsx
+- Ringkasan: Mengganti logo gunung lama dan canvas kipas footer 60fps dengan monogram vektor arsitektural baru AfiliOps (dua bilah paralel Split-A dengan celah presisi vertikal dan segel lingkaran O di dasar lengkungan, plus bingkai garis halus bergaya jam tangan Swiss pada emblem footer monumental). Menjadikan identitas visual lebih mewah, tegas di ukuran 16px hingga 200px, serta menghapus beban animasi canvas 60fps yang sebelumnya berjalan di footer.
+
+[2027-01-02 01:15 WIB] [UPDATED] Redesign panggung Agen AI menjadi ruang kerja Video Editor Clip multi-track (V1/T1/A1) dan optimasi performa menyeluruh tanpa mengubah desain maupun animasi
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+  * [UPDATED] apps/landing/src/components/ScrollTickRuler.tsx
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/next.config.ts
+  * [UPDATED] apps/landing/public/media/*.webp, *.webm (re-kompresi ketat: WebP 232,6 KB total, WebM 1,20 MB total)
+- Ringkasan: Mengubah panggung kanan adegan Agen AI (#mcp) menjadi antarmuka Video Editor Clip (monitor pratinjau dengan timecode HUD & transport, inspector HITL/Escrow rapat tanpa ruang kosong, serta linimasa 3-track V1 filmstrip klip + cut-marker merah, T1 klip subtitle dengan trim handle, A1 waveform audio CSS murni, dan playhead bergerak sinkron). Di sisi performa tanpa mengubah visual apa pun: auto-sleep rAF kanvas 3D saat di luar 4 jendela aktif (~65% halaman nol CPU/GPU), caching metrik ResizeObserver di seluruh listener scroll, content-visibility: hidden pada 8 adegan tidak aktif, pembersihan will-change massal, IntersectionObserver pada #simulator, serta header Cache-Control immutable untuk /media/*.
+
+[2027-01-02 00:25 WIB] [ADDED/UPDATED] Integrasi foto WebP terkompresi dan video micro-reel WebM nyata dari 3 lapisan AfiliOps (Frontend, Dashboard Swiss Monochrome, dan Backend Local Engine)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/public/media/*.webp (15 tangkapan nyata Frontend, Dashboard Light/Dark/Mobile, FastAPI Docs, dan Backend Local Engine)
+  * [ADDED] apps/landing/public/media/reel-dashboard.webm, reel-engine.webm (video micro-reel ringan 576x360 dengan preload="none")
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+- Ringkasan: Memasukkan tangkapan layar WebP nyata dan rekaman micro-reel WebM dari Frontend, Dashboard Swiss Monochrome yang telah direnovasi (Light, Obsidian Dark, dan Mobile), serta Backend Local Engine / Python FastAPI ke seluruh adegan utama Premotio 1:1 (Hero 3D cards, Library mosaic wall, Categories constellation, Customization 3-layer stage + tombol Putar/Jeda video, Agents preview, Devices iPhone mockup, Export card, dan Handoff Studio). Seluruh gambar menggunakan loading="lazy" + decoding="async" + dimensi eksplisit dan video memakai preload="none" agar beban muat awal dan penggabungan cabang tetap ringan.
+
+[2027-01-01 20:10 WIB] [ADDED/UPDATED/REMOVED] Sinkronisasi 1:1 penuh desain dan animasi premotio.com ke persona AfiliOps (pinned scroll cinema 9-adegan, 3D canvas engine, kinetic primitives, handoff studio)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/src/components/PremotioPrimitives.tsx
+  * [ADDED] apps/landing/src/components/IntroLoader.tsx
+  * [ADDED] apps/landing/src/components/ConsentPill.tsx
+  * [ADDED] apps/landing/src/components/StoryCanvasEngine.tsx
+  * [ADDED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [ADDED] apps/landing/src/components/PricingPortalsSection.tsx
+  * [ADDED] apps/landing/src/components/StartCtaSection.tsx
+  * [ADDED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [REMOVED] apps/landing/src/components/CapabilityIndexSection.tsx
+  * [REMOVED] apps/landing/src/components/EcosystemAgentSection.tsx
+  * [REMOVED] apps/landing/src/components/FaqAccordion.tsx
+  * [REMOVED] apps/landing/src/components/HeroSplitStage.tsx
+  * [REMOVED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [REMOVED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [REMOVED] apps/landing/src/components/WorkflowSpineSection.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/arsitektur/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/ScrollTickRuler.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+  * [UPDATED] apps/landing/src/lib/landing-data.ts
+- Ringkasan: Menyelaraskan seluruh desain dan animasi apps/landing secara 1:1 terhadap premotio.com berdasarkan ekstraksi langsung 36 stylesheet dan 22 checkpoint scroll, diikuti audit visual 18 screenshot (Desktop 1440px & Mobile 375px): perbaikan kontras Hero & Distortion (WCAG 2.1 AA), slot-roll vertikal kata kunci (aman/patuh/teruji) tanpa terpotong, clipping teks kartu kanvas mobile, auto-scroll chat Agents + penempatan toast tanpa tumpukan, sinkronisasi wordmark SVG afiliops penuh tanpa descender terpotong, auto-hide navbar di footer/handoff, reposisi ConsentPill kanan-bawah, serta target sentuh >= 44px di Studio mobile.
+
+[2027-01-01 19:50 WIB] [ADDED/UPDATED/REMOVED] Rebuild penuh UI/UX bergaya Premotio Swiss Monochrome (antislop-pixel design.md) dengan persona AfiliOps
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/design.md
+  * [ADDED] apps/landing/src/components/ScrollTickRuler.tsx
+  * [ADDED] apps/landing/src/components/HeroSplitStage.tsx
+  * [ADDED] apps/landing/src/components/CapabilityIndexSection.tsx
+  * [ADDED] apps/landing/src/components/WorkflowSpineSection.tsx
+  * [ADDED] apps/landing/src/components/EcosystemAgentSection.tsx
+  * [REMOVED] apps/landing/src/components/HeroInspectionReel.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/arsitektur/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/app/opengraph-image.tsx
+  * [UPDATED] apps/landing/src/app/icon.svg
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [UPDATED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [UPDATED] apps/landing/src/components/FaqAccordion.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+- Ringkasan: Membangun ulang seluruh frontend apps/landing mengikuti spesifikasi terukur design.md dari premotio.com (#F5F5F7 / #FFFFFF / #1D1D1F / #6E6E73 / #000000, Inter Tight + IBM Plex Mono, kurva easing cubic-bezier(0.16,1,0.3,1)) dengan 100% persona AfiliOps: floating concentric pill navbar, far-right analog tick-mark scroll ruler auto-invert di footer hitam, asymmetric split monumental hero + 3-step diagonal staircase micro-copy, opacity-graded 6-module index dengan local tick spine, numbered 01-04 workflow spine dengan circular niche swatches, tilted marketplace pills + kartu live Pemeriksa Naskah interaktif, jendela Studio 3-Panel untuk Fase A & Fase B, 3 kolom portal, serta tirai footer hitam #000000 berwordmark raksasa.
+
+[2027-01-01 19:20 WIB] [ADDED/UPDATED] Upgrade UI/UX Awwwards editorial netral Warm Stone & Ink, Hero Inspection Reel, rute /arsitektur, dan deep-link intent
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/src/components/HeroInspectionReel.tsx
+  * [ADDED] apps/landing/src/components/SiteFooter.tsx
+  * [ADDED] apps/landing/src/app/arsitektur/page.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/app/opengraph-image.tsx
+  * [UPDATED] apps/landing/src/app/icon.svg
+  * [UPDATED] apps/landing/src/app/sitemap.ts
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [UPDATED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [UPDATED] apps/landing/src/components/FaqAccordion.tsx
+  * [UPDATED] apps/landing/src/lib/config.ts
+- Ringkasan: Migrasi total palet ke Warm Editorial Stone & Ink (#F7F6F2 / #18181B / #1F4E3D + Dark Neutral #111113, nol glow radial, terverifikasi WCAG 2.1 AA), menambahkan HeroInspectionReel interaktif 9:16 + waveform scrubber, menambahkan playhead & preview 9:16 di Fase A serta proportional breakdown bar di Fase B, memisahkan spesifikasi teknis & Developer Console ke rute /arsitektur, melabeli tombol menu mobile dengan restore fokus, serta menambahkan helper deep-link intent (?intent=business|creator) untuk penyambungan ke dashboard.
+
 [2027-01-01 17:05 WIB] [ADDED/UPDATED] Selaraskan simulator Fase B dengan backend, rapikan kode aturan, bahasa awam, metadata, dan tes kalkulator
 - Branch   : FE-WebPage
 - Sumber   : AI Agent

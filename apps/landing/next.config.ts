@@ -7,8 +7,15 @@ if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_DASHBOAR
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  compress: true,
   async headers() {
     return [
+      {
+        source: "/media/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
       {
         source: "/(.*)",
         headers: [

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, DM_Sans, IBM_Plex_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Inter_Tight } from "next/font/google";
 import {
   OG_IMAGE_ALT,
   SITE_DESCRIPTION,
@@ -10,24 +10,17 @@ import {
 } from "@/lib/site-metadata";
 import "./globals.css";
 
-const displayFont = Bricolage_Grotesque({
+const interTight = Inter_Tight({
   subsets: ["latin"],
-  weight: ["600", "700"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const bodyFont = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  variable: "--font-body",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-inter-tight",
   display: "swap",
 });
 
 const monoFont = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-mono",
+  variable: "--font-ibm-plex-mono",
   display: "swap",
 });
 
@@ -71,8 +64,6 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-const COLOR_SCHEME_INIT_SCRIPT = `try{var s=localStorage.getItem("color-scheme");if(s==="light"||s==="dark"){document.querySelector('meta[name="color-scheme"]').content=s;document.documentElement.dataset.theme=s;}}catch(e){}`;
-
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -81,13 +72,9 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`}
+      className={`${interTight.variable} ${monoFont.variable} has-ruler`}
       suppressHydrationWarning
     >
-      <head suppressHydrationWarning>
-        <meta name="color-scheme" content="light dark" />
-        <script dangerouslySetInnerHTML={{ __html: COLOR_SCHEME_INIT_SCRIPT }} />
-      </head>
       <body suppressHydrationWarning>
         <a className="skip-link" href="#main-content">
           Lompat ke konten utama

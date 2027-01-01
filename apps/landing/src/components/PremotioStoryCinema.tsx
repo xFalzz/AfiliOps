@@ -123,9 +123,9 @@ const BG_SWATCHES = [
     id: "anomali",
     label: "Lonjakan Retur",
     ruleCode: "Batas Aman Retur 25%",
-    bg: "linear-gradient(135deg, #b81d24 0%, #630d12 100%)",
+    bg: "linear-gradient(135deg, #2373F4 0%, #1451B8 100%)",
     accent: "#ffffff",
-    swatchBg: "#c82828",
+    swatchBg: "#2373F4",
     caption: "Tingkat retur 31% melewati batas aman 25%: pencairan ditahan untuk diperiksa Owner.",
   },
 ] as const;
@@ -1615,3 +1615,4 @@ export function PremotioStoryCinema() {
     </div>
   );
 }
+

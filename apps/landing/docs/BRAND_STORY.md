@@ -1,4 +1,4 @@
-﻿# Asal Usul Logo AfiliOps
+# Asal Usul Logo AfiliOps
 
 ## Ceritanya
 AfiliOps lahir dari masalah sehari-hari brand kecil: video promosi dari banyak kreator, klaim yang berisiko, dan komisi yang sering salah bayar. Logo ini dibuat untuk merangkum satu ide: **dua pihak bertemu di satu titik yang bisa dipercaya.**

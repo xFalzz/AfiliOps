@@ -14,3 +14,8 @@ function normalizeBaseUrl(raw: string): string {
 export const DASHBOARD_URL = normalizeBaseUrl(RAW_DASHBOARD_URL);
 export const DASHBOARD_LOGIN_URL = `${DASHBOARD_URL}/login`;
 export const DASHBOARD_REGISTER_URL = `${DASHBOARD_URL}/register`;
+
+export function buildDashboardRegisterUrl(intent?: "business" | "creator"): string {
+  if (!intent) return DASHBOARD_REGISTER_URL;
+  return `${DASHBOARD_REGISTER_URL}?intent=${intent}`;
+}

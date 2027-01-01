@@ -17,216 +17,109 @@ export default function OpenGraphImage() {
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: "#111714",
-          padding: "56px 64px",
-          color: "#edf3ef",
+          backgroundColor: "#F5F5F7",
+          padding: "52px 60px",
+          color: "#1D1D1F",
           fontFamily: "sans-serif",
-          border: "12px solid #143326",
         }}
       >
-        {/* Top brand bar */}
+        {/* Top floating monochrome capsule */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             width: "100%",
+            backgroundColor: "#FFFFFF",
+            border: "1px solid rgba(29, 29, 31, 0.1)",
+            borderRadius: "999px",
+            padding: "14px 24px",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "16px",
-            }}
-          >
+          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
             <div
               style={{
-                width: "52px",
-                height: "52px",
-                borderRadius: "12px",
-                backgroundColor: "#143326",
-                border: "2px solid #276146",
+                width: "38px",
+                height: "38px",
+                borderRadius: "10px",
+                backgroundColor: "#2373F4",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <svg
-                width="30"
-                height="30"
-                viewBox="0 0 32 32"
-                fill="none"
-              >
-                <path
-                  d="M6 22L12 11l4.5 6.5 3.5-4.5 5 9H6z"
-                  fill="none"
-                  stroke="#86f0a8"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
+              <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+                <path d="M27.2 12.5H30.6V25.5L20.2 51H11.2L27.2 12.5Z" fill="#FFFFFF" />
+                <path d="M33.4 12.5H36.8L52.8 51H43.8L33.4 25.5V12.5Z" fill="#FFFFFF" />
+                <circle cx="32" cy="45.2" r="5" fill="#FFFFFF" />
               </svg>
             </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-              }}
-            >
-              <span
-                style={{
-                  fontSize: "34px",
-                  fontWeight: 700,
-                  letterSpacing: "-0.02em",
-                  color: "#edf3ef",
-                }}
-              >
-                AfiliOps
-              </span>
-              <span
-                style={{
-                  fontSize: "16px",
-                  fontWeight: 600,
-                  color: "#c6f3d3",
-                  backgroundColor: "#143326",
-                  border: "1px solid #276146",
-                  borderRadius: "999px",
-                  padding: "6px 14px",
-                }}
-              >
-                Multi-Brand
-              </span>
-            </div>
+            <span style={{ fontSize: "26px", fontWeight: 700, letterSpacing: "-0.03em" }}>
+              AfiliOps
+            </span>
           </div>
 
           <div
             style={{
               display: "flex",
-              alignItems: "center",
+              padding: "8px 18px",
+              borderRadius: "999px",
+              backgroundColor: "#2373F4",
+              color: "#FFFFFF",
               fontSize: "16px",
               fontWeight: 600,
-              color: "#86f0a8",
-              backgroundColor: "#151c18",
-              border: "1px solid #2a3730",
-              borderRadius: "999px",
-              padding: "8px 18px",
             }}
           >
-            Brand UMKM Indonesia
+            Cek Video &amp; Komisi Afiliasi UMKM
           </div>
         </div>
 
-        {/* Main headline block */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "24px",
-            maxWidth: "980px",
-          }}
-        >
+        {/* Monumental split display headline */}
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
           <div
             style={{
-              fontSize: "58px",
-              fontWeight: 700,
-              lineHeight: 1.1,
-              letterSpacing: "-0.025em",
-              color: "#ffffff",
+              fontSize: "74px",
+              fontWeight: 600,
+              lineHeight: 0.94,
+              letterSpacing: "-0.04em",
+              color: "#1D1D1F",
             }}
           >
-            Audit Video Kreator &amp; Escrow Komisi Afiliasi UMKM
+            Audit video pra-tayang.
           </div>
-
           <div
             style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "14px",
+              fontSize: "74px",
+              fontWeight: 600,
+              lineHeight: 0.94,
+              letterSpacing: "-0.04em",
+              color: "#6E6E73",
             }}
           >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "12px 20px",
-                borderRadius: "12px",
-                backgroundColor: "#c6f3d3",
-                color: "#0a3b27",
-                fontSize: "20px",
-                fontWeight: 700,
-              }}
-            >
-              Fase A · Audit Pra-Tayang
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "12px 20px",
-                borderRadius: "12px",
-                backgroundColor: "#143326",
-                border: "1px solid #86f0a8",
-                color: "#c6f3d3",
-                fontSize: "20px",
-                fontWeight: 600,
-              }}
-            >
-              Fase B · Hitung Komisi
-            </div>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "12px 20px",
-                borderRadius: "12px",
-                backgroundColor: "#1b231f",
-                border: "1px solid #2a3730",
-                color: "#edf3ef",
-                fontSize: "20px",
-                fontWeight: 600,
-              }}
-            >
-              Keputusan Akhir di Tangan Anda
-            </div>
+            Komisi bersih (tanpa selisih).
           </div>
         </div>
 
-        {/* Footer */}
+        {/* Bottom monochrome strip */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
             width: "100%",
-            paddingTop: "24px",
-            borderTop: "2px solid #2a3730",
+            paddingTop: "20px",
+            borderTop: "1px solid rgba(29, 29, 31, 0.12)",
+            fontSize: "18px",
+            fontWeight: 600,
+            color: "#6E6E73",
           }}
         >
-          <span
-            style={{
-              fontSize: "20px",
-              fontWeight: 600,
-              color: "#b1c2b8",
-            }}
-          >
-            Tech League 2026/2027 · GDGoC IPB University
-          </span>
-          <span
-            style={{
-              fontSize: "20px",
-              fontWeight: 600,
-              color: "#86f0a8",
-            }}
-          >
-            Pra-tayang sampai pencairan
-          </span>
+          <span>Cek Video Per Detik · Hitung Komisi Tanpa Retur · Keputusan di Tangan Anda</span>
+          <span style={{ color: "#1D1D1F" }}>Untuk UMKM Indonesia</span>
         </div>
       </div>
     ),
-    {
-      ...size,
-    }
+    { ...size }
   );
 }
+

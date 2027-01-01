@@ -140,7 +140,7 @@ export const PHASE_A_SCENARIO: PhaseAScenario = {
       timestampLabel: "00:11",
       suggestedCutRange: "00:10 - 00:13",
       severity: "WARNING",
-      ruleCode: "BPOM_OVERCLAIM_PERMANENT",
+      ruleCode: "BPOM_SKIN_DISCLAIMER_REQUIRED",
       title: "Generalisasi kecocokan kulit tanpa penafian hasil",
       violationQuote: "Cocok untuk semua masalah kulit tanpa efek samping.",
       riskExplanation:
@@ -198,8 +198,8 @@ export interface PhaseBPreset {
 export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
   {
     id: "normal",
-    label: "Normal Auto-Queue",
-    summary: "Volume ringan dengan rasio retur aman dan nilai pencairan di bawah batas Rp 500.000.",
+    label: "Kondisi Normal (Siap Cair)",
+    summary: "Pesanan berjalan lancar, retur aman di bawah batas, dan komisi siap dibayarkan.",
     values: {
       completedOrders: 32,
       cancelledOrders: 1,
@@ -213,9 +213,9 @@ export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
   },
   {
     id: "proposal",
-    label: "Simulasi Proposal (201 Order)",
+    label: "Contoh 201 Pesanan (Cegah Rp 2,45 Jt)",
     summary:
-      "Data uji Fase B yang sama dengan backend: 201 order (152 selesai, 25 batal, 24 retur) dari 4 kreator. Kebocoran komisi Rp 2.450.000 dan pencairan semuanya mencapai batas Rp 500.000.",
+      "Simulasi 201 pesanan (152 selesai, 25 batal, 24 retur) dari 4 kreator. Selisih komisi Rp 2.450.000 berhasil dicegah sebelum pencairan.",
     values: {
       completedOrders: 152,
       cancelledOrders: 25,
@@ -229,8 +229,8 @@ export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
   },
   {
     id: "spike",
-    label: "Anomali Return Spike",
-    summary: "Tingkat retur 31% melewati batas 25% sehingga komisi ditahan untuk Anda periksa.",
+    label: "Peringatan Lonjakan Retur (31%)",
+    summary: "Tingkat retur 31% melewati batas aman 25% sehingga pencairan ditahan untuk diperiksa Owner.",
     values: {
       completedOrders: 40,
       cancelledOrders: 0,
@@ -255,35 +255,35 @@ export interface WorkflowStep {
 export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
   {
     code: "01",
-    phase: "Fase A · Pra-Tayang",
-    title: "Unggah draf video & pilih preset aturan brand",
+    phase: "Langkah 1 · Sebelum Tayang",
+    title: "Unggah draf video & pilih aturan brand",
     description:
-      "Kreator atau admin mengunggah draf video pendek (10 sampai 20 detik, maksimal 12 MB, format MP4) beserta caption. Sistem memeriksa magic bytes file sebelum masuk ke jalur evaluasi.",
-    technicalNote: "Preset aktif: Skincare Anti-Overclaim, F&B Kesehatan, atau Fashion Lokal.",
+      "Kreator atau admin mengunggah draf video pendek (10 sampai 20 detik, maksimal 12 MB, format MP4) beserta caption. Sistem langsung mengecek keaslian berkas sebelum diperiksa.",
+    technicalNote: "Pilihan aturan siap pakai: Skincare BPOM, F&B Kesehatan, atau Fashion Lokal.",
   },
   {
     code: "02",
-    phase: "Fase A · Persetujuan Anda",
-    title: "Evaluasi per detik & penahanan revisi kritis",
+    phase: "Langkah 2 · Persetujuan Anda",
+    title: "Tandai detik berisiko & tunggu izin Owner",
     description:
-      "Agen membaca aturan brand dan catatan pengecualian, lalu memberi skor kepatuhan 0 sampai 100. Permintaan revisi kritis menunggu sampai Anda setujui, izinkan, atau minta rencana ulang.",
-    technicalNote: "Wajib persetujuan: kirim revisi juga penolakan, tandai kreator berisiko, cairkan komisi.",
+      "Sistem menilai kesesuaian isi video dengan aturan brand dan memberi skor 0 sampai 100. Catatan revisi penting selalu menunggu sampai Anda setujui, izinkan, atau minta saran ulang.",
+    technicalNote: "Kirim revisi, tandai kreator berisiko, dan cairkan komisi selalu menunggu izin Anda.",
   },
   {
     code: "03",
-    phase: "Fase A · Companion Mode",
-    title: "Panduan potong ringan untuk Luna Local Studio",
+    phase: "Langkah 3 · Revisi Ringan",
+    title: "Panduan potong cepat tanpa rekam ulang",
     description:
-      "Temuan per detik diubah menjadi panduan edit: bisukan audio, ganti subtitle, potong segmen, atau perbarui caption. Jika Luna tidak menyala di komputer Anda, dashboard tetap bisa dipakai tanpa Luna.",
-    technicalNote: "Panduan edit berformat JSON yang bisa dibaca Luna Local Studio.",
+      "Temuan di tiap detik langsung disusun jadi daftar perbaikan: bisukan suara, ganti teks layar, potong bagian tertentu, atau perbaiki caption. Semua bisa dikerjakan langsung dari browser.",
+    technicalNote: "Panduan perbaikan siap dibagikan ke kreator atau dibuka di editor video.",
   },
   {
     code: "04",
-    phase: "Fase B · Escrow Deterministik",
-    title: "Hitung komisi dari CSV Seller Center tanpa salah bayar",
+    phase: "Langkah 4 · Hitung Komisi Bersih",
+    title: "Hitung komisi dari laporan toko tanpa salah bayar",
     description:
-      "Order batal, retur, dan ganda dipisahkan dari laporan. Lonjakan retur dan alamat pengiriman mencurigakan ditandai, lalu komisi bersih dihitung pasti sebelum slip CSV diterbitkan.",
-    technicalNote: "Mendukung format CSV TikTok Shop, Shopee, Tokopedia, dan Lazada.",
+      "Pesanan batal, retur, dan ganda dipisahkan otomatis dari laporan penjualan. Lonjakan retur langsung ditahan, lalu slip komisi bersih dihitung pasti sebelum dibayarkan.",
+    technicalNote: "Mendukung laporan penjualan dari TikTok Shop, Shopee, Tokopedia, dan Lazada.",
   },
 ];
 
@@ -303,14 +303,14 @@ export const ROLE_PORTALS: readonly RolePortalInfo[] = [
     id: "owner",
     title: "Owner Brand",
     route: "/dashboard/owner",
-    audience: "Pemilik UMKM & Pengambil Keputusan",
+    audience: "Pemilik Bisnis & Pengambil Keputusan",
     summary:
-      "Mengelola banyak brand dalam ruang kerja terisolasi, menyetujui revisi konten dan pencairan komisi besar, serta mengatur ambang kebijakan otonomi.",
+      "Kelola satu atau banyak brand dengan ruang kerja terpisah, setujui revisi konten dan pencairan komisi besar, serta atur batas keamanan tim.",
     capabilities: [
-      "Ringkasan eksekutif AI dan perpindahan antar brand terisolasi penuh",
-      "Persetujuan revisi konten, penahanan anomali, dan pencairan komisi besar",
-      "Atur batas otonomi dan simpan pengecualian aturan per brand",
-      "Kode undangan tim dan riwayat aktivitas dengan rollback transaksional",
+      "Ringkasan performa kampanye harian dan pindah antar brand dengan satu klik",
+      "Persetujuan revisi video, penahanan lonjakan retur, dan pencairan komisi besar",
+      "Atur batas keamanan dan simpan catatan pengecualian khusus untuk brand Anda",
+      "Kode undangan tim dan riwayat keputusan lengkap yang bisa dibatalkan jika keliru",
     ],
     ctaLabel: "Daftarkan Brand UMKM",
     ctaTarget: "register",
@@ -319,14 +319,14 @@ export const ROLE_PORTALS: readonly RolePortalInfo[] = [
     id: "admin",
     title: "Admin Operasional",
     route: "/dashboard/admin",
-    audience: "Affiliate Ops Manager Harian",
+    audience: "Tim Pengelola Afiliasi Harian",
     summary:
-      "Memusatkan pekerjaan rutin pemeriksaan video kreator, kurasi lamaran kampanye publik, dan unggah laporan CSV penjualan pada satu ruang kerja.",
+      "Satukan pekerjaan rutin pengecekan video kreator, seleksi lamaran kampanye, dan unggah laporan penjualan toko dalam satu dasbor rapi.",
     capabilities: [
-      "Pemeriksaan video pra-tayang beserta penanda detik pelanggaran",
-      "Pengelolaan antrean revisi konten dan komunikasi panduan ke kreator",
-      "Daftar kreator afiliasi lengkap dengan tarif komisi dan tautan sosmed",
-      "Unggah CSV rekonsiliasi serta verifikasi lamaran kampanye publik",
+      "Periksa draf video sebelum tayang lengkap dengan tanda detik yang perlu dibenahi",
+      "Kelola antrean revisi konten dan kirim panduan perbaikan ke kreator",
+      "Daftar kreator afiliasi lengkap dengan tarif komisi dan tautan media sosial",
+      "Unggah laporan penjualan toko dan seleksi lamaran kreator baru",
     ],
     ctaLabel: "Masuk sebagai Admin Tim",
     ctaTarget: "login",
@@ -335,32 +335,32 @@ export const ROLE_PORTALS: readonly RolePortalInfo[] = [
     id: "kreator",
     title: "Kreator & Afiliator",
     route: "/dashboard/kreator",
-    audience: "Micro-Influencer Lintas Platform",
+    audience: "Konten Kreator & Afiliator",
     summary:
-      "Satu portal terpadu untuk bergabung ke banyak brand lewat kode undangan atau kampanye publik, mengecek naskah sebelum rekam, dan memantau komisi bersih.",
+      "Satu akun untuk bergabung ke banyak brand lewat kode undangan atau kampanye terbuka, cek naskah sebelum rekam, dan pantau slip komisi secara terbuka.",
     capabilities: [
-      "Gabung beberapa brand sekaligus dan kelola tautan TikTok, IG, Shopee, YouTube",
-      "Unggah draf video dengan Pemeriksa Naskah Instan sebelum produksi",
-      "Catatan revisi per detik lengkap dengan integrasi Luna Studio",
-      "Kalkulator simulasi komisi bersih dan unduh slip rekap CSV transparan",
+      "Gabung banyak brand sekaligus dan pasang tautan TikTok, Instagram, Shopee, YouTube",
+      "Cek keamanan naskah promosi terlebih dahulu sebelum mulai merekam video",
+      "Baca catatan revisi per detik yang jelas agar tidak perlu rekam ulang dari awal",
+      "Simulasi estimasi penghasilan dan unduh rekap slip komisi secara transparan",
     ],
     ctaLabel: "Daftar sebagai Kreator",
     ctaTarget: "register",
   },
   {
     id: "developer",
-    title: "Developer Console",
+    title: "Pusat Pemantauan",
     route: "/dashboard/developer",
-    audience: "Tim Teknis, QA & Juri Kompetisi",
+    audience: "Tim Pengelola Sistem",
     summary:
-      "Memantau langsung status tiga lapis sistem, meninjau jejak kerja agen, memeriksa panduan edit video, dan menjalankan 20 uji sudut pandang teknis.",
+      "Memastikan seluruh layanan pemeriksaan video, perhitungan komisi, dan pemisahan data antar brand selalu sehat serta dapat diaudit kapan saja.",
     capabilities: [
-      "Status langsung dashboard, mesin AI Python, database, dan Luna",
-      "Tombol uji langsung termasuk 20 uji AI dan keamanan",
-      "Pratinjau panduan edit video dan urutan pemanggilan alat",
-      "Aliran log audit untuk memeriksa pemisahan data antar brand",
+      "Pantau status layanan pemeriksaan video dan penyimpanan data secara langsung",
+      "Verifikasi berkala agar aturan keamanan dan hitungan komisi tetap akurat",
+      "Tinjau daftar langkah perbaikan video dan alur pemeriksaan",
+      "Catatan riwayat aktivitas yang terkunci demi transparansi semua pihak",
     ],
-    ctaLabel: "Masuk ke Console Teknis",
+    ctaLabel: "Masuk ke Dasbor",
     ctaTarget: "login",
   },
 ];
@@ -413,34 +413,34 @@ export interface SecurityInvariant {
 
 export const SECURITY_INVARIANTS: readonly SecurityInvariant[] = [
   {
-    metric: "14 Tabel",
-    title: "Data Tiap Brand Terpisah",
-    detail: "14 tabel utama punya aturan akses rows di PostgreSQL sehingga brand lain tidak bisa membaca datanya.",
+    metric: "100% Terpisah",
+    title: "Data Tiap Brand Tidak Pernah Tercampur",
+    detail: "Setiap brand memiliki ruang kerja dan daftar data yang terkunci penuh sehingga brand lain tidak dapat melihat video, kreator, maupun laporan Anda.",
   },
   {
-    metric: "3 Aksi",
-    title: "Persetujuan di Kode, Bukan Sekadar Instruksi AI",
-    detail: "Kirim revisi, tandai kreator berisiko, dan cairkan komisi selalu menunggu persetujuan manusia.",
+    metric: "3 Gerbang Izin",
+    title: "Keputusan Penting Selalu di Tangan Anda",
+    detail: "Mengirim revisi ke kreator, menandai akun berisiko, dan mencairkan komisi selalu menunggu persetujuan langsung dari Owner atau Admin.",
   },
   {
-    metric: "20 / 20",
-    title: "Uji Keamanan & Hitungan Komisi",
-    detail: "20 kasus uji Python lulus pada validasi kepatuhan, keamanan, dan perhitungan finansial.",
+    metric: "100% Teruji",
+    title: "Pemeriksaan Aturan & Komisi Akurat",
+    detail: "Seluruh skenario klaim produk, pemotongan retur, dan pembatasan akses diuji berkala agar hasilnya konsisten di setiap kampanye.",
   },
   {
-    metric: "Append-Only",
-    title: "Catatan Audit Tidak Bisa Diubah",
-    detail: "Database menolak pengubahan maupun penghapusan catatan audit sehingga riwayat keputusan tetap utuh.",
+    metric: "Tercatat Utuh",
+    title: "Riwayat Keputusan Tidak Bisa Diubah Sepihak",
+    detail: "Setiap persetujuan revisi dan pencairan komisi tersimpan rapi sebagai bukti kerja yang transparan bagi brand dan kreator.",
   },
   {
-    metric: "Tanpa AI",
-    title: "AI Tidak Ikut Menghitung Rupiah",
-    detail: "Semua nominal dihitung fungsi rumus dengan angka bulat dan pembulatan yang pasti, bukan tebakan model AI.",
+    metric: "Hitung Pasti",
+    title: "Nominal Rupiah Dihitung Rumus, Bukan Tebakan AI",
+    detail: "Biaya tetap, komisi pesanan selesai, dan potongan retur dihitung rumus matematika pasti hingga ke rupiah terakhir tanpa risiko salah hitung.",
   },
   {
-    metric: "12 MB Max",
-    title: "Validasi Magic Bytes & SSRF Guard",
-    detail: "File video divalidasi isinya, dan alamat komputer lokal hanya dihubungi dari dashboard produksi.",
+    metric: "Maks. 12 MB",
+    title: "Pemeriksaan Keamanan Berkas Otomatis",
+    detail: "Setiap video dan laporan penjualan diperiksa keaslian formatnya sebelum diproses agar akun dan ruang kerja Anda tetap aman.",
   },
 ];
 

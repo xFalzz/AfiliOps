@@ -449,7 +449,7 @@ export function HandoffStudioSection() {
                         className="pm-pin"
                         style={{
                           left: `${(f.timestampSec / PHASE_A_SCENARIO.durationSec) * 100}%`,
-                          background: f.id === activeFinding.id ? "#ffffff" : "#c82828",
+                          background: f.id === activeFinding.id ? "#ffffff" : "#2373F4",
                           color: f.id === activeFinding.id ? "#1d1d1f" : "#ffffff",
                         }}
                         onClick={(ev) => {
@@ -715,3 +715,4 @@ export function HandoffStudioSection() {
     </section>
   );
 }
+

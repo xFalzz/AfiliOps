@@ -17,13 +17,13 @@ const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim();
 
 export const SITE_URL = resolveSiteUrl();
 export const SITE_NAME = "AfiliOps";
-export const SITE_TITLE = "AfiliOps | Audit Video & Escrow Komisi Afiliasi UMKM";
+export const SITE_TITLE = "AfiliOps | Cek Video Kreator & Komisi Afiliasi UMKM";
 export const SITE_DESCRIPTION =
-  "Periksa draf video kreator per detik sebelum tayang, hitung komisi afiliasi tanpa order retur, dan setujui sendiri setiap keputusan penting. Untuk brand UMKM Indonesia.";
-export const OG_IMAGE_ALT = "AfiliOps: Audit Video Kreator & Escrow Komisi Afiliasi UMKM";
+  "Periksa draf video kreator per detik sebelum tayang, hitung komisi afiliasi tanpa pesanan retur, dan setujui sendiri setiap keputusan penting. Untuk brand UMKM Indonesia.";
+export const OG_IMAGE_ALT = "AfiliOps: Cek Video Kreator & Komisi Afiliasi UMKM";
 
 export const CONTACT_HREF = CONTACT_EMAIL ? `mailto:${CONTACT_EMAIL}` : REPOSITORY_ISSUES_URL;
-export const CONTACT_LABEL = CONTACT_EMAIL || "GitHub Issues AfiliOps";
+export const CONTACT_LABEL = CONTACT_EMAIL || "Pusat Bantuan AfiliOps";
 
 export const SOFTWARE_APPLICATION_JSON_LD = {
   "@context": "https://schema.org",

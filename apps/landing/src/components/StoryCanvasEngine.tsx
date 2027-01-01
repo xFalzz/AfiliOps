@@ -11,14 +11,14 @@ export interface CanvasSceneState {
 }
 
 const HERO_CARDS = [
-  { tag: "CEK VIDEO · 00:04", title: "Aturan BPOM", sub: "Skor 55/100", bg: "#141416", fg: "#f5f5f7", accent: "#c82828", img: "/media/dash-video.webp" },
-  { tag: "PANDUAN EDIT", title: "Bisu 00:03", sub: "Tanpa Rekam Ulang", bg: "#b81d24", fg: "#ffffff", accent: "#ffffff", img: "/media/be-local-engine.webp" },
+  { tag: "CEK VIDEO · 00:04", title: "Aturan BPOM", sub: "Skor 55/100", bg: "#141416", fg: "#f5f5f7", accent: "#2373F4", img: "/media/dash-video.webp" },
+  { tag: "PANDUAN EDIT", title: "Bisu 00:03", sub: "Tanpa Rekam Ulang", bg: "#2373F4", fg: "#ffffff", accent: "#ffffff", img: "/media/be-local-engine.webp" },
   { tag: "KOMISI BERSIH", title: "Hitung Pasti", sub: "Rp 2.030.000", bg: "#ffffff", fg: "#1d1d1f", accent: "#1d1d1f", img: "/media/dash-payouts.webp" },
   { tag: "PERSETUJUAN", title: "Kendali Owner", sub: "Tunggu Izin", bg: "#1d1d1f", fg: "#f5f5f7", accent: "#e5e5ea", img: "/media/dash-approvals.webp" },
-  { tag: "MULTI-BRAND", title: "Data Terpisah", sub: "Ruang Kerja Aman", bg: "#26262a", fg: "#ffffff", accent: "#c82828", img: "/media/dash-owner.webp" },
-  { tag: "SIMULATOR", title: "Coba Langsung", sub: "Video & Komisi", bg: "#ffffff", fg: "#1d1d1f", accent: "#b81d24", img: "/media/fe-studio.webp" },
+  { tag: "MULTI-BRAND", title: "Data Terpisah", sub: "Ruang Kerja Aman", bg: "#26262a", fg: "#ffffff", accent: "#2373F4", img: "/media/dash-owner.webp" },
+  { tag: "SIMULATOR", title: "Coba Langsung", sub: "Video & Komisi", bg: "#ffffff", fg: "#1d1d1f", accent: "#2373F4", img: "/media/fe-studio.webp" },
   { tag: "PORTAL KREATOR", title: "Banyak Sosmed", sub: "Unggah Draf", bg: "#161618", fg: "#f5f5f7", accent: "#98989d", img: "/media/dash-kreator.webp" },
-  { tag: "AKUN PINTAR", title: "Satu Akun", sub: "Kenali Peran", bg: "#8f191e", fg: "#ffffff", accent: "#f5f5f7", img: "/media/dash-login.webp" },
+  { tag: "AKUN PINTAR", title: "Satu Akun", sub: "Kenali Peran", bg: "#1A5FD0", fg: "#ffffff", accent: "#f5f5f7", img: "/media/dash-login.webp" },
   { tag: "SIAP PAKAI", title: "Aturan UMKM", sub: "Skincare & F&B", bg: "#1f1f22", fg: "#ffffff", accent: "#ffffff", img: "/media/be-python-docs.webp" },
 ] as const;
 
@@ -458,3 +458,4 @@ export function StoryCanvasEngine({
 
   return <canvas ref={canvasRef} className="story-scene" aria-hidden="true" />;
 }
+
