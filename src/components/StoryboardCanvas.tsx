@@ -64,7 +64,7 @@ export function StoryboardCanvas({
 
     ctx.strokeStyle =
       activeViolation?.severity === "CRITICAL"
-        ? "#FCA5A5"
+        ? "#8DB8FB"
         : activeViolation?.severity === "WARNING"
           ? "#FCD34D"
           : "#2C2C30";
@@ -119,10 +119,10 @@ export function StoryboardCanvas({
       const isCrit = activeViolation.severity === "CRITICAL";
       ctx.fillStyle = isCrit ? "#331215" : "#2D2109";
       ctx.fillRect(28, 318, w - 56, 46);
-      ctx.strokeStyle = isCrit ? "#FCA5A5" : "#FCD34D";
+      ctx.strokeStyle = isCrit ? "#8DB8FB" : "#FCD34D";
       ctx.lineWidth = 2;
       ctx.strokeRect(28, 318, w - 56, 46);
-      ctx.fillStyle = isCrit ? "#FCA5A5" : "#FCD34D";
+      ctx.fillStyle = isCrit ? "#8DB8FB" : "#FCD34D";
       ctx.font = "600 15px sans-serif";
       ctx.fillText(
         `${labelSeverity(activeViolation.severity)} · ${activeViolation.timestampLabel} · ${labelRuleCode(activeViolation.ruleCode)}`,
@@ -204,3 +204,4 @@ export function StoryboardCanvas({
     </div>
   );
 }
+

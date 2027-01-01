@@ -1,4 +1,4 @@
-﻿/* AfiliOps v4.0 Unified Swiss Monochrome Design System (Matched 1:1 to Frontend) */
+/* AfiliOps v4.0 Unified Swiss Monochrome Design System (Matched 1:1 to Frontend) */
 
 :root {
   color-scheme: light dark;
@@ -50,9 +50,9 @@
   --hitl-bg: light-dark(#FEF6E7, #29200A);
   --hitl-border: light-dark(#E9C57B, #7A5812);
 
-  --crit-fg: light-dark(#991B1B, #FCA5A5);
-  --crit-bg: light-dark(#FDF0F0, #301214);
-  --crit-border: light-dark(#EAB2B2, #7F292E);
+  --crit-fg: light-dark(#1A5FD0, #8DB8FB);
+  --crit-bg: light-dark(#EAF2FE, #0F1E3A);
+  --crit-border: light-dark(#A9C8FA, #1F4C9A);
 
   /* Focus & Selection */
   --focus-ring: #2373F4;
@@ -2218,7 +2218,7 @@ body:has(dialog[open]) {
 }
 
 .social-icon-badge.is-youtube_shorts {
-  background: #dc2626;
+  background: #2373F4;
   color: #ffffff;
 }
 
@@ -2896,4 +2896,6 @@ body:has(dialog[open]) {
     scroll-behavior: auto !important;
   }
 }
+
+
 
