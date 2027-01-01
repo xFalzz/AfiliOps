@@ -1,0 +1,487 @@
+{
+ "mode": "Link capture",
+ "source": "https://premotio.com/",
+ "viewport": "1520x848 CSS px @ dsf 2.5 (full 1520x48039 CSS px)",
+ "page_bg": "#f5f5f7",
+ "page_fg": "#1d1d1f",
+ "interactive_accents": [],
+ "fonts": [
+  "Inter Tight Fallback: Segoe UI (normal normal)",
+  "Loader Digits (500 normal)",
+  "Inter Tight (100 900 normal)"
+ ],
+ "font_stacks": [
+  [
+   "\"Inter Tight\", \"Inter Tight Fallback: BlinkMacSystemFont\", \"Inter Tight Fallback: Segoe UI\", \"Inter Tight Fallback: Helvetica Neue\", \"Inter Tight Fallback: Arial\", \"Inter Tight Fallback: Noto Sans\", sans-serif",
+   1605
+  ]
+ ],
+ "role_fonts": {
+  "body": "\"Inter Tight\", \"Inter Tight Fallback: BlinkMacSystemFont\", \"Inter Tight Fallback: Segoe UI\", \"Inter Tight Fallback: Helvetica Neue\", \"Inter Tight Fallback: Arial\", \"Inter Tight Fallback: Noto Sans\", sans-serif",
+  "display": "\"Inter Tight\", \"Inter Tight Fallback: BlinkMacSystemFont\", \"Inter Tight Fallback: Segoe UI\", \"Inter Tight Fallback: Helvetica Neue\", \"Inter Tight Fallback: Arial\", \"Inter Tight Fallback: Noto Sans\", sans-serif"
+ },
+ "role_type": {
+  "h1": {
+   "fontSize": "105.555px",
+   "lineHeight": "94.9999px"
+  },
+  "h2": {
+   "fontSize": "105.555px",
+   "lineHeight": "94.9999px"
+  },
+  "h3": {
+   "fontSize": "54.8888px",
+   "lineHeight": "54.8888px"
+  },
+  "body": {
+   "fontSize": "16.8889px",
+   "lineHeight": "18.5778px"
+  }
+ },
+ "bg_colors": [
+  [
+   "#1d1d1f",
+   22
+  ],
+  [
+   "#ffffff",
+   21
+  ],
+  [
+   "rgba(255, 255, 255, 0.5)",
+   5
+  ],
+  [
+   "#f0f0f0",
+   5
+  ],
+  [
+   "#f5f5f7",
+   4
+  ],
+  [
+   "rgba(29, 29, 31, 0.1)",
+   4
+  ],
+  [
+   "#d9d9d9",
+   1
+  ],
+  [
+   "rgba(0, 0, 0, 0.2)",
+   1
+  ],
+  [
+   "#000000",
+   1
+  ],
+  [
+   "#e5e5ea",
+   1
+  ]
+ ],
+ "fg_colors": [
+  [
+   "#1d1d1f",
+   382
+  ],
+  [
+   "#ffffff",
+   86
+  ],
+  [
+   "#6e6e73",
+   59
+  ],
+  [
+   "#f5f5f7",
+   42
+  ],
+  [
+   "rgba(29, 29, 31, 0.8)",
+   8
+  ],
+  [
+   "#98989d",
+   5
+  ]
+ ],
+ "border_colors": [
+  [
+   "rgba(29, 29, 31, 0.1)",
+   25
+  ],
+  [
+   "#1d1d1f",
+   19
+  ],
+  [
+   "#e5e5ea",
+   1
+  ]
+ ],
+ "type_scale": [
+  [
+   [
+    "span",
+    "15.8333px",
+    "500",
+    "15.8333px",
+    "normal"
+   ],
+   92
+  ],
+  [
+   [
+    "div",
+    "16.8889px",
+    "600",
+    "18.5778px",
+    "normal"
+   ],
+   32
+  ],
+  [
+   [
+    "span",
+    "16.8889px",
+    "500",
+    "16.8889px",
+    "normal"
+   ],
+   24
+  ],
+  [
+   [
+    "p",
+    "16.8889px",
+    "600",
+    "18.5778px",
+    "normal"
+   ],
+   16
+  ],
+  [
+   [
+    "span",
+    "16.8889px",
+    "600",
+    "18.5778px",
+    "normal"
+   ],
+   16
+  ],
+  [
+   [
+    "li",
+    "16.8889px",
+    "600",
+    "18.5778px",
+    "normal"
+   ],
+   13
+  ],
+  [
+   [
+    "dd",
+    "15.8333px",
+    "500",
+    "15.8333px",
+    "normal"
+   ],
+   12
+  ],
+  [
+   [
+    "span",
+    "105.555px",
+    "500",
+    "94.9999px",
+    "normal"
+   ],
+   9
+  ],
+  [
+   [
+    "span",
+    "29.5555px",
+    "500",
+    "36.9444px",
+    "normal"
+   ],
+   9
+  ],
+  [
+   [
+    "dt",
+    "15.8333px",
+    "500",
+    "15.8333px",
+    "normal"
+   ],
+   6
+  ],
+  [
+   [
+    "div",
+    "38px",
+    "500",
+    "38px",
+    "normal"
+   ],
+   5
+  ],
+  [
+   [
+    "button",
+    "15.8333px",
+    "500",
+    "15.8333px",
+    "normal"
+   ],
+   4
+  ],
+  [
+   [
+    "a",
+    "15.8333px",
+    "500",
+    "15.8333px",
+    "normal"
+   ],
+   4
+  ],
+  [
+   [
+    "h3",
+    "54.8888px",
+    "500",
+    "54.8888px",
+    "normal"
+   ],
+   3
+  ]
+ ],
+ "radii": [
+  [
+   "999px",
+   90
+  ],
+  [
+   "21.1111px",
+   18
+  ],
+  [
+   "10.5555px",
+   9
+  ],
+  [
+   "50%",
+   6
+  ],
+  [
+   "27.4444px",
+   5
+  ],
+  [
+   "8.44444px",
+   4
+  ],
+  [
+   "6.33333px",
+   4
+  ],
+  [
+   "16.8889px",
+   3
+  ]
+ ],
+ "shadows": [
+  [
+   "rgba(29, 29, 31, 0.12) 0px 8.44444px 25.3333px 0px",
+   15
+  ],
+  [
+   "rgba(255, 255, 255, 0.35) 0px 6.33333px 14.7778px -8.44444px",
+   9
+  ],
+  [
+   "rgba(29, 29, 31, 0.1) 0px 0px 0px 1px inset",
+   4
+  ],
+  [
+   "rgba(0, 0, 0, 0.08) 0px 2.11111px 4.22222px 0px",
+   2
+  ],
+  [
+   "rgba(0, 0, 0, 0.08) 0px 3.58339px 7.16679px 0px",
+   1
+  ]
+ ],
+ "gaps": [
+  [
+   "8.44444px",
+   53
+  ],
+  [
+   "10.5555px",
+   25
+  ],
+  [
+   "21.1111px",
+   15
+  ],
+  [
+   "12.6667px",
+   11
+  ],
+  [
+   "16.8889px",
+   8
+  ],
+  [
+   "2.11111px",
+   8
+  ],
+  [
+   "6.33333px 16.8889px",
+   6
+  ],
+  [
+   "42.2222px",
+   6
+  ]
+ ],
+ "states": [],
+ "motion": [],
+ "css_tokens": [
+  [
+   "--color-bg",
+   "#f5f5f7"
+  ],
+  [
+   "--color-surface-1",
+   "#1d1d1f"
+  ],
+  [
+   "--color-surface-2",
+   "#ffffff"
+  ],
+  [
+   "--color-surface-3",
+   "rgba(255, 255, 255, 0.5)"
+  ],
+  [
+   "--color-surface-4",
+   "#f0f0f0"
+  ],
+  [
+   "--color-surface-5",
+   "rgba(29, 29, 31, 0.1)"
+  ],
+  [
+   "--color-text",
+   "#1d1d1f"
+  ],
+  [
+   "--color-text-2",
+   "#ffffff"
+  ],
+  [
+   "--color-text-3",
+   "#6e6e73"
+  ],
+  [
+   "--color-text-4",
+   "#f5f5f7"
+  ],
+  [
+   "--color-border",
+   "rgba(29, 29, 31, 0.1)"
+  ],
+  [
+   "--color-border-2",
+   "#1d1d1f"
+  ],
+  [
+   "--color-border-3",
+   "#e5e5ea"
+  ],
+  [
+   "--font-body",
+   "\"Inter Tight\", \"Inter Tight Fallback: BlinkMacSystemFont\", \"Inter Tight Fallback: Segoe UI\", \"Inter Tight Fallback: Helvetica Neue\", \"Inter Tight Fallback: Arial\", \"Inter Tight Fallback: Noto Sans\", sans-serif"
+  ],
+  [
+   "--text-h1",
+   "105.555px"
+  ],
+  [
+   "--text-h2",
+   "105.555px"
+  ],
+  [
+   "--text-h3",
+   "54.8888px"
+  ],
+  [
+   "--text-body",
+   "16.8889px"
+  ],
+  [
+   "--leading-body",
+   "18.5778px"
+  ],
+  [
+   "--radius-sm",
+   "6.33333px"
+  ],
+  [
+   "--radius-md",
+   "8.44444px"
+  ],
+  [
+   "--radius-lg",
+   "10.5555px"
+  ],
+  [
+   "--radius-xl",
+   "16.8889px"
+  ],
+  [
+   "--radius-pill",
+   "999px"
+  ],
+  [
+   "--space-gap-1",
+   "2.11111px"
+  ],
+  [
+   "--space-gap-2",
+   "8.44444px"
+  ],
+  [
+   "--space-gap-3",
+   "10.5555px"
+  ],
+  [
+   "--space-gap-4",
+   "12.6667px"
+  ],
+  [
+   "--space-gap-5",
+   "16.8889px"
+  ],
+  [
+   "--shadow-1",
+   "rgba(29, 29, 31, 0.12) 0px 8.44444px 25.3333px 0px"
+  ],
+  [
+   "--shadow-2",
+   "rgba(255, 255, 255, 0.35) 0px 6.33333px 14.7778px -8.44444px"
+  ],
+  [
+   "--shadow-3",
+   "rgba(29, 29, 31, 0.1) 0px 0px 0px 1px inset"
+  ]
+ ]
+}

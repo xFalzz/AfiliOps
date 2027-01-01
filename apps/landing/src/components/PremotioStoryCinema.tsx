@@ -1,0 +1,1617 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { UMKM_RULEBOOKS, WORKFLOW_STEPS } from "@/lib/landing-data";
+import {
+  AfiliOpsMark,
+  ClippedSwitch,
+  ElasticButton,
+  LocalTickRuler,
+  type SwitchOption,
+} from "./PremotioPrimitives";
+import { StoryCanvasEngine, type CanvasSceneState } from "./StoryCanvasEngine";
+
+/* ============================================================================
+   Static AfiliOps Data Mapped 1:1 to Premotio's 9 Choreographed Story Scenes
+   ============================================================================ */
+
+const LIBRARY_POSTERS = [
+  { tag: "DASBOR BRAND", title: "Portal Owner", meta: "Ringkasan Bisnis", tone: "dark", img: "/media/dash-owner.webp" },
+  { tag: "DETIK 00:04", title: "Cek Video", meta: "Aturan BPOM", tone: "crimson", img: "/media/dash-video.webp" },
+  { tag: "KOMISI BERSIH", title: "Hitung Pasti", meta: "Tanpa Salah Bayar", tone: "light", img: "/media/dash-payouts.webp" },
+  { tag: "PANDUAN EDIT", title: "Potong Cepat", meta: "Tanpa Rekam Ulang", tone: "charcoal", img: "/media/be-local-engine.webp" },
+  { tag: "ATURAN UMKM", title: "Siap Pakai", meta: "Skincare & F&B", tone: "dark", img: "/media/be-python-docs.webp" },
+  { tag: "PERSETUJUAN", title: "Kendali Owner", meta: "Keputusan di Anda", tone: "light", img: "/media/dash-approvals.webp" },
+  { tag: "SIMULATOR", title: "Coba Langsung", meta: "Video & Komisi", tone: "crimson", img: "/media/fe-studio.webp" },
+  { tag: "MODE GELAP", title: "Nyaman di Mata", meta: "Tinjauan Panjang", tone: "charcoal", img: "/media/dash-owner-dark.webp" },
+  { tag: "KEAMANAN", title: "Data Terpisah", meta: "Aman per Brand", tone: "dark", img: "/media/dash-developer.webp" },
+  { tag: "AKUN PINTAR", title: "Masuk Cepat", meta: "Otomatis Kenali Peran", tone: "light", img: "/media/dash-login.webp" },
+  { tag: "PORTAL", title: "Kreator Hub", meta: "Banyak Sosmed", tone: "crimson", img: "/media/dash-kreator.webp" },
+  { tag: "KEAMANAN DATA", title: "Terjaga Utuh", meta: "Riwayat Tercatat", tone: "charcoal", img: "/media/fe-arsitektur.webp" },
+  { tag: "DAFTAR BARU", title: "Banyak Brand", meta: "Kode Undangan", tone: "dark", img: "/media/dash-register.webp" },
+  { tag: "BERANDA", title: "Halaman Utama", meta: "Interaktif Penuh", tone: "light", img: "/media/fe-hero.webp" },
+  { tag: "LAPORAN TOKO", title: "Potong Retur", meta: "TikTok & Shopee", tone: "charcoal", img: "/media/be-python-docs.webp" },
+  { tag: "SLIP KOMISI", title: "Rekap Bersih", meta: "Rp 2.030.000 Net", tone: "crimson", img: "/media/dash-payouts.webp" },
+] as const;
+
+const MODULE_CATEGORIES = [
+  { id: "audit", label: "Cek Video", desc: "Menandai detik ucapan, teks layar, dan caption yang berisiko kena teguran.", img: "/media/dash-video.webp" },
+  { id: "rulebook", label: "Aturan Brand", desc: "Pilihan aturan siap pakai untuk Skincare BPOM, F&B Kesehatan, dan Fashion Lokal.", img: "/media/fe-studio.webp" },
+  { id: "luna", label: "Panduan Edit", desc: "Langkah potong suara dan ganti teks layar yang jelas tanpa perlu rekam ulang.", img: "/media/be-local-engine.webp" },
+  { id: "escrow", label: "Komisi Bersih", desc: "Hitung komisi bulat tanpa pesanan retur dan batal dengan rumus pasti.", img: "/media/dash-payouts.webp" },
+  { id: "hitl", label: "Persetujuan", desc: "Revisi konten penting dan pencairan komisi besar selalu menunggu izin Anda.", img: "/media/dash-approvals.webp" },
+  { id: "csv", label: "Laporan Toko", desc: "Unggah laporan penjualan dari TikTok Shop, Shopee, Tokopedia, dan Lazada.", img: "/media/dash-owner-dark.webp" },
+  { id: "rls", label: "Banyak Brand", desc: "Kelola banyak ruang kerja brand dengan data terpisah dan tidak pernah tercampur.", img: "/media/dash-owner.webp" },
+] as const;
+
+const CONSTELLATION_CARDS = [
+  { x: "14%", y: "8%", w: "21%", tag: "CEK VIDEO", title: "Detik 00:04", tone: "light", catIdx: 0, img: "/media/dash-video.webp" },
+  { x: "42%", y: "13%", w: "21%", tag: "SIMULATOR", title: "Uji Langsung", tone: "crimson", catIdx: 1, img: "/media/fe-studio.webp" },
+  { x: "69%", y: "9%", w: "21%", tag: "EDIT CEPAT", title: "Panduan Klip", tone: "dark", catIdx: 2, img: "/media/be-local-engine.webp" },
+  { x: "18%", y: "34%", w: "21%", tag: "KOMISI", title: "Rp 2.030.000", tone: "light", catIdx: 3, img: "/media/dash-payouts.webp" },
+  { x: "56%", y: "38%", w: "22%", tag: "IZIN OWNER", title: "Persetujuan", tone: "dark", catIdx: 4, img: "/media/dash-approvals.webp" },
+  { x: "2%", y: "58%", w: "21%", tag: "MODE GELAP", title: "Dasbor Brand", tone: "charcoal", catIdx: 5, img: "/media/dash-owner-dark.webp" },
+  { x: "27%", y: "64%", w: "21%", tag: "DATA AMAN", title: "Banyak Brand", tone: "light", catIdx: 6, img: "/media/dash-owner.webp" },
+  { x: "51%", y: "60%", w: "21%", tag: "KREATOR", title: "Kreator Hub", tone: "crimson", catIdx: 3, img: "/media/dash-kreator.webp" },
+  { x: "71%", y: "64%", w: "20%", tag: "TERUJI", title: "Aturan UMKM", tone: "dark", catIdx: 0, img: "/media/be-python-docs.webp" },
+] as const;
+
+const SHOWCASE_LAYERS = [
+  {
+    id: "dashboard",
+    label: "Dasbor Brand",
+    caption: "Tampilan utama pemilik brand untuk cek video, menyetujui revisi, dan memantau komisi bersih.",
+    img: "/media/dash-owner.webp",
+    video: "/media/reel-dashboard.webm",
+    meta: "DASBOR OWNER · MODE TERANG",
+  },
+  {
+    id: "dark",
+    label: "Mode Gelap",
+    caption: "Tampilan gelap yang teduh dan nyaman di mata saat meninjau banyak draf konten kreator.",
+    img: "/media/dash-owner-dark.webp",
+    video: "/media/reel-dashboard.webm",
+    meta: "DASBOR OWNER · MODE GELAP",
+  },
+  {
+    id: "engine",
+    label: "Sistem Pemeriksa",
+    caption: "Pemeriksa otomatis untuk klaim video, panduan edit cepat, dan validasi hitungan komisi.",
+    img: "/media/be-local-engine.webp",
+    video: "/media/reel-engine.webm",
+    meta: "MESIN PEMERIKSA & PANDUAN EDIT",
+  },
+  {
+    id: "frontend",
+    label: "Simulator",
+    caption: "Coba cek draf video dan hitung potongan retur langsung di halaman ini tanpa perlu daftar.",
+    img: "/media/fe-studio.webp",
+    video: "/media/reel-engine.webm",
+    meta: "SIMULATOR VIDEO & KOMISI",
+  },
+] as const;
+
+const BG_SWATCHES = [
+  {
+    id: "skincare",
+    label: "Skincare BPOM",
+    ruleCode: "Aturan Skincare BPOM",
+    bg: "#111113",
+    accent: "#ffffff",
+    swatchBg: "#000000",
+    caption: UMKM_RULEBOOKS[0].safeReplacement,
+  },
+  {
+    id: "fnb",
+    label: "F&B Kesehatan",
+    ruleCode: "Aturan F&B Kesehatan",
+    bg: "#e9e4dc",
+    accent: "#1d1d1f",
+    swatchBg: "#e9e4dc",
+    caption: UMKM_RULEBOOKS[1].safeReplacement,
+  },
+  {
+    id: "fashion",
+    label: "Fashion Lokal",
+    ruleCode: "Aturan Fashion Lokal",
+    bg: "linear-gradient(135deg, #27324d 0%, #151b2c 100%)",
+    accent: "#ffffff",
+    swatchBg: "linear-gradient(135deg, #4b5e8f, #1e2640)",
+    caption: UMKM_RULEBOOKS[2].safeReplacement,
+  },
+  {
+    id: "anomali",
+    label: "Lonjakan Retur",
+    ruleCode: "Batas Aman Retur 25%",
+    bg: "linear-gradient(135deg, #b81d24 0%, #630d12 100%)",
+    accent: "#ffffff",
+    swatchBg: "#c82828",
+    caption: "Tingkat retur 31% melewati batas aman 25%: pencairan ditahan untuk diperiksa Owner.",
+  },
+] as const;
+
+const DISTORTION_OPTIONS: readonly SwitchOption[] = [
+  { id: "off", label: "Aman" },
+  { id: "flare", label: "Suara" },
+  { id: "prism", label: "Teks" },
+  { id: "bend", label: "Retur" },
+];
+
+const NLE_WAVE_BARS = [
+  28, 46, 62, 40, 55, 72, 92, 98, 84, 95, 76, 88, 64, 42, 34, 52,
+  68, 48, 58, 74, 44, 38, 62, 78, 54, 42, 66, 52, 36, 48, 60, 34,
+] as const;
+
+const AGENT_TURNS = [
+  {
+    user: "Periksa draf @nadia.glow pakai aturan BPOM.",
+    thumb: "00:04",
+    tool: "Memeriksa draf video",
+    detail: "00:04 · klaim putih permanen 3 hari",
+    reply: "Skor 55/100: ditemukan 2 kalimat berisiko",
+    toast: 'AfiliOps menandai "nadia-serum-draft-v1.mp4": 2 temuan penting',
+    img: "/media/dash-video.webp",
+    timecode: "00:04:12",
+    clipBadge: "CEK · 00:04 BPOM",
+    overlayNote: 'Tandai klip 00:03-00:06: klaim "putih permanen 3 hari"',
+    playheadLeft: "31%",
+    box: { left: "2.5%", top: "74.5%", width: "95%", height: "8.2%" },
+    cursor: { left: "63%", top: "76%" },
+  },
+  {
+    user: "Susun panduan revisi tanpa rekam ulang.",
+    thumb: "EDIT",
+    tool: "Menyusun panduan edit",
+    detail: "Bisu 00:03-00:06 + Subtitle aman",
+    reply: "Panduan edit siap dikirim, menunggu izin Anda",
+    toast: "AfiliOps menyusun panduan edit: 2 langkah potong & teks layar",
+    img: "/media/be-local-engine.webp",
+    timecode: "00:11:04",
+    clipBadge: "EDIT · TEKS AMAN",
+    overlayNote: 'Sisip teks layar 00:10-00:14: "Hasil dapat berbeda tiap kulit"',
+    playheadLeft: "68%",
+    box: { left: "2.5%", top: "83.6%", width: "95%", height: "8.2%" },
+    cursor: { left: "40%", top: "84.5%" },
+  },
+  {
+    user: "Hitung ulang 201 pesanan dari laporan toko.",
+    thumb: "HITUNG",
+    tool: "Menghitung komisi bersih",
+    detail: "152 selesai · 25 batal · 24 retur",
+    reply: "Selisih bayar Rp 2.450.000 berhasil dicegah",
+    toast: "AfiliOps memotong 24 pesanan retur: hemat Rp 2.450.000",
+    img: "/media/dash-payouts.webp",
+    timecode: "00:13:20",
+    clipBadge: "KOMISI · HITUNG PASTI",
+    overlayNote: "24 pesanan retur & 25 batal dipotong otomatis sebelum cair",
+    playheadLeft: "82%",
+    box: { left: "59.8%", top: "32.5%", width: "37.9%", height: "23.5%" },
+    cursor: { left: "81%", top: "45%" },
+  },
+  {
+    user: "Ajukan slip komisi bersih ke Owner Brand.",
+    thumb: "IZIN",
+    tool: "Menyiapkan persetujuan",
+    detail: "Komisi bersih Rp 2.030.000 · Tunggu Owner",
+    reply: "Antrean persetujuan siap ditinjau Owner",
+    toast: "AfiliOps menahan pencairan Rp 2.030.000 menunggu Owner",
+    img: "/media/dash-approvals.webp",
+    timecode: "00:14:28",
+    clipBadge: "MENUNGGU IZIN OWNER",
+    overlayNote: "Slip Rp 2.030.000 menunggu konfirmasi Owner sebelum dibayar",
+    playheadLeft: "91%",
+    box: { left: "59.5%", top: "10.6%", width: "38.5%", height: "21%" },
+    cursor: { left: "81%", top: "24.5%" },
+  },
+] as const;
+
+const EXPORT_PREVIEW_BY_FORMAT: Record<string, { readonly img: string; readonly label: string }> = {
+  Subtitle: { img: "/media/dash-video.webp", label: "Dasbor · Teks Layar & Subtitle Aman" },
+  Panduan: { img: "/media/be-local-engine.webp", label: "Panduan Edit · Potong Tanpa Rekam Ulang" },
+  Laporan: { img: "/media/dash-payouts.webp", label: "Dasbor · Rekap Slip Komisi Bersih" },
+  Video: { img: "/media/fe-studio.webp", label: "Simulator · Pratinjau Video Pra-Tayang" },
+};
+
+const EXPORT_RATIOS: readonly SwitchOption[] = [
+  { id: "3:4", label: "3:4" },
+  { id: "4:5", label: "4:5" },
+  { id: "9:16", label: "9:16" },
+  { id: "1:1", label: "1:1" },
+  { id: "4:3", label: "4:3" },
+  { id: "16:9", label: "16:9" },
+];
+
+const EXPORT_FORMATS: readonly SwitchOption[] = [
+  { id: "Subtitle", label: "Subtitle" },
+  { id: "Panduan", label: "Panduan" },
+  { id: "Laporan", label: "Laporan" },
+  { id: "Video", label: "Video" },
+];
+
+const EXPORT_PRESETS: readonly SwitchOption[] = [
+  { id: "BPOM", label: "BPOM" },
+  { id: "F&B", label: "F&B" },
+  { id: "Fashion", label: "Fashion" },
+];
+
+function checkScriptLocally(text: string): {
+  readonly risky: boolean;
+  readonly ruleCode: string;
+  readonly reply: string;
+} {
+  const lower = text.toLowerCase();
+  if (/(putih permanen|instan|3 hari|semua masalah kulit|tanpa efek samping)/.test(lower)) {
+    return {
+      risky: true,
+      ruleCode: "Klaim Skincare Berisiko",
+      reply: `Klaim terlalu berlebihan. Ganti ke: "${UMKM_RULEBOOKS[0].safeReplacement}"`,
+    };
+  }
+  if (/(sembuh|diabetes|kanker|obat|mengobati)/.test(lower)) {
+    return {
+      risky: true,
+      ruleCode: "Klaim Medis F&B",
+      reply: `Hindari klaim menyembuhkan penyakit. Ganti ke: "${UMKM_RULEBOOKS[1].safeReplacement}"`,
+    };
+  }
+  if (/(anti sobek|tahan api|selamanya|100% asli tanpa bukti)/.test(lower)) {
+    return {
+      risky: true,
+      ruleCode: "Klaim Bahan Berlebihan",
+      reply: `Hindari klaim daya tahan mutlak. Ganti ke: "${UMKM_RULEBOOKS[2].safeReplacement}"`,
+    };
+  }
+  return {
+    risky: false,
+    ruleCode: "Naskah Aman",
+    reply: "Naskah aman dari klaim berisiko dasar. Siap lanjut ke proses unggah draf video.",
+  };
+}
+
+function clamp01(v: number) {
+  return Math.max(0, Math.min(1, v));
+}
+
+function sceneOpacity(p: number, start: number, peakIn: number, peakOut: number, end: number) {
+  if (p <= start || p >= end) return 0;
+  if (p < peakIn) return clamp01((p - start) / Math.max(0.0001, peakIn - start));
+  if (p > peakOut) return clamp01((end - p) / Math.max(0.0001, end - peakOut));
+  return 1;
+}
+
+export function PremotioStoryCinema() {
+  const storyRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const chatBodyRef = useRef<HTMLDivElement | null>(null);
+
+  const [progress, setProgress] = useState(0);
+  const [heroEntered, setHeroEntered] = useState(false);
+
+  const [manualCategoryIdx, setManualCategoryIdx] = useState<number | null>(null);
+  const [activeSwatchIdx, setActiveSwatchIdx] = useState(0);
+  const [activeLayerIdx, setActiveLayerIdx] = useState(0);
+  const [isStageVideoPlaying, setIsStageVideoPlaying] = useState(false);
+  const stageVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [distortionMode, setDistortionMode] = useState("flare");
+  const [distortionAmount, setDistortionAmount] = useState(145);
+  const [exportRatio, setExportRatio] = useState("9:16");
+  const [exportFormat, setExportFormat] = useState("Panduan");
+  const [exportPreset, setExportPreset] = useState("BPOM");
+
+  const [customInput, setCustomInput] = useState("");
+  const [customReply, setCustomReply] = useState<{
+    prompt: string;
+    ruleCode: string;
+    reply: string;
+    risky: boolean;
+  } | null>(null);
+
+  const canvasStateRef = useRef<CanvasSceneState>({
+    progress: 0,
+    distortionMode: "flare",
+    distortionAmount: 145,
+    activeCategoryIdx: 0,
+    activeSwatchIdx: 0,
+  });
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setHeroEntered(true), 80);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const storyEl = storyRef.current;
+    let scrollable = storyEl ? Math.max(1, storyEl.offsetHeight - window.innerHeight) : 1;
+    let storyTop = storyEl ? storyEl.offsetTop : 0;
+
+    const syncStoryMetrics = () => {
+      const el = storyRef.current;
+      if (!el) return;
+      scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
+      storyTop = el.offsetTop;
+    };
+
+    const ro = storyEl ? new ResizeObserver(syncStoryMetrics) : null;
+    if (ro && storyEl) ro.observe(storyEl);
+
+    let current = 0;
+    let target = 0;
+    let raf = 0;
+    let lastSurface = "light";
+    let wasCanvasActive = true;
+
+    const readTarget = () => clamp01((window.scrollY - storyTop) / scrollable);
+
+    const tick = () => {
+      target = readTarget();
+      if (prefersReduced) {
+        current = target;
+      } else {
+        current += (target - current) * 0.16;
+        if (Math.abs(target - current) < 0.0004) current = target;
+      }
+
+      canvasStateRef.current.progress = current;
+      const canvasNowActive =
+        current < 0.098 ||
+        (current >= 0.39 && current <= 0.48) ||
+        (current >= 0.61 && current <= 0.702) ||
+        (current >= 0.845 && current <= 0.925);
+      if (canvasNowActive || wasCanvasActive) {
+        window.dispatchEvent(new Event("afiliops:canvas-wake"));
+      }
+      wasCanvasActive = canvasNowActive;
+
+      setProgress((prev) => (Math.abs(prev - current) > 0.0012 ? current : prev));
+
+      const isGray = current >= 0.615 && current <= 0.715;
+      const nextSurface = isGray ? "gray" : "light";
+      if (stageRef.current && nextSurface !== lastSurface) {
+        lastSurface = nextSurface;
+        stageRef.current.dataset.surface = nextSurface;
+        window.dispatchEvent(new Event("afiliops:stage-surface"));
+      }
+
+      if (Math.abs(target - current) > 0.0004) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+      }
+    };
+
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+
+    const onResize = () => {
+      syncStoryMetrics();
+      onScroll();
+    };
+
+    tick();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
+
+  const heroOp = progress < 0.085 ? 1 : clamp01((0.115 - progress) / 0.03);
+  const libraryOp = sceneOpacity(progress, 0.095, 0.125, 0.205, 0.23);
+  const libraryLocal = clamp01((progress - 0.1) / 0.125);
+
+  const catOp = sceneOpacity(progress, 0.215, 0.24, 0.385, 0.41);
+  const catLocal = clamp01((progress - 0.225) / 0.175);
+  const scrollCatIdx = Math.min(
+    MODULE_CATEGORIES.length - 1,
+    Math.floor(catLocal * MODULE_CATEGORIES.length)
+  );
+  const activeCatIdx = catOp > 0 && manualCategoryIdx !== null ? manualCategoryIdx : scrollCatIdx;
+
+  const shortcutOp = sceneOpacity(progress, 0.395, 0.415, 0.46, 0.48);
+  const shortcutLocal = clamp01((progress - 0.395) / 0.085);
+
+  const customOp = sceneOpacity(progress, 0.465, 0.49, 0.605, 0.63);
+  const customLocal = clamp01((progress - 0.475) / 0.145);
+  const activeStepIdx = Math.min(3, Math.floor(customLocal * 4.5));
+  const customShowMore = customLocal > 0.82;
+
+  const distOp = sceneOpacity(progress, 0.615, 0.635, 0.695, 0.71);
+  const distBg =
+    distOp > 0.05
+      ? `rgb(${Math.round(245 - distOp * 155)}, ${Math.round(245 - distOp * 155)}, ${Math.round(247 - distOp * 152)})`
+      : "#f5f5f7";
+
+  const agentsOp = sceneOpacity(progress, 0.705, 0.73, 0.84, 0.86);
+  const agentsLocal = clamp01((progress - 0.71) / 0.145);
+  const agentsOpen = clamp01((agentsLocal - 0.18) / 0.22);
+  const activeAgentTurn = Math.min(
+    AGENT_TURNS.length - 1,
+    Math.floor(clamp01((agentsLocal - 0.25) / 0.7) * AGENT_TURNS.length)
+  );
+
+  const devicesOp = sceneOpacity(progress, 0.845, 0.865, 0.91, 0.93);
+  const devicesLocal = clamp01((progress - 0.845) / 0.085);
+
+  const exportOp = sceneOpacity(progress, 0.915, 0.938, 0.992, 1.05);
+
+  useEffect(() => {
+    canvasStateRef.current.distortionMode = distortionMode;
+    canvasStateRef.current.distortionAmount = distortionAmount;
+    canvasStateRef.current.activeCategoryIdx = activeCatIdx;
+    canvasStateRef.current.activeSwatchIdx = activeSwatchIdx;
+  }, [distortionMode, distortionAmount, activeCatIdx, activeSwatchIdx]);
+
+  useEffect(() => {
+    if (chatBodyRef.current) {
+      chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
+    }
+  }, [activeAgentTurn, customReply, agentsOpen]);
+
+  const activeSwatch = BG_SWATCHES[activeSwatchIdx] ?? BG_SWATCHES[0];
+  const activeLayer = SHOWCASE_LAYERS[activeLayerIdx] ?? SHOWCASE_LAYERS[0];
+  const activeExportMedia = EXPORT_PREVIEW_BY_FORMAT[exportFormat] ?? EXPORT_PREVIEW_BY_FORMAT.Panduan;
+  const activeCategory = MODULE_CATEGORIES[activeCatIdx] ?? MODULE_CATEGORIES[0];
+  const currentAgentTurn = AGENT_TURNS[activeAgentTurn] ?? AGENT_TURNS[0];
+
+  const toggleStageVideo = () => {
+    setIsStageVideoPlaying((playing) => {
+      const next = !playing;
+      window.requestAnimationFrame(() => {
+        const el = stageVideoRef.current;
+        if (!el) return;
+        if (next) {
+          void el.play().catch(() => {});
+        } else {
+          el.pause();
+        }
+      });
+      return next;
+    });
+  };
+
+  const exportCardBox = useMemo(() => {
+    switch (exportRatio) {
+      case "16:9":
+        return { width: "26rem", height: "14.6rem" };
+      case "4:3":
+        return { width: "22rem", height: "16.5rem" };
+      case "1:1":
+        return { width: "19.5rem", height: "19.5rem" };
+      case "4:5":
+        return { width: "17.5rem", height: "21.8rem" };
+      case "3:4":
+        return { width: "17rem", height: "22.6rem" };
+      default:
+        return { width: "14.5rem", height: "25.5rem" };
+    }
+  }, [exportRatio]);
+
+  const handleAmountPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = clamp01((e.clientX - rect.left) / Math.max(1, rect.width));
+    setDistortionAmount(Math.round(ratio * 300));
+  };
+
+  const handleCustomScriptSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customInput.trim();
+    if (!trimmed) return;
+    const res = checkScriptLocally(trimmed);
+    setCustomReply({ prompt: trimmed, ...res });
+    setCustomInput("");
+  };
+
+  const jumpToCategory = (idx: number) => {
+    setManualCategoryIdx(idx);
+    window.setTimeout(() => setManualCategoryIdx(null), 700);
+    const story = storyRef.current;
+    if (!story) return;
+    const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
+    const targetP = 0.245 + (idx / MODULE_CATEGORIES.length) * 0.145;
+    window.scrollTo({ top: story.offsetTop + scrollable * targetP, behavior: "smooth" });
+  };
+
+  const jumpToStep = (idx: number) => {
+    const story = storyRef.current;
+    if (!story) return;
+    const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
+    const targetP = 0.495 + (idx / 4) * 0.095;
+    window.scrollTo({ top: story.offsetTop + scrollable * targetP, behavior: "smooth" });
+  };
+
+  const renderStretchedText = (text: string, revealFactor: number, baseDelay = 0) => {
+    const chars = Array.from(text);
+    return chars.map((ch, idx) => {
+      const charT = clamp01((revealFactor * (chars.length + 6) - idx - baseDelay) / 6);
+      const sy = 1 + (1 - charT) * 0.35;
+      const ty = (1 - charT) * 35;
+      return (
+        <span
+          key={`${text}-${idx}`}
+          className="reveal-char"
+          style={{
+            opacity: heroEntered ? 0.15 + charT * 0.85 : 0.01,
+            transform: heroEntered
+              ? `translate3d(0, ${ty.toFixed(1)}%, 0) scale(1, ${sy.toFixed(3)})`
+              : "translate3d(0, 40%, 0) scale(1, 1.35)",
+            transition: "opacity 0.4s ease, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1)",
+          }}
+        >
+          {ch === " " ? "\u00A0" : ch}
+        </span>
+      );
+    });
+  };
+
+  return (
+    <div ref={storyRef} className="story">
+      <div className="story__room">
+        <div
+          ref={stageRef}
+          className="story__stage"
+          data-surface="light"
+          style={{ backgroundColor: distBg }}
+        >
+          <StoryCanvasEngine stateRef={canvasStateRef} />
+
+          {/* SCENE 1: HERO */}
+          <section
+            className={`story-scene-layer hero ${heroOp > 0.01 ? "is-on" : ""}`}
+            style={{
+              opacity: heroOp,
+              transform: `translate3d(0, ${(-progress * 180).toFixed(1)}px, 0)`,
+            }}
+            aria-label="Pembuka AfiliOps"
+          >
+            <div className="container hero__container">
+              <h1 className="hero__title">
+                <span className="hero__title-group-1">
+                  <span style={{ display: "block", whiteSpace: "nowrap" }}>
+                    {renderStretchedText("Konten", heroEntered ? 1.5 : 0, 0)}
+                  </span>
+                  <span style={{ display: "block", whiteSpace: "nowrap" }}>
+                    {renderStretchedText("sudah siap", heroEntered ? 1.5 : 0, 0)}
+                  </span>
+                </span>
+
+                <span className="hero__title-group-2">
+                  <span style={{ display: "block", whiteSpace: "nowrap" }}>
+                    {renderStretchedText("Sekarang", heroEntered ? 1.5 : 0, 0)}
+                  </span>
+                  <span style={{ display: "block", whiteSpace: "nowrap" }}>
+                    <span>buat (</span>
+                    <span className="hero__marquee">
+                      <span className="hero__marquee-size" data-word="patuh" aria-hidden="true" />
+                      <span className="hero__marquee-track">
+                        <span className="hero__marquee-word">aman</span>
+                        <span className="hero__marquee-word">patuh</span>
+                        <span className="hero__marquee-word">teruji</span>
+                        <span className="hero__marquee-word" aria-hidden="true">aman</span>
+                      </span>
+                    </span>
+                    <span>)</span>
+                  </span>
+                </span>
+              </h1>
+
+              <div className="hero__texts">
+                <p className="hero__text-1">
+                  AfiliOps memeriksa draf video kreator dan menghitung komisi afiliasi tanpa selisih
+                  sedikit pun.
+                </p>
+                <p className="hero__text-2">
+                  Unggah draf video atau laporan penjualan. Pilih aturan brand. Setujui sendiri setiap keputusan.
+                </p>
+                <p className="hero__text-3">Uji simulator tanpa akun</p>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 2: LIBRARY */}
+          <section
+            id="library"
+            className={`story-scene-layer library ${libraryOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: libraryOp }}
+            aria-label="Preset Aturan Brand"
+          >
+            <div className="library__frame">
+              <div
+                className="library__wall"
+                aria-hidden="true"
+                style={{
+                  opacity: clamp01(1 - Math.max(0, libraryLocal - 0.65) * 1.6),
+                }}
+              >
+                <div
+                  className="library__mosaic"
+                  style={{ ["--wall-shift" as string]: `${(-libraryLocal * 220).toFixed(1)}px` }}
+                >
+                  {LIBRARY_POSTERS.map((card, i) => (
+                    <div
+                      key={`${card.tag}-${i}`}
+                      className={`library__poster library__poster--${card.tone}`}
+                    >
+                      <span className="library__poster-tag">{card.tag}</span>
+                      <div className="library__poster-shot">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={card.img}
+                          alt=""
+                          width={320}
+                          height={200}
+                          loading="eager"
+                          decoding="sync"
+                          className="library__poster-media"
+                        />
+                      </div>
+                      <div>
+                        <div className="library__poster-title">{card.title}</div>
+                        <div className="library__poster-meta">{card.meta}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="container">
+                <div className="grid">
+                  <div className="library__text">
+                    <div className="library__heading">
+                      <h2 className="library__title">
+                        <span style={{ display: "block" }}>
+                          {renderStretchedText("Mulai dari", clamp01(libraryLocal * 8.5), 0)}
+                        </span>
+                        <span style={{ display: "block" }}>
+                          {renderStretchedText("aturan", clamp01((libraryLocal - 0.02) * 8.5), 0)}
+                        </span>
+                        <span style={{ display: "block" }}>
+                          {renderStretchedText("yang pasti", clamp01((libraryLocal - 0.04) * 8.5), 0)}
+                        </span>
+                      </h2>
+
+                      <div className="library__copy">
+                        <p className="library__copy-1">
+                          Preset aturan brand siap pakai untuk UMKM Indonesia, dari skincare sampai
+                          fashion.
+                        </p>
+                        <p className="library__copy-2">
+                          Pilih preset. Unggah draf video. Hindari klaim berisiko sebelum tayang.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="library__action">
+                      <ElasticButton
+                        label="Jelajahi simulator"
+                        href="#simulator"
+                        variant="primary"
+                        size="m"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          document.getElementById("simulator")?.scrollIntoView({ behavior: "smooth" });
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 3: CATEGORIES */}
+          <section
+            className={`story-scene-layer categories ${catOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: catOp }}
+            aria-label="Kategori Modul AfiliOps"
+          >
+            <div className="container categories__body">
+              <div className="categories__list">
+                <LocalTickRuler
+                  progress={activeCatIdx / Math.max(1, MODULE_CATEGORIES.length - 1)}
+                  tickCount={48}
+                />
+
+                <div className="categories__rows">
+                  <span
+                    className="categories__arrow"
+                    aria-hidden="true"
+                    style={{
+                      transform: `translateY(calc(${activeCatIdx} * 1.02em))`,
+                    }}
+                  >
+                    &rarr;
+                  </span>
+
+                  <ul className="categories__items" role="list">
+                    {MODULE_CATEGORIES.map((item, idx) => {
+                      const dist = Math.abs(idx - activeCatIdx);
+                      const itemOpacity =
+                        dist === 0 ? 1 : dist === 1 ? 0.52 : dist === 2 ? 0.36 : 0.26;
+                      return (
+                        <li key={item.id} className="categories__item">
+                          <button
+                            type="button"
+                            className="categories__pick"
+                            aria-current={idx === activeCatIdx ? "true" : undefined}
+                            style={{
+                              opacity: itemOpacity,
+                              transform: idx === activeCatIdx ? "translateX(1.18em)" : "translateX(0)",
+                            }}
+                            onClick={() => jumpToCategory(idx)}
+                          >
+                            {item.label}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+
+              <div className="categories__mobile-card">
+                <div className="categories__mobile-shot">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeCategory.img}
+                    alt={activeCategory.label}
+                    width={480}
+                    height={300}
+                    loading="eager"
+                    decoding="async"
+                    className="stage-media-el"
+                  />
+                </div>
+                <div className="categories__mobile-body">
+                  <strong>{activeCategory.label}</strong>
+                  <p>{activeCategory.desc}</p>
+                </div>
+              </div>
+
+              <div className="categories__cards" aria-hidden="true">
+                <div className="categories__constellation">
+                  {CONSTELLATION_CARDS.map((card, i) => {
+                    const isHot = card.catIdx === activeCatIdx;
+                    const drift = (catLocal - 0.5) * (i % 2 === 0 ? -24 : 24);
+                    return (
+                      <div
+                        key={card.title}
+                        className={`categories__card library__poster--${card.tone} ${isHot ? "is-highlighted" : ""}`}
+                        style={{
+                          left: card.x,
+                          top: card.y,
+                          width: card.w,
+                          transform: `translate3d(0, ${drift.toFixed(1)}px, 0) scale(${isHot ? 1.06 : 0.98})`,
+                          opacity: isHot ? 1 : 0.82,
+                        }}
+                      >
+                        <span className="library__poster-tag">{card.tag}</span>
+                        <div className="library__poster-shot library__poster-shot--sm">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={card.img}
+                            alt=""
+                            width={320}
+                            height={200}
+                            loading="eager"
+                            decoding="sync"
+                            className="library__poster-media"
+                          />
+                        </div>
+                        <div className="library__poster-title" style={{ fontSize: "1.02rem" }}>
+                          {card.title}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 4: SHORTCUT */}
+          <section
+            className={`story-scene-layer shortcut ${shortcutOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: shortcutOp }}
+            aria-label="Jalur Cepat Operasional"
+          >
+            <div
+              className="shortcut__ride"
+              style={{
+                transform: `translate3d(${((0.52 - shortcutLocal) * 115).toFixed(2)}vw, 0, 0)`,
+              }}
+            >
+              <h2 className="shortcut__title">
+                Ambil jalur cepat. Hentikan (selisih) komisi
+              </h2>
+            </div>
+          </section>
+
+          {/* SCENE 5: CUSTOMIZATION */}
+          <section
+            id="how-it-works"
+            className={`story-scene-layer customization ${customOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: customOp }}
+            aria-label="Cara Kerja AfiliOps"
+          >
+            <div
+              className="customization__panel-stage"
+              style={{ background: activeSwatch.bg }}
+            >
+              <div
+                className="customization__preview-screen"
+                style={{ color: activeSwatch.accent }}
+              >
+                <div className="stage-media-bar">
+                  <div className="stage-media-pills" role="group" aria-label="Pilih tampilan lapisan AfiliOps">
+                    {SHOWCASE_LAYERS.map((layer, lIdx) => (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        className={`stage-media-pill ${lIdx === activeLayerIdx ? "is-active" : ""}`}
+                        aria-pressed={lIdx === activeLayerIdx}
+                        onClick={() => {
+                          setActiveLayerIdx(lIdx);
+                          setIsStageVideoPlaying(false);
+                        }}
+                      >
+                        {layer.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    className="stage-media-play"
+                    onClick={toggleStageVideo}
+                    aria-pressed={isStageVideoPlaying}
+                  >
+                    {isStageVideoPlaying ? "Jeda Video" : "Putar Video"}
+                  </button>
+                </div>
+
+                <div className="stage-media-frame">
+                  {isStageVideoPlaying ? (
+                    <video
+                      ref={stageVideoRef}
+                      key={activeLayer.video}
+                      src={activeLayer.video}
+                      poster={activeLayer.img}
+                      width={640}
+                      height={400}
+                      preload="auto"
+                      muted
+                      playsInline
+                      loop
+                      autoPlay
+                      className="stage-media-el"
+                    />
+                  ) : (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={activeLayer.img}
+                      alt={`Tangkapan layar nyata ${activeLayer.label} AfiliOps`}
+                      width={960}
+                      height={600}
+                      loading="eager"
+                      decoding="async"
+                      className="stage-media-el"
+                    />
+                  )}
+                </div>
+
+                <div className="stage-media-caption-row">
+                  <span className="stage-media-badge mono">{activeLayer.meta}</span>
+                  <span className="mono" style={{ fontSize: "0.7rem", opacity: 0.78, whiteSpace: "nowrap" }}>
+                    TAHAP 0{activeStepIdx + 1} / 04
+                  </span>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: "0.38rem" }}>
+                  <div style={{ fontSize: "clamp(1.2rem, 2vw, 1.78rem)", fontWeight: 500, lineHeight: 1.06, letterSpacing: "-0.025em" }}>
+                    {WORKFLOW_STEPS[activeStepIdx]?.title}
+                  </div>
+                  <p style={{ fontSize: "0.84rem", lineHeight: 1.35, opacity: 0.88, maxWidth: "46ch" }}>
+                    {activeLayer.caption}
+                  </p>
+                </div>
+              </div>
+
+              <div className="customization__timeline-bar">
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", color: "#6e6e73" }}>
+                  <span className="mono">nadia-serum-draft-v1.mp4 · 15.00s</span>
+                  <span className="mono">{activeSwatch.label}</span>
+                </div>
+                <div className="customization__track-row">
+                  <div
+                    className="customization__clip-pill"
+                    style={{
+                      left: `${4 + activeStepIdx * 2}%`,
+                      width: "40%",
+                    }}
+                  >
+                    <span className="customization__clip-badge">Suara 00:03-00:06</span>
+                    <span className="mono">Bisu</span>
+                  </div>
+                  <div
+                    className="customization__clip-pill"
+                    style={{
+                      left: "52%",
+                      width: "42%",
+                      background: "#3a3a3f",
+                    }}
+                  >
+                    <span className="customization__clip-badge">Teks 00:10-00:13</span>
+                    <span className="mono">Aman</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="customization__steps"
+              style={{
+                opacity: customShowMore ? 0 : 1,
+                pointerEvents: customShowMore ? "none" : "auto",
+              }}
+            >
+              <LocalTickRuler progress={activeStepIdx / 3} tickCount={44} />
+
+              <div className="customization__view">
+                <ol
+                  className="customization__list"
+                  style={{
+                    transform: `translate3d(0, ${(-activeStepIdx * 7.2).toFixed(2)}rem, 0)`,
+                  }}
+                >
+                  {WORKFLOW_STEPS.map((step, idx) => {
+                    const isCurrent = idx === activeStepIdx;
+                    return (
+                      <li
+                        key={step.code}
+                        className="customization__step"
+                        style={{ opacity: isCurrent ? 1 : 0.42 }}
+                      >
+                        <button
+                          type="button"
+                          className="customization__pick"
+                          onClick={() => jumpToStep(idx)}
+                        >
+                          <span className="customization__number">{step.code}</span>
+                          <span className="customization__copy">
+                            <span className="customization__name">{step.title}</span>
+                            <span className="customization__text">{step.description}</span>
+                          </span>
+                        </button>
+
+                        {idx === 2 ? (
+                          <div className="customization__colours" role="group" aria-label="Pilih preset aturan UMKM">
+                            <span
+                              className="customization__ring"
+                              aria-hidden="true"
+                              style={{
+                                transform: `translateX(calc(${activeSwatchIdx} * (var(--swatch) + var(--swatch-gap))))`,
+                              }}
+                            />
+                            {BG_SWATCHES.map((sw, sIdx) => (
+                              <button
+                                key={sw.id}
+                                type="button"
+                                className="customization__swatch"
+                                aria-label={`Preset ${sw.label}`}
+                                aria-pressed={sIdx === activeSwatchIdx}
+                                style={{ background: sw.swatchBg }}
+                                onClick={() => setActiveSwatchIdx(sIdx)}
+                              />
+                            ))}
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+
+            <div
+              className="customization__more"
+              style={{
+                opacity: customShowMore ? 1 : 0,
+                transform: `translate3d(0, ${customShowMore ? "0" : "1.8rem"}, 0)`,
+              }}
+            >
+              <span>Mulai dari draf kreator</span>
+              <span className="customization__line--in">lalu kunci jadi</span>
+              <span className="customization__line--end">sepenuhnya (aman)</span>
+            </div>
+          </section>
+
+          {/* SCENE 6: DISTORTION */}
+          <section
+            className={`story-scene-layer distortion ${distOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: distOp }}
+            aria-label="Inspeksi Optik Setiap Detik"
+          >
+            <h2 className="distortion__title">
+              <span style={{ display: "block" }}>Periksa</span>
+              <span style={{ display: "block" }}>setiap detik</span>
+            </h2>
+
+            <div className="distortion__controls">
+              <ClippedSwitch
+                options={DISTORTION_OPTIONS}
+                value={distortionMode}
+                onChange={(mode) => {
+                  setDistortionMode(mode);
+                  if (mode === "off") setDistortionAmount(0);
+                  else if (distortionAmount === 0) setDistortionAmount(160);
+                }}
+                ariaLabel="Mode inspeksi visual dan audio"
+                large
+              />
+
+              <div
+                className="distortion__amount"
+                role="slider"
+                tabIndex={0}
+                aria-label="Sensitivitas inspeksi"
+                aria-valuemin={0}
+                aria-valuemax={300}
+                aria-valuenow={distortionAmount}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  handleAmountPointer(e);
+                }}
+                onPointerMove={(e) => {
+                  if (e.buttons === 1) handleAmountPointer(e);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") setDistortionAmount((v) => Math.min(300, v + 15));
+                  if (e.key === "ArrowLeft") setDistortionAmount((v) => Math.max(0, v - 15));
+                }}
+              >
+                <span
+                  className="distortion__fill"
+                  style={{ width: `calc((100% - 0.875rem) * ${distortionAmount / 300})` }}
+                />
+                <span className="distortion__label">Intensitas</span>
+                <span className="distortion__value">{distortionAmount}%</span>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 7: AGENTS */}
+          <section
+            id="mcp"
+            className={`story-scene-layer agents ${agentsOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: agentsOp }}
+            aria-label="Agen AI dan Pemeriksa Naskah"
+          >
+            <div className="agents__frame">
+              <div
+                className="agents__words"
+                style={{
+                  opacity: clamp01(1 - agentsOpen * 2.4),
+                  transform: `translate3d(0, ${(-agentsOpen * 9).toFixed(2)}rem, 0)`,
+                  pointerEvents: agentsOpen > 0.4 ? "none" : "auto",
+                }}
+              >
+                <h2 className="agents__title">
+                  <span style={{ display: "block" }}>Sambungkan alur</span>
+                  <span style={{ display: "block" }}>kreator lewat</span>
+                  <span style={{ display: "block" }}>&rarr; AfiliOps</span>
+                </h2>
+
+                <p className="agents__text agents__text--first">
+                  Asisten AI menandai detik video yang berisiko dan memotong pesanan retur sementara
+                  Anda memegang kendali akhir.
+                </p>
+                <p className="agents__text agents__text--second">
+                  Cukup unggah draf video, pilih aturan brand, dan masukkan laporan penjualan toko.
+                </p>
+
+                <div className="agents__captions" aria-hidden="true">
+                  <span
+                    className="agents__caption"
+                    style={{ left: "8rem", top: "27.5rem", transform: "rotate(-5deg)" }}
+                  >
+                    <AfiliOpsMark size={18} />
+                    <span>TikTok Shop</span>
+                  </span>
+                  <span
+                    className="agents__caption"
+                    style={{
+                      left: "22rem",
+                      top: "29.5rem",
+                      transform: "rotate(3deg)",
+                      animationDuration: "3.3s",
+                      animationDelay: "-1.2s",
+                    }}
+                  >
+                    <AfiliOpsMark size={18} />
+                    <span>Shopee</span>
+                  </span>
+                  <span
+                    className="agents__caption"
+                    style={{
+                      left: "35.5rem",
+                      top: "26.5rem",
+                      transform: "rotate(-2deg)",
+                      animationDuration: "3s",
+                      animationDelay: "-2.1s",
+                    }}
+                  >
+                    <AfiliOpsMark size={18} />
+                    <span>Editor Video</span>
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className="agents__chat"
+                style={{
+                  top: `calc(var(--chat-top) + (var(--chat-top-late) - var(--chat-top)) * ${agentsOpen.toFixed(3)})`,
+                  height: `calc(var(--chat-height) + (var(--chat-height-late) - var(--chat-height)) * ${agentsOpen.toFixed(3)})`,
+                }}
+              >
+                <div className="agents__head">
+                  <AfiliOpsMark size={18} />
+                  <span className="agents__label">afiliops</span>
+                  <span className="agents__label agents__label--times">&times;</span>
+                  <span className="agents__label">Asisten AI</span>
+                  <span className="agents__label agents__label--state">Aktif</span>
+                </div>
+
+                {agentsOpen > 0.25 ? (
+                  <div className="nle-mobile-strip" aria-hidden="true">
+                    <span className="nle-mobile-strip__tag">{currentAgentTurn.clipBadge}</span>
+                    <span className="mono">Rp 2.030.000 · Tunggu Owner</span>
+                  </div>
+                ) : null}
+
+                {agentsOpen > 0.25 ? (
+                  <div ref={chatBodyRef} className="agents__body">
+                    <div className="agents__history-bars" aria-hidden="true">
+                      <span className="agents__line" />
+                      <span className="agents__line agents__line--short" />
+                    </div>
+
+                    {AGENT_TURNS.slice(0, activeAgentTurn + 1).map((turn, idx) => (
+                      <div
+                        key={turn.tool}
+                        className={`agents__turn-block ${idx < activeAgentTurn ? "is-older" : ""}`}
+                      >
+                        <div className="agents__message">{turn.user}</div>
+                        <div className="agents__tool-row">
+                          <span className="agents__thumb">{turn.thumb}</span>
+                          <div>
+                            <div className="agents__call">{turn.tool}</div>
+                            <div className="agents__detail">{turn.detail}</div>
+                          </div>
+                        </div>
+                        <div className="agents__answer">{turn.reply}</div>
+                      </div>
+                    ))}
+
+                    {customReply ? (
+                      <div className="agents__turn-block">
+                        <div className="agents__message">{customReply.prompt}</div>
+                        <div className="agents__tool-row">
+                          <span className="agents__thumb">{customReply.risky ? "CEK" : "AMAN"}</span>
+                          <div>
+                            <div className="agents__call">Memeriksa naskah</div>
+                            <div className="agents__detail">{customReply.ruleCode}</div>
+                          </div>
+                        </div>
+                        <div className="agents__answer">{customReply.reply}</div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <form className="agents__input-form" onSubmit={handleCustomScriptSubmit}>
+                  <div className="agents__input-box">
+                    <input
+                      type="text"
+                      className="agents__input-field"
+                      value={customInput}
+                      onChange={(e) => setCustomInput(e.target.value)}
+                      placeholder="Uji naskah: putih permanen 3 hari..."
+                      aria-label="Uji naskah promosi langsung dengan aturan AfiliOps"
+                    />
+                    <button
+                      type="submit"
+                      className="agents__send"
+                      aria-label="Periksa naskah sekarang"
+                    >
+                      &crarr;
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div
+                className="agents__right-stage"
+                style={{
+                  opacity: agentsOpen,
+                  transform: `translate3d(0, ${((1 - agentsOpen) * 2.5).toFixed(2)}rem, 0)`,
+                }}
+              >
+                <div className="nle-editor">
+                  {/* Editor Top Chrome + Floating Toast */}
+                  <div className="nle-topbar">
+                    <div className="nle-file-meta">
+                      <span className="nle-rec-dot" aria-hidden="true" />
+                      <strong className="mono">nadia-serum-draft-v1.mp4</strong>
+                      <span className="mono muted">15 detik</span>
+                    </div>
+                    <div className="nle-toast-inline">
+                      <span>{currentAgentTurn.toast}</span>
+                      <span className="agents__undo">Tinjau</span>
+                    </div>
+                  </div>
+
+                  {/* Middle Split: Video Preview Monitor + Compact Inspector */}
+                  <div className="nle-workspace">
+                    <div className="nle-preview">
+                      <div className="nle-preview__canvas">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={currentAgentTurn.img}
+                          alt="Pratinjau klip editor AfiliOps"
+                          width={480}
+                          height={300}
+                          loading="eager"
+                          decoding="async"
+                          className="nle-preview__img"
+                        />
+                        <div className="nle-preview__hud-top">
+                          <span className="nle-timecode mono">{currentAgentTurn.timecode} / 00:15:00</span>
+                          <span className="nle-clip-tag mono">{currentAgentTurn.clipBadge}</span>
+                        </div>
+                        <div className="nle-preview__caption">
+                          <span>{currentAgentTurn.overlayNote}</span>
+                        </div>
+                      </div>
+
+                      <div className="nle-transport" aria-hidden="true">
+                        <div className="nle-transport__btns mono">
+                          <span>|&lt;</span>
+                          <span className="nle-play-dot">&#9654;</span>
+                          <span>&gt;|</span>
+                        </div>
+                        <span className="mono muted">{currentAgentTurn.timecode}</span>
+                        <span className="mono muted">Aturan BPOM</span>
+                      </div>
+                    </div>
+
+                    <div className="nle-inspector">
+                      <div className="nle-kpi nle-kpi--dark">
+                        <span className="mono nle-kpi__kicker">MENUNGGU PERSETUJUAN</span>
+                        <div className="nle-kpi__val mono">Rp 2.030.000</div>
+                        <div className="nle-kpi__sub">Menunggu persetujuan Owner</div>
+                      </div>
+
+                      <div className="nle-kpi nle-kpi--light">
+                        <span className="mono nle-kpi__kicker muted">SELISIH DICEGAH</span>
+                        <div className="nle-kpi__val mono">Rp 2.450.000</div>
+                        <div className="nle-kpi__sub muted">24 retur &middot; 25 batal</div>
+                      </div>
+
+                      <div className="nle-prop-bar mono">
+                        <span>Panduan Edit Siap</span>
+                        <span>Skor 55 &rarr; 92</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Bottom Multi-Track Video Editor Clip Timeline */}
+                  <div className="nle-timeline">
+                    <div className="nle-ruler">
+                      <span className="nle-ruler__gutter mono">LINIMASA</span>
+                      <div className="nle-ruler__ticks mono">
+                        <span>00:00</span>
+                        <span>00:03</span>
+                        <span>00:06</span>
+                        <span>00:09</span>
+                        <span>00:12</span>
+                        <span>00:15</span>
+                      </div>
+                    </div>
+
+                    <div className="nle-tracks">
+                      {/* Animated Playhead Needle across Video, Teks, Suara */}
+                      <div
+                        className="nle-playhead"
+                        style={{ left: `calc(2.8rem + (100% - 2.8rem) * ${parseFloat(currentAgentTurn.playheadLeft) / 100})` }}
+                        aria-hidden="true"
+                      >
+                        <span className="nle-playhead__cap" />
+                      </div>
+
+                      {/* Track Video: Video Clip with Filmstrip + Trim Handles + Red Cut Zone */}
+                      <div className="nle-track">
+                        <span className="nle-track__label mono">Video</span>
+                        <div className="nle-track__lane">
+                          <div className="nle-clip nle-clip--video">
+                            <span className="nle-handle nle-handle--l" aria-hidden="true" />
+                            <div className="nle-filmstrip" aria-hidden="true">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src="/media/dash-video.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src="/media/dash-owner.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src="/media/be-local-engine.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src="/media/dash-payouts.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                            </div>
+                            <span className="nle-cut-marker">00:04 Klaim Berlebihan</span>
+                            <span className="nle-clip__name mono">nadia-serum-draft-v1.mp4</span>
+                            <span className="nle-handle nle-handle--r" aria-hidden="true" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Track Teks: Subtitle & Overlay Caption Clips */}
+                      <div className="nle-track">
+                        <span className="nle-track__label mono">Teks</span>
+                        <div className="nle-track__lane">
+                          <div className="nle-clip nle-clip--mute" style={{ left: "19%", width: "22%" }}>
+                            <span className="nle-handle nle-handle--l" aria-hidden="true" />
+                            <span className="mono">Bisu 00:03-00:06</span>
+                            <span className="nle-handle nle-handle--r" aria-hidden="true" />
+                          </div>
+                          <div className="nle-clip nle-clip--sub" style={{ left: "58%", width: "33%" }}>
+                            <span className="nle-handle nle-handle--l" aria-hidden="true" />
+                            <span>00:11 Tambah Penafian</span>
+                            <span className="nle-handle nle-handle--r" aria-hidden="true" />
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Track Suara: Pure-CSS Lightweight Audio Waveform Clip */}
+                      <div className="nle-track">
+                        <span className="nle-track__label mono">Suara</span>
+                        <div className="nle-track__lane">
+                          <div className="nle-clip nle-clip--audio">
+                            <span className="nle-handle nle-handle--l" aria-hidden="true" />
+                            <div className="nle-waveform" aria-hidden="true">
+                              {NLE_WAVE_BARS.map((barH, idx) => (
+                                <span
+                                  key={idx}
+                                  className={idx >= 6 && idx <= 12 ? "is-muted" : ""}
+                                  style={{ height: `${barH}%` }}
+                                />
+                              ))}
+                            </div>
+                            <span className="nle-handle nle-handle--r" aria-hidden="true" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className="agents__outline"
+                    style={{
+                      left: currentAgentTurn.box.left,
+                      top: currentAgentTurn.box.top,
+                      width: currentAgentTurn.box.width,
+                      height: currentAgentTurn.box.height,
+                    }}
+                  />
+
+                  <div
+                    className="agents__hand"
+                    style={{
+                      left: currentAgentTurn.cursor.left,
+                      top: currentAgentTurn.cursor.top,
+                    }}
+                  >
+                    <svg width="16" height="20" viewBox="0 0 16 20" fill="none" aria-hidden="true">
+                      <path
+                        d="M1 1L14.5 10.5L8.2 11.4L5.2 18.5L1 1Z"
+                        fill="#1d1d1f"
+                        stroke="#ffffff"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                    <div className="agents__tag">
+                      <AfiliOpsMark size={13} inverted />
+                      <span>Asisten AI</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* SCENE 8: DEVICES */}
+          <section
+            className={`story-scene-layer devices ${devicesOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: devicesOp }}
+            aria-label="Akses Lintas Perangkat"
+          >
+            <h2 className="devices__title">
+              <span style={{ display: "block" }}>Di semua</span>
+              <span style={{ display: "block" }}>perangkat</span>
+            </h2>
+
+            <div
+              className="devices__phone"
+              aria-hidden="true"
+              style={{
+                transform: `translate(-50%, -50%) perspective(1100px) rotateY(${((devicesLocal - 0.5) * 14).toFixed(2)}deg) rotateX(${((0.5 - devicesLocal) * 6).toFixed(2)}deg)`,
+              }}
+            >
+              <div className="devices__phone-screen devices__phone-screen--shot">
+                <div className="devices__phone-bar">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontWeight: 700, fontSize: "0.82rem" }}>
+                    <AfiliOpsMark size={15} />
+                    <span>afiliops</span>
+                  </span>
+                  <span className="status-chip status-neutral mono" style={{ fontSize: "0.62rem" }}>
+                    DATA AMAN
+                  </span>
+                </div>
+
+                <div className="devices__phone-shot">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/media/dash-mobile.webp"
+                    alt="Tampilan nyata Dashboard AfiliOps di layar ponsel"
+                    width={360}
+                    height={738}
+                    loading="eager"
+                    decoding="async"
+                    className="devices__phone-img"
+                  />
+                </div>
+
+                <div
+                  style={{
+                    background: "#1d1d1f",
+                    color: "#ffffff",
+                    borderRadius: "999px",
+                    padding: "0.66rem",
+                    textAlign: "center",
+                    fontSize: "0.78rem",
+                    fontWeight: 500,
+                    margin: "0.55rem 0.7rem 0.7rem",
+                    flexShrink: 0,
+                  }}
+                >
+                  Setujui Revisi &amp; Pencairan &rarr;
+                </div>
+              </div>
+            </div>
+
+            <div className="devices__copy">
+              <p className="devices__text">
+                Mulai dari desktop Owner. Tinjau di tablet Admin. Unggah draf dari ponsel Kreator.
+              </p>
+              <p className="devices__text muted" style={{ fontWeight: 500 }}>
+                Satu akun pintar untuk semua peran dengan data tiap brand yang terpisah aman.
+              </p>
+            </div>
+          </section>
+
+          {/* SCENE 9: EXPORT */}
+          <section
+            id="export"
+            className={`story-scene-layer export ${exportOp > 0.01 ? "is-on" : ""}`}
+            style={{ opacity: exportOp }}
+            aria-label="Format Ekspor dan Kanal Jualan"
+          >
+            <div className="export__words">
+              <h2 className="export__title">
+                <span style={{ display: "block" }}>Audit sekali.</span>
+                <span style={{ display: "block" }}>&rarr; Siap tayang</span>
+              </h2>
+
+              <div className="export__controls">
+                <div className="export__row">
+                  <ClippedSwitch
+                    options={EXPORT_RATIOS}
+                    value={exportRatio}
+                    onChange={setExportRatio}
+                    ariaLabel="Rasio format video"
+                  />
+                </div>
+
+                <div className="export__row">
+                  <ClippedSwitch
+                    options={EXPORT_FORMATS}
+                    value={exportFormat}
+                    onChange={setExportFormat}
+                    ariaLabel="Format keluaran AfiliOps"
+                  />
+                  <ClippedSwitch
+                    options={EXPORT_PRESETS}
+                    value={exportPreset}
+                    onChange={setExportPreset}
+                    ariaLabel="Preset industri UMKM"
+                  />
+                  <span className="export__kinds">TikTok Shop &amp; Shopee</span>
+                </div>
+              </div>
+
+              <div className="export__mobile-card">
+                <div className="export__mobile-shot">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeExportMedia.img}
+                    alt={activeExportMedia.label}
+                    width={480}
+                    height={300}
+                    loading="eager"
+                    decoding="async"
+                    className="export__preview-img"
+                  />
+                </div>
+                <div className="export__mobile-meta">
+                  <span className="mono">{exportRatio} · {exportFormat} · {exportPreset}</span>
+                  <strong>{activeExportMedia.label}</strong>
+                </div>
+              </div>
+
+              <div className="export__copy">
+                <p className="export__text">
+                  Dirancang untuk seluruh kanal jualan UMKM: TikTok Shop, Shopee, Tokopedia, dan
+                  Reels.
+                </p>
+                <p className="export__text">
+                  Unduh panduan edit video, teks layar aman, dan slip komisi bersih tanpa salah
+                  hitung.
+                </p>
+              </div>
+            </div>
+
+            <div className="export__formats" aria-hidden="true">
+              <span className="export__shape export__shape--portrait" />
+              <span className="export__shape export__shape--square" />
+              <span className="export__shape export__shape--wide" />
+
+              <div className="export__active-card" style={exportCardBox}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78 }}>
+                  <span className="mono">{exportRatio}</span>
+                  <span className="mono">{exportFormat}</span>
+                </div>
+
+                <div className="export__preview-thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={activeExportMedia.img}
+                    alt={activeExportMedia.label}
+                    width={640}
+                    height={400}
+                    loading="eager"
+                    decoding="async"
+                    className="export__preview-img"
+                  />
+                </div>
+
+                <div>
+                  <div className="mono" style={{ fontSize: "0.66rem", opacity: 0.7, marginBottom: "0.2rem" }}>
+                    ATURAN {exportPreset} · {activeExportMedia.label}
+                  </div>
+                  <div style={{ fontSize: "1.18rem", fontWeight: 500, lineHeight: 1.08 }}>
+                    Paket Revisi &amp; Slip Bersih
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78 }}>
+                  <span>0 Klaim Kritis</span>
+                  <span className="mono">Rp 2.030.000</span>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
