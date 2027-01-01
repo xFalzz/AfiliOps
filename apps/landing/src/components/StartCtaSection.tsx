@@ -46,6 +46,7 @@ export function StartCtaSection() {
             href="#simulator"
             variant="secondary"
             size="l"
+            className="start-simulator-btn"
             dataCta="start-simulator"
             onClick={(e) => {
               e.preventDefault();

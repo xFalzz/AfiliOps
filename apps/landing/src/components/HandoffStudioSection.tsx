@@ -96,6 +96,7 @@ export function HandoffStudioSection() {
 
     const measure = () => {
       raf = 0;
+      if (el.offsetParent === null) return;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 900;
       const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.85)));
@@ -114,7 +115,7 @@ export function HandoffStudioSection() {
 
     const io = new IntersectionObserver(
       (entries) => {
-        const near = Boolean(entries[0]?.isIntersecting);
+        const near = Boolean(entries[0]?.isIntersecting) && el.offsetParent !== null;
         if (near && !listening) {
           listening = true;
           measure();

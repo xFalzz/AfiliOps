@@ -77,7 +77,7 @@ export function SiteFooter() {
             <KineticLink
               label="Coba Simulator"
               href="/#simulator"
-              className="app-footer__link"
+              className="app-footer__link footer-simulator-link"
               onClick={handleStoryNav("/#simulator")}
             />
           </div>

@@ -3,6 +3,14 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-02 04:42 WIB] [UPDATED] Khusus mobile (<= 768px): menyembunyikan bagian Simulator di bawah footer beserta petunjuk gulir dan tautannya agar halaman berhenti rapi di SiteFooter (desktop tetap penuh)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+
+[2027-01-02 04:15 WIB] [UPDATED] Penataan ulang tipografi dan hirarki 7 kartu Shortcut (Scene 4) dengan resolusi sprite 420x580, metrik besar kontras tinggi, jalur tengah terbingkai untuk judul, deskripsi ringkas, aksen biru #2373F4, serta penyesuaian font Inter Tight & IBM Plex Mono tanpa menambah gambar
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+
 [2027-01-02 03:40 WIB] [UPDATED] Optimasi performa mendalam tanpa perubahan visual: mesin gulir nol re-render React per frame (direct DOM refs), pre-rendered sprite kanvas Hero/Shortcut (nol shadowBlur per frame), tidur otomatis rAF pada Devices & offscreen, ScrollTickRuler/LocalTickRuler bebas layout thrashing, code-splitting HandoffStudioSection, decoding async + fetchPriority, dan CSS containment/pause animasi tersembunyi
 - Branch   : FE-WebPage
 - Sumber   : AI Agent

@@ -183,9 +183,12 @@ export function Navbar({ currentPath = "/" }: NavbarProps) {
             onClick={(e) => {
               if (currentPath === "/") {
                 const el = document.getElementById("simulator");
-                if (el) {
+                if (el && el.offsetParent !== null) {
                   e.preventDefault();
                   el.scrollIntoView({ behavior: "smooth", block: "start" });
+                } else {
+                  e.preventDefault();
+                  window.location.href = DASHBOARD_REGISTER_URL;
                 }
               }
             }}

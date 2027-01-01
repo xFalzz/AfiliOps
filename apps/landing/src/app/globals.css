@@ -4562,6 +4562,16 @@ canvas {
   }
 }
 
+/* Hide Below-Footer Simulator on Mobile (<= 768px) */
+@media (max-width: 768px) {
+  .handoff-section,
+  .app-footer__hint,
+  .footer-simulator-link,
+  .start-simulator-btn {
+    display: none !important;
+  }
+}
+
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   .hero__marquee-track,

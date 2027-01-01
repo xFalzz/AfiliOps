@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DASHBOARD_LOGIN_URL } from "@/lib/config";
 import { UMKM_RULEBOOKS, WORKFLOW_STEPS } from "@/lib/landing-data";
 import {
   AfiliOpsMark,
@@ -856,7 +857,12 @@ export function PremotioStoryCinema() {
                         size="m"
                         onClick={(e) => {
                           e.preventDefault();
-                          document.getElementById("simulator")?.scrollIntoView({ behavior: "smooth" });
+                          const el = document.getElementById("simulator");
+                          if (el && el.offsetParent !== null) {
+                            el.scrollIntoView({ behavior: "smooth" });
+                          } else {
+                            window.location.href = DASHBOARD_LOGIN_URL;
+                          }
                         }}
                       />
                     </div>

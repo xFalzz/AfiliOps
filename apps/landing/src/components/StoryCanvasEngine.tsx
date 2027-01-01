@@ -23,13 +23,62 @@ const HERO_CARDS = [
 ] as const;
 
 const SHORTCUT_SLABS = [
-  { code: "AFILIOPS · 01", metric: "00:04", label: "Cek Klaim BPOM" },
-  { code: "AFILIOPS · 02", metric: "100%", label: "Data Brand Terpisah" },
-  { code: "AFILIOPS · 03", metric: "Rp 2,45 Jt", label: "Selisih Dicegah" },
-  { code: "AFILIOPS · 04", metric: "Izin Owner", label: "Keputusan di Anda" },
-  { code: "AFILIOPS · 05", metric: "3 Bidang", label: "Aturan UMKM Siap" },
-  { code: "AFILIOPS · 06", metric: "Edit Cepat", label: "Tanpa Rekam Ulang" },
-  { code: "AFILIOPS · 07", metric: "Hitung Pasti", label: "Tanpa Salah Bayar" },
+  {
+    code: "AFILIOPS · 01",
+    badge: "BPOM",
+    metric: "00:04",
+    label: "Cek Klaim BPOM",
+    desc: "Tandai ucapan & teks layar berisiko sebelum tayang.",
+    status: "Otomatis",
+  },
+  {
+    code: "AFILIOPS · 02",
+    badge: "MULTI-BRAND",
+    metric: "100%",
+    label: "Data Brand Terpisah",
+    desc: "Kampanye, kreator, dan laporan tiap brand terkunci aman.",
+    status: "Terisolasi",
+  },
+  {
+    code: "AFILIOPS · 03",
+    badge: "KOMISI",
+    metric: "Rp 2,45 Jt",
+    label: "Selisih Dicegah",
+    desc: "Pesanan retur & batal dipotong pasti sebelum cair.",
+    status: "Hitung Pasti",
+  },
+  {
+    code: "AFILIOPS · 04",
+    badge: "IZIN OWNER",
+    metric: "Izin Owner",
+    label: "Keputusan di Anda",
+    desc: "Revisi konten dan pencairan dana tunggu persetujuan Anda.",
+    status: "Kendali Penuh",
+  },
+  {
+    code: "AFILIOPS · 05",
+    badge: "UMKM",
+    metric: "3 Bidang",
+    label: "Aturan Siap Pakai",
+    desc: "Preset Skincare BPOM, F&B Kesehatan, dan Fashion Lokal.",
+    status: "Langsung Pakai",
+  },
+  {
+    code: "AFILIOPS · 06",
+    badge: "PANDUAN EDIT",
+    metric: "Edit Cepat",
+    label: "Tanpa Rekam Ulang",
+    desc: "Langkah potong detik suara & ganti teks layar yang jelas.",
+    status: "Siap Kirim",
+  },
+  {
+    code: "AFILIOPS · 07",
+    badge: "SLIP BERSIH",
+    metric: "0% Selisih",
+    label: "Tanpa Salah Bayar",
+    desc: "Seluruh komisi dihitung bulat tanpa salah pembulatan.",
+    status: "Terverifikasi",
+  },
 ] as const;
 
 // Offscreen Hero card sprite geometry (pre-bakes shadowBlur, clip, fonts & image downscale once!)
@@ -39,8 +88,8 @@ const HERO_SPRITE_PAD = 42;
 const HERO_SPRITE_TOTAL_W = HERO_SPRITE_W + HERO_SPRITE_PAD * 2;
 const HERO_SPRITE_TOTAL_H = HERO_SPRITE_H + HERO_SPRITE_PAD * 2;
 
-const SLAB_SPRITE_W = 300;
-const SLAB_SPRITE_H = 420;
+const SLAB_SPRITE_W = 420;
+const SLAB_SPRITE_H = 580;
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -159,6 +208,34 @@ function bakeHeroCardSprite(
   return off;
 }
 
+function wrapCanvasText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = test;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function getResolvedFonts(): { sans: string; mono: string } {
+  const bodyStyle = typeof window !== "undefined" ? getComputedStyle(document.body) : null;
+  const sans = bodyStyle?.fontFamily || "sans-serif";
+  const mono = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  return { sans, mono };
+}
+
 function bakeShortcutSlabSprite(
   slab: (typeof SHORTCUT_SLABS)[number],
   index: number
@@ -169,38 +246,113 @@ function bakeShortcutSlabSprite(
   const c = off.getContext("2d", { alpha: true });
   if (!c) return off;
 
+  const { sans, mono } = getResolvedFonts();
   const w = SLAB_SPRITE_W;
   const h = SLAB_SPRITE_H;
-  const rad = 20;
+  const pad = 34;
+  const innerW = w - pad * 2;
+  const rad = 28;
 
-  drawRoundedRect(c, 1, 1, w - 2, h - 2, rad);
-  c.fillStyle = index % 2 === 0 ? "#111113" : "#1c1c20";
+  // Deep obsidian/charcoal card surface keeps sweeping difference-blend headline crisp white
+  drawRoundedRect(c, 1.5, 1.5, w - 3, h - 3, rad);
+  c.fillStyle = index % 2 === 0 ? "#101014" : "#18181E";
   c.fill();
 
-  c.strokeStyle = "rgba(255,255,255,0.16)";
-  c.lineWidth = 1.5;
+  c.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  c.lineWidth = 2;
   c.stroke();
 
   c.save();
-  drawRoundedRect(c, 1, 1, w - 2, h - 2, rad);
+  drawRoundedRect(c, 1.5, 1.5, w - 3, h - 3, rad);
   c.clip();
 
-  const pad = 22;
-  c.fillStyle = "rgba(255,255,255,0.48)";
-  c.font = "600 13px monospace";
-  c.fillText(slab.code, pad, 36);
+  // Band 1: Top Header (y = 26..72)
+  c.fillStyle = "#2373F4";
+  c.beginPath();
+  c.arc(pad + 6, 42, 5.5, 0, Math.PI * 2);
+  c.fill();
 
-  c.fillStyle = "rgba(255,255,255,0.14)";
-  c.fillRect(pad, 52, w - pad * 2, 1.5);
-  c.fillRect(pad, h - 80, w - pad * 2, 1.5);
+  c.fillStyle = "rgba(255, 255, 255, 0.86)";
+  c.font = `600 16px ${mono}`;
+  c.fillText(slab.code, pad + 22, 48);
 
-  c.fillStyle = "rgba(255,255,255,0.52)";
-  c.font = "600 28px sans-serif";
-  c.fillText(slab.metric, pad, h - 44);
+  c.font = `600 13px ${mono}`;
+  const badgeW = c.measureText(slab.badge).width + 22;
+  drawRoundedRect(c, w - pad - badgeW, 26, badgeW, 30, 15);
+  c.fillStyle = "rgba(255, 255, 255, 0.09)";
+  c.fill();
+  c.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  c.lineWidth = 1.25;
+  c.stroke();
+  c.fillStyle = "rgba(255, 255, 255, 0.86)";
+  c.textAlign = "center";
+  c.fillText(slab.badge, w - pad - badgeW / 2, 46);
+  c.textAlign = "left";
 
-  c.fillStyle = "rgba(255,255,255,0.38)";
-  c.font = "500 14px sans-serif";
-  c.fillText(slab.label, pad, h - 22);
+  c.fillStyle = "rgba(255, 255, 255, 0.16)";
+  c.fillRect(pad, 72, innerW, 1.5);
+
+  // Band 2: Upper Focal Display (y = 92..204, strictly ABOVE sweeping headline)
+  drawRoundedRect(c, pad, 92, 48, 5, 2.5);
+  c.fillStyle = "#2373F4";
+  c.fill();
+
+  let metricSize = 68;
+  c.font = `700 ${metricSize}px ${sans}`;
+  while (metricSize > 42 && c.measureText(slab.metric).width > innerW) {
+    metricSize -= 2;
+    c.font = `700 ${metricSize}px ${sans}`;
+  }
+  c.fillStyle = "#FFFFFF";
+  c.fillText(slab.metric, pad, 158);
+
+  c.fillStyle = "rgba(255, 255, 255, 0.92)";
+  c.font = `600 26px ${sans}`;
+  c.fillText(slab.label, pad, 198);
+
+  // Band 3: Wide Framed Center Headline Lane (y = 216..388, clear runway for difference-blend headline)
+  c.fillStyle = "rgba(255, 255, 255, 0.12)";
+  c.fillRect(pad, 216, innerW, 1);
+  c.fillRect(pad, 388, innerW, 1);
+
+  const numStr = String(index + 1).padStart(2, "0");
+  c.fillStyle = "rgba(255, 255, 255, 0.045)";
+  c.font = `700 116px ${sans}`;
+  c.textAlign = "right";
+  c.fillText(numStr, w - pad, 342);
+  c.textAlign = "left";
+
+  // Band 4: Lower Editorial Copy & Spec Footer (y = 404..548, strictly BELOW sweeping headline)
+  c.fillStyle = "rgba(255, 255, 255, 0.82)";
+  c.font = `400 19px ${sans}`;
+  const descLines = wrapCanvasText(c, slab.desc, innerW);
+  let descY = 420;
+  for (let li = 0; li < Math.min(descLines.length, 2); li++) {
+    c.fillText(descLines[li], pad, descY);
+    descY += 26;
+  }
+
+  c.fillStyle = "rgba(255, 255, 255, 0.16)";
+  c.fillRect(pad, 470, innerW, 1.5);
+
+  c.fillStyle = "rgba(255, 255, 255, 0.52)";
+  c.font = `600 13px ${mono}`;
+  c.fillText("STANDAR AFILIOPS", pad, 502);
+
+  c.fillStyle = "#FFFFFF";
+  c.font = `600 22px ${sans}`;
+  c.fillText(slab.status, pad, 536);
+
+  const pillText = "SIAP";
+  c.font = `600 13px ${mono}`;
+  const pW = c.measureText(pillText).width + 26;
+  drawRoundedRect(c, w - pad - pW, 506, pW, 34, 17);
+  c.fillStyle = "#2373F4";
+  c.fill();
+  c.fillStyle = "#FFFFFF";
+  c.textAlign = "center";
+  c.fillText(pillText, w - pad - pW / 2, 528);
+  c.textAlign = "left";
 
   c.restore();
   return off;
@@ -241,6 +393,16 @@ export function StoryCanvasEngine({
       bakeHeroCardSprite(card, null)
     );
     let slabSprites: HTMLCanvasElement[] | null = null;
+
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (disposed) return;
+        if (slabSprites) {
+          slabSprites = SHORTCUT_SLABS.map((slab, idx) => bakeShortcutSlabSprite(slab, idx));
+          wake();
+        }
+      });
+    }
 
     let raf = 0;
     let t = 0;
@@ -387,12 +549,16 @@ export function StoryCanvasEngine({
         ctx.save();
         ctx.globalAlpha = Math.min(1, env * 1.45);
 
-        const cardW = isMobile ? w * 0.44 : w * 0.21;
-        const cardH = h * 0.48;
+        const spriteAspect = SLAB_SPRITE_W / SLAB_SPRITE_H;
+        const cardW = isMobile
+          ? Math.min(w * 0.68, 265 * dpr)
+          : Math.min(h * 0.58, 522 * dpr) * spriteAspect;
+        const cardH = cardW / spriteAspect;
+        const bobAmp = isMobile ? 4 * dpr : 6 * dpr;
         for (let i = 0; i < slabSprites.length; i++) {
           const offset = (i - 2.6) * (cardW * 1.12);
           const x = w * (0.95 - local * 1.15) + offset;
-          const y = h * 0.5 - cardH / 2 + Math.sin(i * 1.3 + t) * 20 * dpr;
+          const y = h * 0.5 - cardH / 2 + Math.sin(i * 1.3 + t) * bobAmp;
           if (x + cardW < 0 || x > w) continue;
           ctx.drawImage(slabSprites[i], x, y, cardW, cardH);
         }
