@@ -1,15 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DASHBOARD_LOGIN_URL, DASHBOARD_REGISTER_URL } from "@/lib/config";
 import { ROLE_PORTALS, UMKM_RULEBOOKS } from "@/lib/landing-data";
 
+function getNextTabIndex(key: string, currentIndex: number, length: number): number | null {
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      return (currentIndex + 1) % length;
+    case "ArrowLeft":
+    case "ArrowUp":
+      return (currentIndex - 1 + length) % length;
+    case "Home":
+      return 0;
+    case "End":
+      return length - 1;
+    default:
+      return null;
+  }
+}
+
 export function PortalShowcase() {
   const [selectedId, setSelectedId] = useState(ROLE_PORTALS[0].id);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const currentPortal =
     ROLE_PORTALS.find((portal) => portal.id === selectedId) ?? ROLE_PORTALS[0];
   const ctaHref =
     currentPortal.ctaTarget === "register" ? DASHBOARD_REGISTER_URL : DASHBOARD_LOGIN_URL;
+
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) {
+    const nextIndex = getNextTabIndex(event.key, currentIndex, ROLE_PORTALS.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setSelectedId(ROLE_PORTALS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   return (
     <div className="portal-layout">
@@ -18,21 +47,29 @@ export function PortalShowcase() {
         role="tablist"
         aria-label="Pilih peran portal AfiliOps"
       >
-        {ROLE_PORTALS.map((portal) => (
-          <button
-            key={portal.id}
-            type="button"
-            role="tab"
-            id={`portal-tab-${portal.id}`}
-            aria-selected={portal.id === selectedId}
-            aria-controls={`portal-panel-${portal.id}`}
-            className="portal-tab"
-            onClick={() => setSelectedId(portal.id)}
-          >
-            <span className="portal-tab-title">{portal.title}</span>
-            <span className="portal-tab-route">{portal.route}</span>
-          </button>
-        ))}
+        {ROLE_PORTALS.map((portal, index) => {
+          const isSelected = portal.id === selectedId;
+          return (
+            <button
+              key={portal.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              type="button"
+              role="tab"
+              id={`portal-tab-${portal.id}`}
+              tabIndex={isSelected ? 0 : -1}
+              aria-selected={isSelected}
+              aria-controls={`portal-panel-${portal.id}`}
+              className="portal-tab"
+              onClick={() => setSelectedId(portal.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+            >
+              <span className="portal-tab-title">{portal.title}</span>
+              <span className="portal-tab-route">{portal.route}</span>
+            </button>
+          );
+        })}
       </div>
 
       <div
@@ -60,11 +97,19 @@ export function PortalShowcase() {
         </ul>
 
         <div className="action-stack" style={{ paddingTop: 6 }}>
-          <a href={ctaHref} className="btn btn-obsidian">
+          <a
+            href={ctaHref}
+            className="btn btn-obsidian"
+            data-cta={`portal-${currentPortal.id}-${currentPortal.ctaTarget}`}
+          >
             {currentPortal.ctaLabel}
           </a>
-          <a href={DASHBOARD_LOGIN_URL} className="btn">
-            Sudah Punya Akun? Masuk
+          <a
+            href={DASHBOARD_LOGIN_URL}
+            className="btn"
+            data-cta={`portal-${currentPortal.id}-login`}
+          >
+Sudah Punya Akun? Masuk
           </a>
         </div>
       </div>
@@ -74,8 +119,20 @@ export function PortalShowcase() {
 
 export function RulebookInspector() {
   const [selectedRuleId, setSelectedRuleId] = useState(UMKM_RULEBOOKS[0].id);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const currentRule =
     UMKM_RULEBOOKS.find((rule) => rule.id === selectedRuleId) ?? UMKM_RULEBOOKS[0];
+
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) {
+    const nextIndex = getNextTabIndex(event.key, currentIndex, UMKM_RULEBOOKS.length);
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setSelectedRuleId(UMKM_RULEBOOKS[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   return (
     <div className="rulebook-box">
@@ -92,20 +149,28 @@ export function RulebookInspector() {
           role="tablist"
           aria-label="Pilih preset rulebook UMKM"
         >
-          {UMKM_RULEBOOKS.map((rule) => (
-            <button
-              key={rule.id}
-              type="button"
-              role="tab"
-              id={`rule-tab-${rule.id}`}
-              aria-selected={rule.id === selectedRuleId}
-              aria-controls={`rule-panel-${rule.id}`}
-              className="tab-pill"
-              onClick={() => setSelectedRuleId(rule.id)}
-            >
-              {rule.label}
-            </button>
-          ))}
+          {UMKM_RULEBOOKS.map((rule, index) => {
+            const isSelected = rule.id === selectedRuleId;
+            return (
+              <button
+                key={rule.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`rule-tab-${rule.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                aria-selected={isSelected}
+                aria-controls={`rule-panel-${rule.id}`}
+                className="tab-pill"
+                onClick={() => setSelectedRuleId(rule.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {rule.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 

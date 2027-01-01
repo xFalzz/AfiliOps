@@ -134,12 +134,17 @@ export function Navbar() {
             </span>
           </button>
 
-          <a href={DASHBOARD_LOGIN_URL} className="btn btn-sm btn-desktop-only">
+          <a
+            href={DASHBOARD_LOGIN_URL}
+            className="btn btn-sm btn-desktop-only"
+            data-cta="nav-login"
+          >
             Masuk
           </a>
           <a
             href={DASHBOARD_REGISTER_URL}
             className="btn btn-sm btn-obsidian btn-desktop-only"
+            data-cta="nav-register"
           >
             Daftar Akun
           </a>
@@ -194,6 +199,7 @@ export function Navbar() {
             <a
               href={DASHBOARD_LOGIN_URL}
               className="btn"
+              data-cta="nav-mobile-login"
               onClick={() => setMenuOpen(false)}
             >
               Masuk ke Dashboard
@@ -201,6 +207,7 @@ export function Navbar() {
             <a
               href={DASHBOARD_REGISTER_URL}
               className="btn btn-obsidian"
+              data-cta="nav-mobile-register"
               onClick={() => setMenuOpen(false)}
             >
               Daftar Brand / Kreator

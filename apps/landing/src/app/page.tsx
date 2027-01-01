@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { FaqAccordion } from "@/components/FaqAccordion";
 import { InteractiveSandbox } from "@/components/InteractiveSandbox";
 import { BrandMarkIcon, Navbar } from "@/components/Navbar";
 import { PortalShowcase, RulebookInspector } from "@/components/PortalAndRulebookTabs";
-import { DASHBOARD_LOGIN_URL, DASHBOARD_REGISTER_URL, DASHBOARD_URL } from "@/lib/config";
+import { DASHBOARD_LOGIN_URL, DASHBOARD_REGISTER_URL } from "@/lib/config";
+import { CONTACT_HREF } from "@/lib/site-metadata";
 import {
   COMPARISON_ROWS,
   SECURITY_INVARIANTS,
@@ -25,31 +27,35 @@ export default function LandingPage() {
 
               <p className="hero-subtitle">
                 AfiliOps memeriksa klaim berisiko pada draf video per detik sebelum tayang,
-                membersihkan order retur dari CSV Seller Center dengan matematika deterministik,
-                dan menahan setiap aksi krusial di antrean persetujuan manusia (HITL).
+                memisahkan order batal dan retur dari laporan Seller Center, lalu menunggu
+                persetujuan Anda sebelum revisi dikirim atau komisi besar dicairkan.
               </p>
 
               <div className="hero-ctas">
-                <a href={DASHBOARD_REGISTER_URL} className="btn btn-obsidian">
+                <a
+                  href={DASHBOARD_REGISTER_URL}
+                  className="btn btn-obsidian"
+                  data-cta="hero-register"
+                >
                   Daftar Brand atau Kreator
                 </a>
-                <a href="#simulator" className="btn">
+                <a href="#simulator" className="btn" data-cta="hero-simulator">
                   Uji Simulator Interaktif
                 </a>
               </div>
 
-              <div className="hero-facts" aria-label="Fakta arsitektur AfiliOps">
+              <div className="hero-facts" aria-label="Fakta singkat AfiliOps">
                 <div>
-                  <div className="hero-fact-value">11 Tools</div>
-                  <div className="hero-fact-label">Alur otonom 3 tier otonomi</div>
+                  <div className="hero-fact-value">11 Alat Agen</div>
+                  <div className="hero-fact-label">3 wajib persetujuan manusia</div>
                 </div>
                 <div>
                   <div className="hero-fact-value">4 Portal</div>
                   <div className="hero-fact-label">Owner, Admin, Kreator, Dev</div>
                 </div>
                 <div>
-                  <div className="hero-fact-value">14 / 39 RLS</div>
-                  <div className="hero-fact-label">Isolasi multi-brand PG 17</div>
+                  <div className="hero-fact-value">Data Terpisah</div>
+                  <div className="hero-fact-label">Tiap brand punya ruang sendiri</div>
                 </div>
               </div>
             </div>
@@ -59,20 +65,20 @@ export default function LandingPage() {
               <article className="focal-card focal-mint">
                 <div className="focal-row">
                   <span className="focal-kicker">Fase A · Pemeriksaan Pra-Tayang</span>
-                  <span className="status-chip status-crit">00:04 · CRITICAL</span>
+                  <span className="status-chip status-crit">00:04 · Wajib Diperbaiki</span>
                 </div>
                 <div className="focal-title">
                   Temuan klaim berisiko siap ditindak tanpa reshoot total
                 </div>
                 <div className="focal-quote-box">
                   <div className="focal-quote-meta">
-                    <span className="mono" style={{ fontWeight: 700, fontSize: "0.78rem" }}>
-                      BPOM_OVERCLAIM_PERMANENT
+                    <span style={{ fontWeight: 700, fontSize: "0.82rem" }}>
+                      Klaim hasil instan / permanen
                     </span>
                     <span className="status-chip status-neutral">Potong 00:03 - 00:06</span>
                   </div>
                   &ldquo;Serum ini bikin putih permanen dalam 3 hari!&rdquo; diganti subtitle
-                  aman bertahap dengan format <code className="mono">CutFixDirective</code>.
+                  aman: &ldquo;Membantu mencerahkan tampilan kulit secara bertahap.&rdquo;
                 </div>
                 <div className="focal-row" style={{ fontSize: "0.84rem", fontWeight: 600 }}>
                   <span>Siap disambungkan ke Luna Local Studio</span>
@@ -83,29 +89,53 @@ export default function LandingPage() {
               <article className="focal-card focal-obsidian">
                 <div className="focal-row">
                   <span className="focal-kicker">
-                    Skenario Simulasi Sandbox Proposal (201 order, 4 kreator)
+                    Fase B · Simulasi Proposal (201 order, 4 kreator)
                   </span>
-                  <span className="status-chip status-hitl">Zero LLM Arithmetic</span>
+                  <span className="status-chip status-hitl">Dihitung rumus, bukan AI</span>
                 </div>
                 <div className="focal-obsidian-value">Rp 2.450.000</div>
                 <p className="focal-obsidian-note">
-                  Potensi kebocoran komisi yang dicegah pada simulasi proposal setelah order
-                  batal, retur, dan duplikat dipisahkan oleh fungsi deterministik integer eksak.
+                  Komisi yang tidak jadi salah bayar pada data simulasi: 25 order batal dan 24
+                  order retur dipisahkan dari 152 order selesai.
                 </p>
                 <div className="hatch-bar" aria-hidden="true">
-                  <div className="hatch-bar-fill" style={{ width: "78%" }} />
+                  <div className="hatch-bar-fill" style={{ width: "76%" }} />
                 </div>
                 <div className="focal-pair-footer">
                   <div>
-                    <div className="focal-mini-label">Ambang Auto-Queue Default</div>
+                    <div className="focal-mini-label">Batas Bayar Otomatis</div>
                     <div className="focal-mini-value">Rp 500.000</div>
                   </div>
                   <div>
-                    <div className="focal-mini-label">Evaluasi Keamanan Python</div>
+                    <div className="focal-mini-label">Uji Keamanan &amp; Hitungan</div>
                     <div className="focal-mini-value">20/20 Kasus Lulus</div>
                   </div>
                 </div>
               </article>
+            </div>
+          </div>
+        </section>
+
+        {/* Compact Credibility Strip */}
+        <section
+          id="kredibilitas"
+          className="credibility-strip"
+          aria-label="Identitas pengembangan AfiliOps"
+        >
+          <div className="container credibility-inner">
+            <div className="credibility-lead">
+              <span className="credibility-badge">Tech League 2026/2027</span>
+              <p className="credibility-text">
+                Dibangun untuk Tech League 2026/2027 · GDGoC IPB University
+              </p>
+            </div>
+            <div className="credibility-meta">
+              <a href="#alur-kerja" className="status-chip status-neutral credibility-pill">
+                Alur Fase A + Fase B
+              </a>
+              <a href="#keamanan" className="status-chip status-safe credibility-pill">
+                20/20 Kasus Evaluasi Lulus
+              </a>
             </div>
           </div>
         </section>
@@ -120,7 +150,7 @@ export default function LandingPage() {
               </h2>
               <p className="section-lead">
                 Perbandingan alur kerja nyata antara cara manual, chatbot teks umum, dan agen
-                operasional AfiliOps berbasis tool calling dengan kendali manusia.
+                operasional AfiliOps yang tetap menunggu keputusan Anda.
               </p>
             </div>
 
@@ -136,7 +166,7 @@ export default function LandingPage() {
                       <th scope="col">Manual (WA + Excel)</th>
                       <th scope="col">Chatbot AI Biasa</th>
                       <th scope="col" className="col-afiliops">
-                        AfiliOps (Agent + HITL)
+                        AfiliOps (AI + Persetujuan Anda)
                       </th>
                     </tr>
                   </thead>
@@ -153,6 +183,9 @@ export default function LandingPage() {
                 </table>
               </div>
             </div>
+            <p className="table-footnote">
+              Perbandingan ilustratif berdasarkan alur kerja afiliasi umum.
+            </p>
           </div>
         </section>
 
@@ -163,15 +196,18 @@ export default function LandingPage() {
               <div className="section-head" style={{ marginBottom: 0 }}>
                 <span className="section-kicker">Sandbox Interaktif</span>
                 <h2 className="section-title">
-                  Coba audit per detik &amp; kalkulator escrow sebelum masuk dashboard
+                  Coba audit per detik &amp; kalkulator komisi sebelum masuk dashboard
                 </h2>
                 <p className="section-lead">
-                  Database produksi dashboard menerapkan kebijakan zero dummy data di balik sesi
-                  login. Simulator ini memungkinkan peninjauan langsung alur Fase A dan Fase B
-                  tanpa hambatan login.
+                  Simulator ini memakai data contoh dan berjalan di browser Anda, jadi Anda bisa
+                  mencoba kedua fase tanpa membuat akun.
                 </p>
               </div>
-              <a href={DASHBOARD_LOGIN_URL} className="btn btn-pine">
+              <a
+                href={DASHBOARD_LOGIN_URL}
+                className="btn btn-pine"
+                data-cta="simulator-login"
+              >
                 Buka Dashboard Operasional
               </a>
             </div>
@@ -184,24 +220,23 @@ export default function LandingPage() {
         <section id="alur-kerja" className="section">
           <div className="container workflow-layout">
             <aside className="workflow-sticky">
-              <span className="section-kicker">Arsitektur 2 Fase + Companion Mode</span>
+              <span className="section-kicker">Alur Kerja 2 Fase</span>
               <h2 className="section-title">
                 Satu status kelulusan konten terhubung langsung ke pencairan komisi
               </h2>
               <p className="section-lead">
-                Draf video yang belum lolos audit Fase A otomatis ditandai saat rekonsiliasi
-                CSV Fase B sehingga pembayaran selalu mengikuti kepatuhan brief.
+                Video yang belum disetujui di Fase A otomatis ditandai saat komisi dihitung di
+                Fase B, sehingga pembayaran mengikuti kepatuhan brief.
               </p>
 
               <div className="workflow-note-box">
                 <strong style={{ fontSize: "0.94rem" }}>
-                  Alokasi Runtime Polyglot 3 Lapis
+                  Teknologi di balik AfiliOps
                 </strong>
                 <p className="muted" style={{ fontSize: "0.86rem" }}>
-                  Web &amp; Gateway Next.js (<code className="mono">:3000</code>), Python
-                  FastAPI AI/Finance Engine (<code className="mono">:8001</code>), Supabase
-                  PostgreSQL 17 dengan PLpgSQL, dan Luna Local Studio (
-                  <code className="mono">:8000</code>) opsional dengan fallback Cloud Sandbox.
+                  Dashboard Next.js, mesin AI dan keuangan Python FastAPI, serta database Supabase
+                  PostgreSQL 17. Luna Local Studio bersifat opsional untuk menyunting video di
+                  komputer sendiri.
                 </p>
               </div>
             </aside>
@@ -297,10 +332,14 @@ export default function LandingPage() {
                 </p>
               </div>
               <div className="action-stack">
-                <a href={DASHBOARD_REGISTER_URL} className="btn btn-obsidian">
+                <a
+                  href={DASHBOARD_REGISTER_URL}
+                  className="btn btn-obsidian"
+                  data-cta="closing-register"
+                >
                   Daftar Brand atau Kreator
                 </a>
-                <a href={DASHBOARD_LOGIN_URL} className="btn">
+                <a href={DASHBOARD_LOGIN_URL} className="btn" data-cta="closing-login">
                   Masuk ke Dashboard
                 </a>
               </div>
@@ -333,11 +372,10 @@ export default function LandingPage() {
                 Luna
               </a>{" "}
               (berlisensi AGPL-3.0-or-later) sebagai companion engine terpisah yang berjalan
-              di mesin pengguna (<code className="mono">localhost:8000</code>).
+              di komputer pengguna.
             </p>
             <p>
-              Dikembangkan untuk Tech League 2026/2027, GDGoC IPB University. Branch frontend:{" "}
-              <code className="mono">FE-WebPage</code> (<code className="mono">apps/landing</code>).
+              Dikembangkan untuk Tech League 2026/2027, GDGoC IPB University.
             </p>
           </div>
 
@@ -345,10 +383,16 @@ export default function LandingPage() {
             <h3>Navigasi &amp; Portal</h3>
             <a href="#perbandingan">Perbandingan Alur Kerja</a>
             <a href="#simulator">Simulator Interaktif</a>
-            <a href="#alur-kerja">Arsitektur 2 Fase</a>
+            <a href="#alur-kerja">Alur Kerja 2 Fase</a>
             <a href="#keamanan">Keamanan &amp; Rulebook</a>
-            <a href={DASHBOARD_LOGIN_URL}>Masuk ke Dashboard ({DASHBOARD_URL})</a>
-            <a href={DASHBOARD_REGISTER_URL}>Daftar Akun Baru</a>
+            <a href={DASHBOARD_LOGIN_URL} data-cta="footer-login">
+              Masuk ke Dashboard
+            </a>
+            <a href={DASHBOARD_REGISTER_URL} data-cta="footer-register">
+              Daftar Akun Baru
+            </a>
+            <Link href="/privasi">Kebijakan Privasi</Link>
+            <a href={CONTACT_HREF}>Kontak</a>
           </div>
         </div>
       </footer>

@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+// Tanpa variabel ini, semua tombol Masuk dan Daftar di produksi mengarah ke localhost.
+if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_DASHBOARD_URL?.trim()) {
+  throw new Error("NEXT_PUBLIC_DASHBOARD_URL wajib diisi untuk deploy produksi.");
+}
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {

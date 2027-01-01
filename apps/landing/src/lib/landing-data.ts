@@ -1,3 +1,5 @@
+import type { EscrowInput } from "./escrow.ts";
+
 export type SeverityLevel = "CRITICAL" | "WARNING" | "INFO";
 export type EditOperationType =
   | "MUTE_AUDIO_RANGE"
@@ -49,114 +51,6 @@ export interface PhaseAScenario {
   readonly findings: readonly PhaseAFinding[];
 }
 
-export const DEFAULT_PAYOUT_HITL_THRESHOLD_IDR = 500_000n;
-export const DEFAULT_RETURN_SPIKE_PCT = 20;
-
-export function mulBpsRoundHalfUp(amountIdr: bigint, bps: number): bigint {
-  const safeBps = BigInt(Math.max(0, Math.round(bps)));
-  const product = amountIdr * safeBps;
-  return (product + 5000n) / 10_000n;
-}
-
-export function formatIdr(amount: bigint): string {
-  const isNegative = amount < 0n;
-  const abs = isNegative ? -amount : amount;
-  const digits = abs.toString();
-  const formatted = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${isNegative ? "-Rp " : "Rp "}${formatted}`;
-}
-
-export interface EscrowInput {
-  readonly completedOrders: number;
-  readonly returnedOrders: number;
-  readonly avgOrderValueIdr: number;
-  readonly commissionBps: number;
-  readonly baseFeeIdr: number;
-  readonly hitlThresholdIdr: number;
-  readonly returnSpikePct?: number;
-}
-
-export interface EscrowResult {
-  readonly totalOrders: number;
-  readonly grossGmvIdr: bigint;
-  readonly returnedValueIdr: bigint;
-  readonly netValidGmvIdr: bigint;
-  readonly commissionOnValidIdr: bigint;
-  readonly avoidedReturnLeakIdr: bigint;
-  readonly baseFeeBigInt: bigint;
-  readonly netPayoutIdr: bigint;
-  readonly returnRatePct: number;
-  readonly returnRateBps: number;
-  readonly isReturnSpike: boolean;
-  readonly exceedsPayoutThreshold: boolean;
-  readonly gateStatus: "AUTO_QUEUE" | "WAITING_HUMAN_APPROVAL";
-  readonly gateReasons: readonly string[];
-  readonly idempotencyKey: string;
-}
-
-export function calculateDeterministicEscrow(input: EscrowInput): EscrowResult {
-  const completed = Math.max(0, Math.trunc(input.completedOrders));
-  const returned = Math.max(0, Math.trunc(input.returnedOrders));
-  const avgValue = BigInt(Math.max(0, Math.trunc(input.avgOrderValueIdr)));
-  const baseFee = BigInt(Math.max(0, Math.trunc(input.baseFeeIdr)));
-  const threshold = BigInt(Math.max(0, Math.trunc(input.hitlThresholdIdr)));
-  const spikeLimitPct = input.returnSpikePct ?? DEFAULT_RETURN_SPIKE_PCT;
-
-  const totalOrders = completed + returned;
-  const netValidGmvIdr = BigInt(completed) * avgValue;
-  const returnedValueIdr = BigInt(returned) * avgValue;
-  const grossGmvIdr = netValidGmvIdr + returnedValueIdr;
-
-  const commissionOnValidIdr = mulBpsRoundHalfUp(netValidGmvIdr, input.commissionBps);
-  const avoidedReturnLeakIdr = mulBpsRoundHalfUp(returnedValueIdr, input.commissionBps);
-  const netPayoutIdr = totalOrders === 0 ? 0n : baseFee + commissionOnValidIdr;
-
-  const returnRateBps =
-    totalOrders === 0
-      ? 0
-      : Number((BigInt(returned) * 10_000n + BigInt(totalOrders) / 2n) / BigInt(totalOrders));
-  const returnRatePct = returnRateBps / 100;
-
-  const isReturnSpike = totalOrders > 0 && returnRatePct > spikeLimitPct;
-  const exceedsPayoutThreshold = totalOrders > 0 && netPayoutIdr > threshold;
-
-  const gateReasons: string[] = [];
-  if (isReturnSpike) {
-    gateReasons.push(
-      `RETURN_SPIKE: Rasio retur ${returnRatePct.toFixed(1)}% melampaui ambang kebijakan ${spikeLimitPct}%.`
-    );
-  }
-  if (exceedsPayoutThreshold) {
-    gateReasons.push(
-      `PAYOUT_THRESHOLD: Nilai pencairan bersih ${formatIdr(netPayoutIdr)} melebihi batas auto-queue ${formatIdr(threshold)}.`
-    );
-  }
-
-  const gateStatus: "AUTO_QUEUE" | "WAITING_HUMAN_APPROVAL" =
-    gateReasons.length > 0 ? "WAITING_HUMAN_APPROVAL" : "AUTO_QUEUE";
-
-  const keySuffix = `${totalOrders}-${completed}-${returned}-${input.commissionBps}-${baseFee.toString()}`;
-  const idempotencyKey = `escrow_2027_01_${keySuffix}`;
-
-  return {
-    totalOrders,
-    grossGmvIdr,
-    returnedValueIdr,
-    netValidGmvIdr,
-    commissionOnValidIdr,
-    avoidedReturnLeakIdr,
-    baseFeeBigInt: totalOrders === 0 ? 0n : baseFee,
-    netPayoutIdr,
-    returnRatePct,
-    returnRateBps,
-    isReturnSpike,
-    exceedsPayoutThreshold,
-    gateStatus,
-    gateReasons,
-    idempotencyKey,
-  };
-}
-
 export interface ComparisonRow {
   readonly dimension: string;
   readonly manual: string;
@@ -175,19 +69,19 @@ export const COMPARISON_ROWS: readonly ComparisonRow[] = [
     dimension: "Eksekusi Tool Calling",
     manual: "Seluruh pengecekan aturan, filter CSV, dan penulisan revisi dikerjakan manual.",
     chatbot: "Hanya memberi saran teks pasif tanpa mengubah state sistem atau basis data.",
-    afiliops: "11 typed tools berantai secara otonom untuk media, rulebook, CSV, anomali, dan draf.",
+    afiliops: "11 alat terstruktur untuk media, aturan brand, CSV, anomali, dan draf; 3 di antaranya wajib persetujuan Anda.",
   },
   {
     dimension: "Akurasi Hitungan Rupiah",
     manual: "Rawan salah rumus spreadsheet, lupa memotong retur, serta risiko pembayaran ganda.",
     chatbot: "LLM rentan halusinasi saat menjumlahkan persentase komisi dan transaksi Rupiah.",
-    afiliops: "Zero LLM Arithmetic: integer eksak (BigInt, Decimal, bigint SQL) plus kunci idempotensi.",
+    afiliops: "Dihitung rumus, bukan AI: angka dibulatkan pasti dan pencairan ganda dicegah.",
   },
   {
-    dimension: "Kendali Manusia (HITL)",
+    dimension: "Kendali Manusia",
     manual: "Penuh kendali tetapi sangat lambat dan melelahkan saat volume kreator naik.",
     chatbot: "Tidak memiliki gerbang persetujuan terstruktur maupun catatan audit resmi.",
-    afiliops: "Code-Enforced Policy Gate: Tier 1 jalan otomatis, Tier 3 berhenti wajib persetujuan manusia.",
+    afiliops: "Pemeriksaan ringan jalan otomatis, tetapi kirim revisi dan cairkan dana selalu menunggu persetujuan Anda.",
   },
   {
     dimension: "Adaptasi Kebijakan Brand",
@@ -246,14 +140,14 @@ export const PHASE_A_SCENARIO: PhaseAScenario = {
       timestampLabel: "00:11",
       suggestedCutRange: "00:10 - 00:13",
       severity: "WARNING",
-      ruleCode: "MISSING_BPOM_DISCLAIMER",
+      ruleCode: "BPOM_OVERCLAIM_PERMANENT",
       title: "Generalisasi kecocokan kulit tanpa penafian hasil",
       violationQuote: "Cocok untuk semua masalah kulit tanpa efek samping.",
       riskExplanation:
         "Pernyataan absolut 'semua masalah kulit tanpa efek samping' perlu dilengkapi kalimat penafian ringan agar akurat terhadap variasi tipe kulit pengguna.",
       lunaToolRecommendation: "Subtitle Editor",
       safeSubtitleReplacement:
-        "Formula lembut teruji dermatologis, hasil dapat berbeda pada tiap jenis kulit.",
+        "Hasil dapat berbeda pada tiap jenis kulit. Lakukan tes di area kecil sebelum pemakaian.",
       replanNote:
         "Tambahkan teks layar ringan di 00:10-00:13 serta perbarui caption postingan marketplace agar selaras dengan audio.",
       operations: [
@@ -261,9 +155,10 @@ export const PHASE_A_SCENARIO: PhaseAScenario = {
           op: "ADD_OVERLAY_CAPTION",
           startSec: 10,
           endSec: 13,
-          reason: "Sisipkan penafian kecocokan kulit (MISSING_BPOM_DISCLAIMER) pada 00:11",
+          reason:
+            "Ganti klaim kecocokan untuk semua kulit dengan penafian hasil pada 00:11",
           replacementText:
-            "Formula lembut teruji dermatologis, hasil dapat berbeda pada tiap jenis kulit.",
+            "Hasil dapat berbeda pada tiap jenis kulit. Lakukan tes di area kecil sebelum pemakaian.",
         },
         {
           op: "UPDATE_CAPTION",
@@ -271,7 +166,7 @@ export const PHASE_A_SCENARIO: PhaseAScenario = {
           endSec: 15,
           reason: "Selaraskan teks caption postingan agar bebas klaim absolut",
           replacementText:
-            "Perawatan harian untuk membantu mencerahkan kulit secara bertahap. Hasil dapat berbeda pada tiap jenis kulit.",
+            "Perawatan harian untuk membantu mencerahkan kulit secara bertahap. Hasil dapat berbeda pada tiap jenis kulit. Lakukan tes di area kecil sebelum pemakaian.",
         },
       ],
     },
@@ -295,7 +190,9 @@ export interface PhaseBPreset {
   readonly id: string;
   readonly label: string;
   readonly summary: string;
-  readonly values: EscrowInput;
+  readonly values: Omit<EscrowInput, "avgDroppedOrderValueIdr"> & {
+    readonly avgDroppedOrderValueIdr?: number;
+  };
 }
 
 export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
@@ -305,7 +202,9 @@ export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
     summary: "Volume ringan dengan rasio retur aman dan nilai pencairan di bawah batas Rp 500.000.",
     values: {
       completedOrders: 32,
+      cancelledOrders: 1,
       returnedOrders: 3,
+      avgDroppedOrderValueIdr: 85_000,
       avgOrderValueIdr: 85_000,
       commissionBps: 1000,
       baseFeeIdr: 150_000,
@@ -316,23 +215,27 @@ export const PHASE_B_PRESETS: readonly PhaseBPreset[] = [
     id: "proposal",
     label: "Simulasi Proposal (201 Order)",
     summary:
-      "Data simulasi sandbox pada proposal (201 total order, 4 kreator digabung) untuk menguji deteksi ambang pencairan dan pemotongan order retur.",
+      "Data uji Fase B yang sama dengan backend: 201 order (152 selesai, 25 batal, 24 retur) dari 4 kreator. Kebocoran komisi Rp 2.450.000 dan pencairan semuanya mencapai batas Rp 500.000.",
     values: {
-      completedOrders: 162,
-      returnedOrders: 39,
-      avgOrderValueIdr: 120_000,
+      completedOrders: 152,
+      cancelledOrders: 25,
+      returnedOrders: 24,
+      avgOrderValueIdr: 150_000,
+      avgDroppedOrderValueIdr: 500_000,
       commissionBps: 1000,
-      baseFeeIdr: 600_000,
+      baseFeeIdr: 950_000,
       hitlThresholdIdr: 500_000,
     },
   },
   {
     id: "spike",
     label: "Anomali Return Spike",
-    summary: "Rasio retur melewati 20% sehingga gerbang HITL wajib menahan pembayaran untuk pemeriksaan manusia.",
+    summary: "Tingkat retur 31% melewati batas 25% sehingga komisi ditahan untuk Anda periksa.",
     values: {
       completedOrders: 40,
+      cancelledOrders: 0,
       returnedOrders: 18,
+      avgDroppedOrderValueIdr: 100_000,
       avgOrderValueIdr: 100_000,
       commissionBps: 1200,
       baseFeeIdr: 200_000,
@@ -360,27 +263,27 @@ export const WORKFLOW_STEPS: readonly WorkflowStep[] = [
   },
   {
     code: "02",
-    phase: "Fase A · Gerbang HITL",
-    title: "Evaluasi per detik & pencegatan aksi Tier 3",
+    phase: "Fase A · Persetujuan Anda",
+    title: "Evaluasi per detik & penahanan revisi kritis",
     description:
-      "Agen memanggil tool pembacaan rulebook, Brand Exception Memory, dan skoring kepatuhan 0 sampai 100. Permintaan revisi kritis ditahan di antrean HITL sampai disetujui, di-override, atau diarahkan ulang.",
-    technicalNote: "Kode backend mencegat tool Tier 3 sehingga aman dari prompt injection.",
+      "Agen membaca aturan brand dan catatan pengecualian, lalu memberi skor kepatuhan 0 sampai 100. Permintaan revisi kritis menunggu sampai Anda setujui, izinkan, atau minta rencana ulang.",
+    technicalNote: "Wajib persetujuan: kirim revisi juga penolakan, tandai kreator berisiko, cairkan komisi.",
   },
   {
     code: "03",
-    phase: "Engine 3 · Companion Mode",
+    phase: "Fase A · Companion Mode",
     title: "Panduan potong ringan untuk Luna Local Studio",
     description:
-      "Temuan timestamp diubah menjadi JSON CutFixDirective berisi operasi bisukan audio, tambah subtitle aman, atau potong segmen. Jika Luna lokal tidak menyala di cloud, dashboard otomatis beralih ke Cloud Sandbox.",
-    technicalNote: "Kontrak operasi: MUTE_AUDIO_RANGE, ADD_OVERLAY_CAPTION, TRIM_SEGMENT, UPDATE_CAPTION.",
+      "Temuan per detik diubah menjadi panduan edit: bisukan audio, ganti subtitle, potong segmen, atau perbarui caption. Jika Luna tidak menyala di komputer Anda, dashboard tetap bisa dipakai tanpa Luna.",
+    technicalNote: "Panduan edit berformat JSON yang bisa dibaca Luna Local Studio.",
   },
   {
     code: "04",
     phase: "Fase B · Escrow Deterministik",
-    title: "Rekonsiliasi CSV Seller Center & kunci idempotensi",
+    title: "Hitung komisi dari CSV Seller Center tanpa salah bayar",
     description:
-      "Ekspor CSV marketplace dibersihkan dari order batal, retur, dan duplikat. Indikator RETURN_SPIKE serta POSTAL_BURST diperiksa, lalu komisi bersih dihitung dengan matematika integer eksak sebelum terbit slip CSV.",
-    technicalNote: "Kompatibel dengan format CSV TikTok Shop, Shopee, Tokopedia, dan Lazada.",
+      "Order batal, retur, dan ganda dipisahkan dari laporan. Lonjakan retur dan alamat pengiriman mencurigakan ditandai, lalu komisi bersih dihitung pasti sebelum slip CSV diterbitkan.",
+    technicalNote: "Mendukung format CSV TikTok Shop, Shopee, Tokopedia, dan Lazada.",
   },
 ];
 
@@ -405,8 +308,8 @@ export const ROLE_PORTALS: readonly RolePortalInfo[] = [
       "Mengelola banyak brand dalam ruang kerja terisolasi, menyetujui revisi konten dan pencairan komisi besar, serta mengatur ambang kebijakan otonomi.",
     capabilities: [
       "Ringkasan eksekutif AI dan perpindahan antar brand terisolasi penuh",
-      "Persetujuan HITL untuk revisi konten, penahanan anomali, dan payout",
-      "Pengaturan autonomy policy sliders dan Brand Exception Memory",
+      "Persetujuan revisi konten, penahanan anomali, dan pencairan komisi besar",
+      "Atur batas otonomi dan simpan pengecualian aturan per brand",
       "Kode undangan tim dan riwayat aktivitas dengan rollback transaksional",
     ],
     ctaLabel: "Daftarkan Brand UMKM",
@@ -450,12 +353,12 @@ export const ROLE_PORTALS: readonly RolePortalInfo[] = [
     route: "/dashboard/developer",
     audience: "Tim Teknis, QA & Juri Kompetisi",
     summary:
-      "Memantau kesehatan runtime 3 lapis stack secara langsung, meninjau trace agent_runs, memeriksa JSON CutFixDirective, dan menjalankan eval harness 20 kasus.",
+      "Memantau langsung status tiga lapis sistem, meninjau jejak kerja agen, memeriksa panduan edit video, dan menjalankan 20 uji sudut pandang teknis.",
     capabilities: [
-      "Telemetri live Next.js (:3000), Python FastAPI (:8001), PG 17, dan Luna (:8000)",
-      "Probe endpoint langsung termasuk eksekusi Python 20-Case Eval Harness",
-      "Inspektor JSON CutFixDirective dan jejak pemanggilan tool terstruktur",
-      "Stream log audit lintas tenant untuk validasi keamanan RLS",
+      "Status langsung dashboard, mesin AI Python, database, dan Luna",
+      "Tombol uji langsung termasuk 20 uji AI dan keamanan",
+      "Pratinjau panduan edit video dan urutan pemanggilan alat",
+      "Aliran log audit untuk memeriksa pemisahan data antar brand",
     ],
     ctaLabel: "Masuk ke Console Teknis",
     ctaTarget: "login",
@@ -486,7 +389,7 @@ export const UMKM_RULEBOOKS: readonly RulebookPresetInfo[] = [
     id: "fnb",
     label: "F&B Kesehatan",
     focus: "Klaim Nutrisi & Minuman",
-    ruleCode: "FNB_MEDICAL_CURE_CLAIM",
+    ruleCode: "FNB_DISEASE_CURE_CLAIM",
     blockedPhrase: "Minuman ini pasti menyembuhkan diabetes tanpa perlu obat.",
     reason: "Produk pangan dan minuman tidak boleh diposisikan sebagai pengganti obat atau terapi medis.",
     safeReplacement: "Terbuat dari bahan rendah gula sebagai pelengkap pola makan seimbang harian.",
@@ -495,10 +398,10 @@ export const UMKM_RULEBOOKS: readonly RulebookPresetInfo[] = [
     id: "fashion",
     label: "Fashion Lokal",
     focus: "Keakuratan Material & Harga",
-    ruleCode: "FASHION_MATERIAL_MISLEADING",
-    blockedPhrase: "100% sutra asli impor, anti sobek seumur hidup.",
+    ruleCode: "FASHION_MISLEADING_MATERIAL",
+    blockedPhrase: "Anti sobek selamanya, tahan api 100%.",
     reason: "Klaim komposisi kain atau ketahanan absolut yang tidak sesuai spesifikasi produk memicu retur tinggi.",
-    safeReplacement: "Bahan satin lembut dengan jahitan rapi untuk pemakaian harian maupun acara formal.",
+    safeReplacement: "Bahan katun lokal adem dengan jahitan rapi untuk pemakaian harian.",
   },
 ];
 
@@ -510,34 +413,34 @@ export interface SecurityInvariant {
 
 export const SECURITY_INVARIANTS: readonly SecurityInvariant[] = [
   {
-    metric: "14 / 39",
-    title: "Isolasi Multi-Brand PostgreSQL RLS",
-    detail: "14 tabel publik dilindungi 39 kebijakan Row-Level Security dengan verifikasi brand_id di server.",
+    metric: "14 Tabel",
+    title: "Data Tiap Brand Terpisah",
+    detail: "14 tabel utama punya aturan akses rows di PostgreSQL sehingga brand lain tidak bisa membaca datanya.",
   },
   {
-    metric: "11 Tools",
-    title: "Code-Enforced HITL Policy Gate",
-    detail: "Tool Tier 3 dicegat di lapisan kode backend sebelum menyentuh revisi kreator atau dana komisi.",
+    metric: "3 Aksi",
+    title: "Persetujuan di Kode, Bukan Sekadar Instruksi AI",
+    detail: "Kirim revisi, tandai kreator berisiko, dan cairkan komisi selalu menunggu persetujuan manusia.",
   },
   {
     metric: "20 / 20",
-    title: "AI Training & Safety Eval Harness",
-    detail: "20 kasus uji deterministik Python lulus pada validasi kepatuhan, keamanan, dan perhitungan finansial.",
+    title: "Uji Keamanan & Hitungan Komisi",
+    detail: "20 kasus uji Python lulus pada validasi kepatuhan, keamanan, dan perhitungan finansial.",
   },
   {
     metric: "Append-Only",
-    title: "Trigger Immutability Audit Log",
-    detail: "Trigger database trg_audit_logs_immutability mencegah pengubahan maupun penghapusan jejak audit.",
+    title: "Catatan Audit Tidak Bisa Diubah",
+    detail: "Database menolak pengubahan maupun penghapusan catatan audit sehingga riwayat keputusan tetap utuh.",
   },
   {
-    metric: "0 Float",
-    title: "Zero LLM Arithmetic",
-    detail: "Perhitungan Rupiah memakai integer eksak (BigInt di TS, int/Decimal half-up di Python, bigint di SQL).",
+    metric: "Tanpa AI",
+    title: "AI Tidak Ikut Menghitung Rupiah",
+    detail: "Semua nominal dihitung fungsi rumus dengan angka bulat dan pembulatan yang pasti, bukan tebakan model AI.",
   },
   {
     metric: "12 MB Max",
     title: "Validasi Magic Bytes & SSRF Guard",
-    detail: "File video diperiksa header ISO BMFF ftyp serta probe loopback lokal diblokir di cloud produksi.",
+    detail: "File video divalidasi isinya, dan alamat komputer lokal hanya dihubungi dari dashboard produksi.",
   },
 ];
 
@@ -558,25 +461,25 @@ export const PRODUCT_FAQS: readonly FaqItem[] = [
     id: "faq-luna-wajib",
     question: "Apakah pengguna wajib memasang Luna Local Studio di komputer?",
     answer:
-      "Tidak wajib. Saat Luna lokal berjalan di port 8000, dashboard aktif dalam mode local-companion dan menyediakan tombol pintas ke Luna Studio. Saat dibuka dari web cloud tanpa Luna lokal, sistem otomatis beralih ke mode cloud-sandbox tanpa error.",
+      "Tidak wajib. Saat Luna berjalan di komputer Anda, dashboard menampilkan tombol pintas ke Luna Studio. Tanpa Luna pun dashboard tetap berjalan normal.",
   },
   {
     id: "faq-llm-math",
     question: "Bagaimana AfiliOps mencegah AI salah menghitung komisi Rupiah?",
     answer:
-      "Prinsip Zero LLM Arithmetic memastikan model AI tidak pernah melakukan penjumlahan finansial. Seluruh hitungan Base Fee, komisi valid, potongan retur, dan pemeriksaan ambang HITL dijalankan fungsi deterministik berbasis integer eksak serta kunci idempotensi unik.",
+      "Model AI tidak pernah menjumlahkan angka. Base fee, komisi order selesai, potongan retur, dan batas persetujuan dihitung fungsi rumus dengan pembulatan pasti, lengkap dengan penanda unik agar satu periode tidak dibayar dua kali.",
   },
   {
     id: "faq-privasi-brand",
     question: "Apakah data satu brand UMKM bisa terlihat oleh brand lain?",
     answer:
-      "Tidak. Seluruh 14 tabel operasional di Supabase PostgreSQL menerapkan Row-Level Security (39 kebijakan aktif) dengan isolasi brand_id yang diverifikasi ulang pada server. Tersedia juga fitur ekspor data akun dalam format JSON sesuai UU PDP.",
+      "Tidak. Seluruh 14 tabel utama di PostgreSQL memakai aturan akses per baris berdasarkan brand, dan server memeriksa ulang keanggotaan brand setiap kali ada permintaan. Tersedia juga ekspor data akun dalam format JSON.",
   },
   {
     id: "faq-kreator-portal",
     question: "Apakah kreator perlu membuat akun berbeda untuk tiap brand?",
     answer:
-      "Cukup satu akun pada portal Kreator & Afiliator. Kreator dapat bergabung ke banyak brand lewat kode undangan maupun melamar kampanye publik, lalu mengelola semua tautan platform sosial media dan slip komisi dari satu tempat.",
+      "Cukup satu akun pada portal Kreator & Afiliator. Kreator dapat bergabung ke banyak brand lewat kode undangan maupun melamar kampanye publik, lalu mengelola semua tautan media sosial dan slip komisi dari satu tempat.",
   },
   {
     id: "faq-status-hukum",

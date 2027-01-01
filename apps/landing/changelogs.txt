@@ -3,6 +3,55 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-01 17:05 WIB] [ADDED/UPDATED] Selaraskan simulator Fase B dengan backend, rapikan kode aturan, bahasa awam, metadata, dan tes kalkulator
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/src/lib/escrow.test.ts
+  * [ADDED] apps/landing/src/lib/escrow.ts
+  * [UPDATED] apps/landing/src/lib/landing-data.ts
+  * [UPDATED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [UPDATED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/src/app/opengraph-image.tsx
+  * [UPDATED] apps/landing/src/lib/site-metadata.ts
+  * [UPDATED] apps/landing/next.config.ts
+  * [UPDATED] apps/landing/.env.example
+  * [UPDATED] apps/landing/README.md
+  * [UPDATED] apps/landing/package.json
+  * [UPDATED] apps/landing/tsconfig.json
+- Ringkasan: Kalkulator Fase B dipindah ke lib/escrow.ts dan mengikuti rumus backend (potong komisi retur, order batal terpisah, ambang retur 25%, saldo terbawa, status AUTO_QUEUE_READY/WAITING_HUMAN_APPROVAL/HELD_ANOMALY); preset Proposal kini memakai data uji backend (152 selesai, 25 batal, 24 retur, kebocoran Rp 2.450.000, bersih Rp 2.030.000) sehingga cocok dengan angka hero; kunci periode tetap. Kode aturan disamakan (FNB_DISEASE_CURE_CLAIM, FASHION_MISLEADING_MATERIAL, BPOM_OVERCLAIM_PERMANENT), saran subtitle tanpa klaim teruji dermatologis, skor hanya naik saat override. Bahasa mengacu HITL, CutFixDirective, dan port dikurangi. Domain afiliops.id yang belum terdaftar diganti default Vercel/localhost, kontak jatuh ke GitHub Issues, og metadata /privasi, font mono 600, tes kalkulator, dan build produksi gagal jika NEXT_PUBLIC_DASHBOARD_URL kosong.
+
+
+[2027-01-01 16:17 WIB] [UPDATED] Pindahkan skrip JSON-LD dari <head> ke <body> untuk mencegah hydration mismatch
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/changelogs.txt
+- Ringkasan: Memindahkan <script type="application/ld+json"> dari <head> ke <body> sesuai panduan resmi Next.js 16 (json-ld.md) serta menambahkan suppressHydrationWarning pada <head> dan skrip JSON-LD agar tidak bentrok dengan skrip yang disuntikkan ekstensi browser saat proses hidrasi.
+
+[2027-01-01 16:13 WIB] [ADDED/UPDATED] Polish SEO, aksesibilitas tab, kredibilitas, responsivitas tabel, tema gelap, dan halaman privasi
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/src/lib/site-metadata.ts
+  * [ADDED] apps/landing/src/app/opengraph-image.tsx
+  * [ADDED] apps/landing/src/app/sitemap.ts
+  * [ADDED] apps/landing/src/app/robots.ts
+  * [ADDED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/app/layout.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [UPDATED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/lib/landing-data.ts
+  * [UPDATED] apps/landing/changelogs.txt
+- Ringkasan: Menambahkan metadata SEO lengkap (metadataBase, OpenGraph, Twitter summary_large_image, canonical, JSON-LD SoftwareApplication), route dinamis opengraph-image, sitemap.xml, robots.txt, serta halaman Kebijakan Privasi (/privasi). Meningkatkan aksesibilitas keyboard WAI-ARIA (roving tabIndex, refs, Arrow/Home/End) pada simulator, portal, dan rulebook tabs. Menyederhanakan hero facts, menambah strip kredibilitas Tech League 2026/2027 & footnote perbandingan, merapikan tautan footer, menambah kolom sticky responsif pada tabel perbandingan mobile, menyelaraskan istilah Fase A/Fase B, mengurangi beban font weight, menaikkan scroll-margin-top ke 96px, memperbaiki kontras --focal-mint-bg mode gelap, dan menambahkan atribut data-cta tanpa mengubah href dashboard.
+
 [2027-01-01 16:08 WIB] [ADDED] Setup pencatatan changelog otomatis & aturan AI Agent
 - Branch   : FE-WebPage
 - Sumber   : AI Agent

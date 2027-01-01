@@ -23,6 +23,8 @@ Buka `http://localhost:3001`.
 | Variabel | Default | Keterangan |
 | :--- | :--- | :--- |
 | `NEXT_PUBLIC_DASHBOARD_URL` | `http://localhost:3000` | URL dasar aplikasi dashboard (`AI-Training-Finishing`). Seluruh CTA **Masuk** dan **Daftar** mengarah ke `/login` dan `/register` pada URL ini. |
+| `NEXT_PUBLIC_SITE_URL` | domain produksi Vercel, lalu `http://localhost:3001` | URL publik landing page untuk canonical, sitemap, dan Open Graph. |
+| `NEXT_PUBLIC_CONTACT_EMAIL` | kosong | Email kontak publik. Jika kosong, tautan Kontak mengarah ke GitHub Issues. |
 
 Untuk tombol balik **"Beranda Utama"** di halaman `/login` dan `/register` pada dashboard, isi `NEXT_PUBLIC_MAIN_SITE_URL` di sisi dashboard dengan URL landing page ini.
 
@@ -32,14 +34,18 @@ Untuk tombol balik **"Beranda Utama"** di halaman `/login` dan `/register` pada 
 cd apps/landing
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
+
+`npm test` memakai test runner bawaan Node dan membutuhkan Node 22.18 atau lebih baru.
 
 ## Deploy ke Vercel
 
 1. Hubungkan repositori `xFalzz/AfiliOps` (branch `FE-WebPage` atau `main`).
 2. Atur **Root Directory** proyek Vercel menjadi `apps/landing`.
-3. Tambahkan Environment Variable `NEXT_PUBLIC_DASHBOARD_URL` dengan URL produksi dashboard (misalnya `https://app.afiliops.id`).
+3. Tambahkan Environment Variable `NEXT_PUBLIC_DASHBOARD_URL` dengan URL produksi dashboard (contoh: `https://dashboard-anda.vercel.app`). Build produksi sengaja gagal jika variabel ini kosong.
+4. Isi `NEXT_PUBLIC_SITE_URL` setelah domain landing page terdaftar.
 
 ## Atribusi & Penafian
 

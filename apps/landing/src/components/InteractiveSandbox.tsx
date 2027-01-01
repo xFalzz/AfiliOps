@@ -1,15 +1,23 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { PHASE_A_SCENARIO, PHASE_B_PRESETS, buildCutFixDirective } from "@/lib/landing-data";
 import {
-  PHASE_A_SCENARIO,
-  PHASE_B_PRESETS,
-  buildCutFixDirective,
+  DEMO_PAYOUT_IDENTITY,
   calculateDeterministicEscrow,
   formatIdr,
-} from "@/lib/landing-data";
+  type PayoutGateStatus,
+} from "@/lib/escrow";
 
 type SandboxTab = "phase-a" | "phase-b";
+
+const SANDBOX_TABS: ReadonlyArray<{
+  readonly id: SandboxTab;
+  readonly label: string;
+}> = [
+  { id: "phase-a", label: "Fase A: Audit Video" },
+  { id: "phase-b", label: "Fase B: Hitung Komisi" },
+];
 type FindingDecision =
   | "WAITING_HUMAN_APPROVAL"
   | "REVISION_DISPATCHED"
@@ -24,12 +32,24 @@ interface MiniAuditEntry {
   readonly note: string;
 }
 
+const GATE_META: Record<
+  PayoutGateStatus,
+  { readonly label: string; readonly className: string }
+> = {
+  AUTO_QUEUE_READY: { label: "Siap Dibayar", className: "status-chip status-safe" },
+  WAITING_HUMAN_APPROVAL: {
+    label: "Perlu Persetujuan",
+    className: "status-chip status-hitl",
+  },
+  HELD_ANOMALY: { label: "Dana Ditahan", className: "status-chip status-crit" },
+};
+
 const DECISION_META: Record<
   FindingDecision,
   { readonly label: string; readonly className: string }
 > = {
   WAITING_HUMAN_APPROVAL: {
-    label: "Menunggu HITL",
+    label: "Perlu Persetujuan",
     className: "status-chip status-hitl",
   },
   REVISION_DISPATCHED: {
@@ -37,17 +57,40 @@ const DECISION_META: Record<
     className: "status-chip status-safe",
   },
   OVERRIDDEN_SAFE: {
-    label: "Override (+Memori Brand)",
+    label: "Diizinkan, Aturan Disimpan",
     className: "status-chip status-safe",
   },
   REPLAN_ITERATION_2: {
-    label: "Iterasi #2 Siap",
+    label: "Menunggu Koreksi Kreator",
     className: "status-chip status-hitl",
   },
 };
 
 export function InteractiveSandbox() {
   const [activeTab, setActiveTab] = useState<SandboxTab>("phase-a");
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function handleTabKeyDown(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentIndex: number
+  ) {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % SANDBOX_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + SANDBOX_TABS.length) % SANDBOX_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = SANDBOX_TABS.length - 1;
+    }
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    const nextTab = SANDBOX_TABS[nextIndex];
+    setActiveTab(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  }
 
   // Fase A state
   const [queueCleared, setQueueCleared] = useState(false);
@@ -69,8 +112,14 @@ export function InteractiveSandbox() {
   const [completedOrders, setCompletedOrders] = useState<string>(
     String(PHASE_B_PRESETS[1].values.completedOrders)
   );
+  const [cancelledOrders, setCancelledOrders] = useState<string>(
+    String(PHASE_B_PRESETS[1].values.cancelledOrders)
+  );
   const [returnedOrders, setReturnedOrders] = useState<string>(
     String(PHASE_B_PRESETS[1].values.returnedOrders)
+  );
+  const [avgDroppedOrderValue, setAvgDroppedOrderValue] = useState<string>(
+    String(PHASE_B_PRESETS[1].values.avgDroppedOrderValueIdr ?? PHASE_B_PRESETS[1].values.avgOrderValueIdr)
   );
   const [avgOrderValue, setAvgOrderValue] = useState<string>(
     String(PHASE_B_PRESETS[1].values.avgOrderValueIdr)
@@ -203,7 +252,9 @@ export function InteractiveSandbox() {
   // Fase B validation & deterministic calculation
   const phaseBParsed = useMemo(() => {
     const completedNum = Number(completedOrders);
+    const cancelledNum = Number(cancelledOrders);
     const returnedNum = Number(returnedOrders);
+    const droppedAvgNum = Number(avgDroppedOrderValue);
     const avgNum = Number(avgOrderValue);
     const commNum = Number(commissionPct);
     const baseNum = Number(baseFeeIdr);
@@ -213,8 +264,16 @@ export function InteractiveSandbox() {
     if (!Number.isFinite(completedNum) || completedNum < 0 || completedNum > 10000) {
       errors.push("Order selesai harus bernilai antara 0 hingga 10.000.");
     }
+    if (!Number.isFinite(cancelledNum) || cancelledNum < 0 || cancelledNum > 10000) {
+      errors.push("Order batal harus bernilai antara 0 hingga 10.000.");
+    }
     if (!Number.isFinite(returnedNum) || returnedNum < 0 || returnedNum > 10000) {
-      errors.push("Order retur atau batal harus bernilai antara 0 hingga 10.000.");
+      errors.push("Order retur harus bernilai antara 0 hingga 10.000.");
+    }
+    if (!Number.isFinite(droppedAvgNum) || droppedAvgNum < 1000 || droppedAvgNum > 50_000_000) {
+      errors.push(
+        "Rata-rata nilai order batal/retur harus antara Rp 1.000 hingga Rp 50.000.000."
+      );
     }
     if (!Number.isFinite(avgNum) || avgNum < 1000 || avgNum > 50_000_000) {
       errors.push("Rata-rata nilai order harus antara Rp 1.000 hingga Rp 50.000.000.");
@@ -226,7 +285,11 @@ export function InteractiveSandbox() {
       errors.push("Base fee kreator tidak boleh negatif atau melebihi Rp 50.000.000.");
     }
     if (!Number.isFinite(thresholdNum) || thresholdNum < 0 || thresholdNum > 50_000_000) {
-      errors.push("Ambang HITL payout tidak valid.");
+      errors.push("Batas bayar otomatis tidak valid.");
+    }
+
+    if (!Number.isInteger(completedNum) || !Number.isInteger(cancelledNum) || !Number.isInteger(returnedNum)) {
+      errors.push("Jumlah order harus berupa angka bulat.");
     }
 
     if (errors.length > 0) {
@@ -235,8 +298,10 @@ export function InteractiveSandbox() {
 
     const result = calculateDeterministicEscrow({
       completedOrders: completedNum,
+      cancelledOrders: cancelledNum,
       returnedOrders: returnedNum,
       avgOrderValueIdr: avgNum,
+      avgDroppedOrderValueIdr: droppedAvgNum,
       commissionBps: Math.round(commNum * 100),
       baseFeeIdr: baseNum,
       hitlThresholdIdr: thresholdNum,
@@ -244,7 +309,9 @@ export function InteractiveSandbox() {
     return { errors: [], result };
   }, [
     completedOrders,
+    cancelledOrders,
     returnedOrders,
+    avgDroppedOrderValue,
     avgOrderValue,
     commissionPct,
     baseFeeIdr,
@@ -256,7 +323,11 @@ export function InteractiveSandbox() {
     if (!preset) return;
     setActivePresetId(preset.id);
     setCompletedOrders(String(preset.values.completedOrders));
+    setCancelledOrders(String(preset.values.cancelledOrders));
     setReturnedOrders(String(preset.values.returnedOrders));
+    setAvgDroppedOrderValue(
+      String(preset.values.avgDroppedOrderValueIdr ?? preset.values.avgOrderValueIdr)
+    );
     setAvgOrderValue(String(preset.values.avgOrderValueIdr));
     setCommissionPct(String(preset.values.commissionBps / 100));
     setBaseFeeIdr(String(preset.values.baseFeeIdr));
@@ -267,28 +338,28 @@ export function InteractiveSandbox() {
   function clearPhaseBToEmpty() {
     setActivePresetId("custom");
     setCompletedOrders("0");
+    setCancelledOrders("0");
     setReturnedOrders("0");
     setPhaseBLockedKey(null);
   }
 
+  // Sama seperti backend: kunci hanya bergantung pada kampanye, kreator, dan periode.
   function simulateIdempotencyLock() {
     if (!phaseBParsed.result || phaseBParsed.result.totalOrders === 0) return;
     setPhaseBLoading(true);
-    const key = phaseBParsed.result.idempotencyKey;
     window.setTimeout(() => {
-      setPhaseBLockedKey(key);
+      setPhaseBLockedKey(DEMO_PAYOUT_IDENTITY);
       setPhaseBLoading(false);
     }, 220);
   }
 
   const effectiveComplianceScore = useMemo(() => {
     let score = PHASE_A_SCENARIO.baseScore;
+    // Hanya override yang menaikkan skor video ini; revisi dan rencana ulang menunggu video baru.
     for (const f of PHASE_A_SCENARIO.findings) {
       const dec = decisions[f.id];
-      if (dec === "OVERRIDDEN_SAFE" || dec === "REVISION_DISPATCHED") {
+      if (dec === "OVERRIDDEN_SAFE") {
         score += f.severity === "CRITICAL" ? 30 : 15;
-      } else if (dec === "REPLAN_ITERATION_2") {
-        score += f.severity === "CRITICAL" ? 20 : 10;
       }
     }
     return Math.min(100, score);
@@ -302,28 +373,28 @@ export function InteractiveSandbox() {
           role="tablist"
           aria-label="Pilih simulasi Fase A atau Fase B"
         >
-          <button
-            type="button"
-            role="tab"
-            id="tab-phase-a"
-            aria-selected={activeTab === "phase-a"}
-            aria-controls="panel-phase-a"
-            className="tab-pill"
-            onClick={() => setActiveTab("phase-a")}
-          >
-            Fase A: Audit Video &amp; HITL
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tab-phase-b"
-            aria-selected={activeTab === "phase-b"}
-            aria-controls="panel-phase-b"
-            className="tab-pill"
-            onClick={() => setActiveTab("phase-b")}
-          >
-            Fase B: CSV &amp; Escrow Rupiah
-          </button>
+          {SANDBOX_TABS.map((tab, index) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[index] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                tabIndex={isSelected ? 0 : -1}
+                aria-selected={isSelected}
+                aria-controls={`panel-${tab.id}`}
+                className="tab-pill"
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         <span className="status-chip status-neutral">
@@ -465,7 +536,7 @@ export function InteractiveSandbox() {
                           </span>
                         </div>
                         <span style={{ fontSize: "0.84rem", fontWeight: 600 }}>
-                          {finding.ruleCode}
+                          {finding.title}
                         </span>
                       </button>
                     );
@@ -501,7 +572,7 @@ export function InteractiveSandbox() {
 
                 <div className="focal-row" style={{ fontSize: "0.84rem" }}>
                   <span className="muted">
-                    Rekomendasi Luna Studio:{" "}
+                    Saran alat Luna:{" "}
                     <strong>{selectedFinding.lunaToolRecommendation}</strong>
                   </span>
                   <button
@@ -511,13 +582,13 @@ export function InteractiveSandbox() {
                     onClick={() => setShowDirectiveJson((prev) => !prev)}
                   >
                     {showDirectiveJson
-                      ? "Sembunyikan JSON CutFixDirective"
-                      : "Lihat JSON CutFixDirective"}
+                      ? "Sembunyikan Panduan Edit"
+                      : "Lihat Panduan Edit Video"}
                   </button>
                 </div>
 
                 {showDirectiveJson && (
-                  <pre className="code-block" aria-label="Contoh JSON CutFixDirective">
+                  <pre className="code-block" aria-label="Contoh panduan edit video">
                     <code>{JSON.stringify(directivePreview, null, 2)}</code>
                   </pre>
                 )}
@@ -526,15 +597,15 @@ export function InteractiveSandbox() {
 
             <div className="sandbox-pane">
               <div className="focal-row">
-                <h3>Panel Keputusan Manusia (HITL)</h3>
+                <h3>Keputusan Anda</h3>
                 <span className="mono muted" style={{ fontSize: "0.8rem" }}>
                   Memori Brand: {exceptionMemory.length}
                 </span>
               </div>
 
               <p className="muted" style={{ fontSize: "0.88rem" }}>
-                Tool Tier 3 (<code>dispatch_revision_or_rejection</code>) dicegat oleh kode
-                backend sampai manusia menentukan salah satu tindakan di bawah ini.
+                Revisi baru dikirim ke kreator setelah Anda memilih salah satu tindakan di
+                bawah ini.
               </p>
 
               <div className="action-stack">
@@ -552,7 +623,7 @@ export function InteractiveSandbox() {
                   disabled={phaseALoading}
                   onClick={handleOverrideSafe}
                 >
-                  Override Aman (+Memori Brand)
+                  Izinkan, Simpan Aturan
                 </button>
                 <button
                   type="button"
@@ -564,7 +635,7 @@ export function InteractiveSandbox() {
                     setReplanError(null);
                   }}
                 >
-                  Tolak &amp; Minta Re-Plan
+                  Tolak &amp; Minta Rencana Ulang
                 </button>
               </div>
 
@@ -576,7 +647,7 @@ export function InteractiveSandbox() {
                 >
                   <div className="field-group">
                     <label htmlFor="replan-feedback-input" className="field-label">
-                      Arahan koreksi untuk Iterasi #2
+                      Arahan koreksi untuk rencana ulang
                     </label>
                     <textarea
                       id="replan-feedback-input"
@@ -600,7 +671,7 @@ export function InteractiveSandbox() {
                       className="btn btn-pine btn-sm"
                       disabled={phaseALoading}
                     >
-                      Jalankan Re-Plan Agen
+                      Minta Rencana Ulang
                     </button>
                     <button
                       type="button"
@@ -618,7 +689,7 @@ export function InteractiveSandbox() {
 
               {phaseALoading && (
                 <div className="inline-alert is-info" role="status">
-                  Menjalankan validasi Policy Gate dan mencatat keputusan ke log simulasi...
+                  Mencatat keputusan ke riwayat sesi ini...
                 </div>
               )}
 
@@ -630,11 +701,11 @@ export function InteractiveSandbox() {
 
               <div>
                 <h4 style={{ fontSize: "0.92rem", marginBottom: 8 }}>
-                  Jejak Audit Sesi ({auditEntries.length})
+                  Riwayat Keputusan ({auditEntries.length})
                 </h4>
                 {auditEntries.length === 0 ? (
                   <p className="muted" style={{ fontSize: "0.84rem" }}>
-                    Belum ada keputusan pada sesi ini. Pilih salah satu tombol HITL di atas.
+                    Belum ada keputusan. Pilih salah satu tombol di atas.
                   </p>
                 ) : (
                   <ul className="audit-mini-list">
@@ -686,10 +757,10 @@ export function InteractiveSandbox() {
         <div className="sandbox-grid">
           <div className="sandbox-pane">
             <div>
-              <h3 style={{ marginBottom: 6 }}>Parameter Laporan CSV &amp; Kebijakan</h3>
+              <h3 style={{ marginBottom: 6 }}>Data Laporan &amp; Kebijakan</h3>
               <p className="muted" style={{ fontSize: "0.88rem" }}>
-                Ubah angka di bawah atau pilih skenario preset. Perhitungan menggunakan integer
-                eksak (<code>BigInt</code>, pembulatan half-up BPS) tanpa melibatkan LLM.
+                Ubah angka di bawah atau pilih skenario. Komisi dihitung dengan rumus yang sama
+                seperti di dashboard, bukan oleh AI.
               </p>
             </div>
 
@@ -736,8 +807,27 @@ export function InteractiveSandbox() {
               </div>
 
               <div className="field-group">
+                <label htmlFor="sim-cancelled" className="field-label">
+                  Order Batal (CANCELLED)
+                </label>
+                <input
+                  id="sim-cancelled"
+                  type="number"
+                  min={0}
+                  max={10000}
+                  className="text-input mono"
+                  value={cancelledOrders}
+                  onChange={(event) => {
+                    setActivePresetId("custom");
+                    setCancelledOrders(event.target.value);
+                    setPhaseBLockedKey(null);
+                  }}
+                />
+              </div>
+
+              <div className="field-group">
                 <label htmlFor="sim-returned" className="field-label">
-                  Order Batal / Retur
+                  Order Retur (RETURNED)
                 </label>
                 <input
                   id="sim-returned"
@@ -768,6 +858,25 @@ export function InteractiveSandbox() {
                   onChange={(event) => {
                     setActivePresetId("custom");
                     setAvgOrderValue(event.target.value);
+                    setPhaseBLockedKey(null);
+                  }}
+                />
+              </div>
+
+              <div className="field-group">
+                <label htmlFor="sim-dropped-aov" className="field-label">
+                  Rata-rata Nilai Order Batal/Retur (Rp)
+                </label>
+                <input
+                  id="sim-dropped-aov"
+                  type="number"
+                  min={1000}
+                  step={1000}
+                  className="text-input mono"
+                  value={avgDroppedOrderValue}
+                  onChange={(event) => {
+                    setActivePresetId("custom");
+                    setAvgDroppedOrderValue(event.target.value);
                     setPhaseBLockedKey(null);
                   }}
                 />
@@ -815,7 +924,7 @@ export function InteractiveSandbox() {
 
               <div className="field-group">
                 <label htmlFor="sim-threshold" className="field-label">
-                  Ambang HITL Auto-Queue (Rp)
+                  Batas Bayar Otomatis (Rp)
                 </label>
                 <input
                   id="sim-threshold"
@@ -850,8 +959,7 @@ export function InteractiveSandbox() {
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 <h3>Menunggu input valid</h3>
                 <p className="focal-obsidian-note">
-                  Perbaiki nilai parameter yang ditandai agar kalkulator deterministik dapat
-                  menghitung komisi bersih dan memeriksa gerbang HITL.
+                  Perbaiki nilai yang ditandai agar komisi bersih bisa dihitung.
                 </p>
               </div>
             ) : phaseBParsed.result.totalOrders === 0 ? (
@@ -861,8 +969,7 @@ export function InteractiveSandbox() {
                 </span>
                 <h3>Rekonsiliasi kosong (0 order)</h3>
                 <p className="focal-obsidian-note">
-                  Masukkan jumlah order selesai atau pilih salah satu skenario preset di sebelah
-                  kiri untuk melihat perhitungan escrow Rupiah deterministik.
+                  Masukkan jumlah order selesai atau pilih salah satu skenario di sebelah kiri.
                 </p>
                 <button
                   type="button"
@@ -870,27 +977,28 @@ export function InteractiveSandbox() {
                   style={{ alignSelf: "flex-start" }}
                   onClick={() => applyPreset("proposal")}
                 >
-                  Muat Skenario Proposal
+                  Muat Skenario Fase B Proposal
                 </button>
               </div>
             ) : (
               <>
                 <div className="focal-row">
-                  <span className="focal-kicker">Estimasi Pencairan Bersih</span>
-                  <span
-                    className={`status-chip ${
-                      phaseBParsed.result.gateStatus === "WAITING_HUMAN_APPROVAL"
-                        ? "status-hitl"
-                        : "status-safe"
-                    }`}
-                  >
-                    {phaseBParsed.result.gateStatus}
+                  <span className="focal-kicker">Estimasi Komisi Bersih</span>
+                  <span className={GATE_META[phaseBParsed.result.gateStatus].className}>
+                    {GATE_META[phaseBParsed.result.gateStatus].label}
                   </span>
                 </div>
 
                 <div className="focal-obsidian-value">
                   {formatIdr(phaseBParsed.result.netPayoutIdr)}
                 </div>
+                {phaseBParsed.result.carryForwardDebtIdr > 0n && (
+                  <p className="focal-obsidian-note">
+                    Potongan retur melebihi komisi order selesai, jadi komisi bulan ini Rp 0 dan
+                    sisa potongan {formatIdr(phaseBParsed.result.carryForwardDebtIdr)} dibawa ke
+                    periode berikutnya.
+                  </p>
+                )}
 
                 <div className="escrow-breakdown">
                   <div className="escrow-line">
@@ -898,35 +1006,38 @@ export function InteractiveSandbox() {
                     <strong>{phaseBParsed.result.totalOrders} order</strong>
                   </div>
                   <div className="escrow-line">
-                    <span>GMV valid (COMPLETED)</span>
+                    <span>Nilai order selesai</span>
                     <strong>{formatIdr(phaseBParsed.result.netValidGmvIdr)}</strong>
                   </div>
                   <div className="escrow-line">
-                    <span>Potensi kebocoran retur dicegah</span>
-                    <strong>{formatIdr(phaseBParsed.result.avoidedReturnLeakIdr)}</strong>
+                    <span>Komisi dari order selesai</span>
+                    <strong>{formatIdr(phaseBParsed.result.validCommissionIdr)}</strong>
                   </div>
                   <div className="escrow-line">
-                    <span>Rasio retur / batal</span>
-                    <strong>{phaseBParsed.result.returnRatePct.toFixed(1)}%</strong>
+                    <span>Base fee</span>
+                    <strong>{formatIdr(phaseBParsed.result.baseFeeIdr)}</strong>
                   </div>
                   <div className="escrow-line">
-                    <span>Komisi valid + Base Fee</span>
-                    <strong>
-                      {formatIdr(phaseBParsed.result.commissionOnValidIdr)} +{" "}
-                      {formatIdr(phaseBParsed.result.baseFeeBigInt)}
-                    </strong>
+                    <span>Potongan order retur</span>
+                    <strong>-{formatIdr(phaseBParsed.result.returnDeductionIdr)}</strong>
                   </div>
                   <div className="escrow-line">
-                    <span>Pratinjau idempotency_key</span>
-                    <strong style={{ fontSize: "0.78rem" }}>
-                      {phaseBParsed.result.idempotencyKey}
-                    </strong>
+                    <span>Komisi tidak jadi salah bayar (retur + batal)</span>
+                    <strong>{formatIdr(phaseBParsed.result.preventedLeakageIdr)}</strong>
+                  </div>
+                  <div className="escrow-line">
+                    <span>Tingkat retur (retur / selesai + retur)</span>
+                    <strong>{phaseBParsed.result.returnRatePct}%</strong>
+                  </div>
+                  <div className="escrow-line">
+                    <span>Kunci pembayaran periode ini</span>
+                    <strong style={{ fontSize: "0.78rem" }}>Kampanye Serum Q1 · Kreator demo · 2027-01</strong>
                   </div>
                 </div>
 
                 {phaseBParsed.result.gateReasons.length > 0 ? (
                   <div className="inline-alert is-info">
-                    <strong>Alasan ditahan Gerbang HITL:</strong>
+                    <strong>Perlu ditinjau dulu:</strong>
                     <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
                       {phaseBParsed.result.gateReasons.map((reason) => (
                         <li key={reason}>{reason}</li>
@@ -935,8 +1046,8 @@ export function InteractiveSandbox() {
                   </div>
                 ) : (
                   <div className="inline-alert is-success">
-                    Rasio retur aman dan nilai bersih di bawah ambang batas. Batch siap masuk
-                    antrean auto-queue dengan kunci idempotensi unik.
+                    Tingkat retur aman dan nilai bersih di bawah batas. Komisi siap masuk antrean
+                    bayar otomatis.
                   </div>
                 )}
 
@@ -947,17 +1058,14 @@ export function InteractiveSandbox() {
                     disabled={phaseBLoading}
                     onClick={simulateIdempotencyLock}
                   >
-                    {phaseBLoading
-                      ? "Mengunci batch..."
-                      : "Simulasikan Kunci Idempotensi"}
+                    {phaseBLoading ? "Memeriksa..." : "Simulasikan Bayar Ulang Periode Ini"}
                   </button>
                 </div>
 
                 {phaseBLockedKey && (
                   <div className="inline-alert is-success" role="status">
-                    Kunci <code className="mono">{phaseBLockedKey}</code> aktif pada simulasi.
-                    Pengajuan ulang untuk periode yang sama otomatis ditolak untuk mencegah
-                    transfer ganda.
+                    Komisi periode ini sudah diajukan, jadi pengajuan ulang ditolak untuk
+                    mencegah pembayaran ganda. Kunci tetap sama walaupun jumlah order berubah.
                   </div>
                 )}
               </>

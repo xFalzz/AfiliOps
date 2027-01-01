@@ -26,8 +26,8 @@
   --brand-pine-hover: light-dark(#0d3f2c, #93f2cc);
   --on-brand-pine: light-dark(#ffffff, #061a12);
 
-  --focal-mint-bg: light-dark(#c6f3d3, #86f0a8);
-  --focal-mint-fg: light-dark(#0a3b27, #062619);
+  --focal-mint-bg: light-dark(#c6f3d3, #143326);
+  --focal-mint-fg: light-dark(#0a3b27, #dff7e8);
   --focal-obsidian-bg: light-dark(#111714, #0a0e0c);
   --focal-obsidian-fg: #ffffff;
   --focal-obsidian-muted: #c6d4cc;
@@ -453,7 +453,7 @@ p {
 }
 
 .btn-mint:hover:not(:disabled) {
-  filter: brightness(0.96);
+  background: light-dark(#b4ecc5, #1b4333);
 }
 
 .btn-danger-outline {
@@ -504,14 +504,18 @@ p {
 }
 
 /* Section spacing and rhythm variation (RHYTHM 3) */
+section[id] {
+  scroll-margin-top: 96px;
+}
+
 .section {
   padding-block: 76px;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 96px;
 }
 
 .section-compact {
   padding-block: 56px;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 96px;
 }
 
 .section-head {
@@ -553,7 +557,7 @@ p {
 /* 1. Hero: Asymmetric Editorial Pine Bento */
 .hero {
   padding-block: 52px 64px;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 96px;
 }
 
 .hero-grid {
@@ -676,8 +680,8 @@ p {
 .focal-quote-box {
   padding: 12px 14px;
   border-radius: var(--radius-sm);
-  background: rgba(10, 59, 39, 0.08);
-  border: 1px solid rgba(10, 59, 39, 0.18);
+  background: light-dark(rgba(10, 59, 39, 0.08), rgba(134, 240, 168, 0.1));
+  border: 1px solid light-dark(rgba(10, 59, 39, 0.18), rgba(134, 240, 168, 0.26));
   font-size: 0.88rem;
   line-height: 1.45;
 }
@@ -767,6 +771,69 @@ p {
   color: var(--focal-obsidian-fg);
 }
 
+/* Compact Credibility Strip */
+.credibility-strip {
+  background: var(--bg-rail);
+  border-top: 1px solid var(--border-subtle);
+  border-bottom: 1px solid var(--border-subtle);
+  padding-block: 16px;
+}
+
+.credibility-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.credibility-lead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.credibility-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--focal-mint-bg);
+  color: var(--focal-mint-fg);
+  border: 1px solid var(--safe-border);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.credibility-text {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.credibility-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.credibility-pill {
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+.credibility-pill:hover {
+  border-color: var(--border-control);
+}
+
 /* 2. Comparison Ledger Table */
 .surface-panel {
   background: var(--bg-surface);
@@ -834,6 +901,12 @@ p {
 .ledger-table thead th.col-afiliops {
   background: var(--focal-obsidian-bg);
   color: var(--focal-obsidian-fg);
+}
+
+.table-footnote {
+  margin-top: 12px;
+  font-size: 0.84rem;
+  color: var(--ink-muted);
 }
 
 /* 3. Interactive Dual-Phase Sandbox */
@@ -1369,7 +1442,7 @@ p {
   background: var(--focal-obsidian-bg);
   color: var(--focal-obsidian-fg);
   padding-block: 76px;
-  scroll-margin-top: 84px;
+  scroll-margin-top: 96px;
 }
 
 .obsidian-band h2,
@@ -1567,6 +1640,23 @@ p {
   text-decoration: underline;
 }
 
+/* Privasi Page */
+.privasi-panel {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.privasi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-muted);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .nav-links {
@@ -1686,6 +1776,32 @@ p {
 
   .table-scroll-hint {
     display: block;
+  }
+
+  .ledger-table thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: var(--bg-subtle);
+    min-width: 148px;
+    max-width: 168px;
+    border-right: 1px solid var(--border-subtle);
+    box-shadow: 4px 0 10px -6px rgba(16, 24, 20, 0.28);
+  }
+
+  .ledger-table tbody .col-dim {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--bg-surface);
+    min-width: 148px;
+    max-width: 168px;
+    border-right: 1px solid var(--border-subtle);
+    box-shadow: 4px 0 10px -6px rgba(16, 24, 20, 0.28);
+  }
+
+  .privasi-panel {
+    padding: 20px;
   }
 
   .tablist-pills {
