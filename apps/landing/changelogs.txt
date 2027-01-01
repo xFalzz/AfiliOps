@@ -3,6 +3,32 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-02 05:05 WIB] [UPDATED] Penyeragaman penulisan merek menjadi AfiliOps (bukan afiliops/AFILIOPS) pada navbar, footer wordmark SVG, portal handoff, simulator, kartu Shortcut, dan label cerita
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/components/PremotioHandoffPortal.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+
+[2027-01-02 05:00 WIB] [UPDATED] Desktop/laptop post-footer Premotio scroll-curtain handoff (tersembunyi di balik footer lalu muncul saat gulir mentok bawah & otomatis membuka tab baru ke Dasbor AfiliOps), pindah Simulator interaktif ke halaman /simulator, dan upgrade navbar menjadi glassmorphism berlapis dengan kontras WCAG AA
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/src/components/PremotioHandoffPortal.tsx
+  * [ADDED] apps/landing/src/app/simulator/page.tsx
+  * [UPDATED] apps/landing/src/app/page.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+  * [UPDATED] apps/landing/src/components/StartCtaSection.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/components/PremotioPrimitives.tsx
+
 [2027-01-02 04:42 WIB] [UPDATED] Khusus mobile (<= 768px): menyembunyikan bagian Simulator di bawah footer beserta petunjuk gulir dan tautannya agar halaman berhenti rapi di SiteFooter (desktop tetap penuh)
 - Branch   : FE-WebPage
 - Sumber   : AI Agent

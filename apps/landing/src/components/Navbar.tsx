@@ -6,7 +6,7 @@ import { DASHBOARD_LOGIN_URL, DASHBOARD_REGISTER_URL } from "@/lib/config";
 import { AfiliOpsMark, ElasticButton, KineticLink } from "./PremotioPrimitives";
 
 interface NavbarProps {
-  readonly currentPath?: "/" | "/arsitektur" | "/privasi";
+  readonly currentPath?: "/" | "/arsitektur" | "/privasi" | "/simulator";
 }
 
 interface NavItem {
@@ -149,7 +149,7 @@ export function Navbar({ currentPath = "/" }: NavbarProps) {
         >
           <span className="app-nav__lockup">
             <AfiliOpsMark size={22} />
-            <span>afiliops</span>
+            <span>AfiliOps</span>
           </span>
           <span className="app-nav__mark-only">
             <AfiliOpsMark size={30} />
@@ -172,26 +172,16 @@ export function Navbar({ currentPath = "/" }: NavbarProps) {
           <KineticLink
             label="Masuk"
             href={DASHBOARD_LOGIN_URL}
+            external
             className="app-nav__sign-in"
           />
           <ElasticButton
             label="Buka AfiliOps"
-            href={currentPath === "/" ? "#simulator" : DASHBOARD_REGISTER_URL}
+            href={DASHBOARD_LOGIN_URL}
+            external
             variant="primary"
             size="m"
             dataCta="nav-open-afiliops"
-            onClick={(e) => {
-              if (currentPath === "/") {
-                const el = document.getElementById("simulator");
-                if (el && el.offsetParent !== null) {
-                  e.preventDefault();
-                  el.scrollIntoView({ behavior: "smooth", block: "start" });
-                } else {
-                  e.preventDefault();
-                  window.location.href = DASHBOARD_REGISTER_URL;
-                }
-              }
-            }}
           />
           <button
             ref={triggerRef}
@@ -227,8 +217,8 @@ export function Navbar({ currentPath = "/" }: NavbarProps) {
           </nav>
           <hr className="app-menu__rule" />
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center" }}>
-            <ElasticButton label="Masuk Dashboard" href={DASHBOARD_LOGIN_URL} variant="secondary" size="m" />
-            <ElasticButton label="Daftar Gratis" href={DASHBOARD_REGISTER_URL} variant="primary" size="m" />
+            <ElasticButton label="Masuk Dashboard" href={DASHBOARD_LOGIN_URL} external variant="secondary" size="m" />
+            <ElasticButton label="Daftar Gratis" href={DASHBOARD_REGISTER_URL} external variant="primary" size="m" />
           </div>
         </div>
       ) : null}

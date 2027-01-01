@@ -147,6 +147,7 @@ interface ElasticButtonProps {
   readonly variant?: "primary" | "secondary";
   readonly size?: "s" | "m" | "l";
   readonly plain?: boolean;
+  readonly external?: boolean;
   readonly className?: string;
   readonly dataCta?: string;
 }
@@ -158,6 +159,7 @@ export function ElasticButton({
   variant = "primary",
   size = "m",
   plain = false,
+  external = false,
   className = "",
   dataCta,
 }: ElasticButtonProps) {
@@ -192,9 +194,17 @@ export function ElasticButton({
     );
   }
 
-  if (href.startsWith("http") || href.startsWith("#")) {
+  if (external || href.startsWith("http") || href.startsWith("#")) {
+    const openNewTab = external && href.startsWith("http");
     return (
-      <a href={href} className={cls} onClick={onClick} data-cta={dataCta}>
+      <a
+        href={href}
+        className={cls}
+        onClick={onClick}
+        data-cta={dataCta}
+        target={openNewTab ? "_blank" : undefined}
+        rel={openNewTab ? "noopener noreferrer" : undefined}
+      >
         {inner}
       </a>
     );

@@ -1,16 +1,12 @@
-import dynamic from "next/dynamic";
 import { ConsentPill } from "@/components/ConsentPill";
 import { IntroLoader } from "@/components/IntroLoader";
 import { Navbar } from "@/components/Navbar";
+import { PremotioHandoffPortal } from "@/components/PremotioHandoffPortal";
 import { PremotioStoryCinema } from "@/components/PremotioStoryCinema";
 import { PricingPortalsSection } from "@/components/PricingPortalsSection";
 import { ScrollTickRuler } from "@/components/ScrollTickRuler";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartCtaSection } from "@/components/StartCtaSection";
-
-const HandoffStudioSection = dynamic(() =>
-  import("@/components/HandoffStudioSection").then((m) => m.HandoffStudioSection)
-);
 
 export default function LandingPage() {
   return (
@@ -31,12 +27,12 @@ export default function LandingPage() {
       </main>
 
       {/* 12: Pitch-Black Monumental Wordmark Curtain Footer */}
-      <SiteFooter />
+      <SiteFooter showScrollHint />
 
-      {/* 13: Premotio Handoff Interactive AfiliOps Studio Finale */}
-      <HandoffStudioSection />
+      {/* 13: Exact Premotio Hidden Post-Footer Scroll-to-Open-Tab Handoff (Desktop/Laptop only) */}
+      <PremotioHandoffPortal />
 
-      {/* Floating Bottom-Left Preferences Pill */}
+      {/* Floating Bottom-Right Preferences Pill */}
       <ConsentPill />
     </>
   );

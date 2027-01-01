@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DASHBOARD_LOGIN_URL } from "@/lib/config";
 import { UMKM_RULEBOOKS, WORKFLOW_STEPS } from "@/lib/landing-data";
 import {
   AfiliOpsMark,
@@ -852,18 +851,9 @@ export function PremotioStoryCinema() {
                     <div className="library__action">
                       <ElasticButton
                         label="Jelajahi simulator"
-                        href="#simulator"
+                        href="/simulator"
                         variant="primary"
                         size="m"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          const el = document.getElementById("simulator");
-                          if (el && el.offsetParent !== null) {
-                            el.scrollIntoView({ behavior: "smooth" });
-                          } else {
-                            window.location.href = DASHBOARD_LOGIN_URL;
-                          }
-                        }}
                       />
                     </div>
                   </div>
@@ -1311,7 +1301,7 @@ export function PremotioStoryCinema() {
               <div ref={agentsChatRef} className="agents__chat">
                 <div className="agents__head">
                   <AfiliOpsMark size={18} />
-                  <span className="agents__label">afiliops</span>
+                  <span className="agents__label">AfiliOps</span>
                   <span className="agents__label agents__label--times">&times;</span>
                   <span className="agents__label">Asisten AI</span>
                   <span className="agents__label agents__label--state">Aktif</span>
@@ -1595,7 +1585,7 @@ export function PremotioStoryCinema() {
                 <div className="devices__phone-bar">
                   <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontWeight: 700, fontSize: "0.82rem" }}>
                     <AfiliOpsMark size={15} />
-                    <span>afiliops</span>
+                    <span>AfiliOps</span>
                   </span>
                   <span className="status-chip status-neutral mono" style={{ fontSize: "0.62rem" }}>
                     DATA AMAN

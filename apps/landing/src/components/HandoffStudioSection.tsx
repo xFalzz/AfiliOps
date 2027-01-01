@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DASHBOARD_LOGIN_URL } from "@/lib/config";
 import {
   calculateDeterministicEscrow,
@@ -56,16 +56,10 @@ function ruleFriendlyLabel(ruleCode: string): string {
 }
 
 /**
- * Exact Premotio Handoff Studio Finale (p100_y49834.png):
- * Centered framed white Studio application window with scroll-into-view zoom &
- * floating bottom "Membuka AfiliOps" progress capsule, powered by our REAL
- * interactive Fase A Video Audit + Fase B Deterministic BigInt Escrow simulator!
+ * Interactive AfiliOps Studio Simulator (/simulator):
+ * Real interactive Fase A Video Audit + Fase B Deterministic BigInt Escrow simulator.
  */
 export function HandoffStudioSection() {
-  const sectionRef = useRef<HTMLElement | null>(null);
-  const windowRef = useRef<HTMLDivElement | null>(null);
-  const capsuleFillRef = useRef<HTMLSpanElement | null>(null);
-
   // Studio shared tab
   const [tab, setTab] = useState<StudioMode>("phase-a");
 
@@ -86,57 +80,6 @@ export function HandoffStudioSection() {
     const p = PHASE_B_PRESETS.find((x) => x.id === "proposal") ?? PHASE_B_PRESETS[0];
     return { ...p.values, avgDroppedOrderValueIdr: p.values.avgDroppedOrderValueIdr ?? 0 };
   });
-
-  // Scroll-into-view progress ONLY active while #simulator is near viewport (0 layout reads offscreen!)
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    let listening = false;
-    let raf = 0;
-
-    const measure = () => {
-      raf = 0;
-      if (el.offsetParent === null) return;
-      const rect = el.getBoundingClientRect();
-      const vh = window.innerHeight || 900;
-      const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.85)));
-      if (windowRef.current) {
-        const scaleVal = 0.94 + p * 0.06;
-        windowRef.current.style.transform = `scale(${scaleVal.toFixed(4)})`;
-      }
-      if (capsuleFillRef.current) {
-        capsuleFillRef.current.style.transform = `scaleX(${p.toFixed(3)})`;
-      }
-    };
-
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(measure);
-    };
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        const near = Boolean(entries[0]?.isIntersecting) && el.offsetParent !== null;
-        if (near && !listening) {
-          listening = true;
-          measure();
-          window.addEventListener("scroll", onScroll, { passive: true });
-        } else if (!near && listening) {
-          listening = false;
-          cancelAnimationFrame(raf);
-          raf = 0;
-          window.removeEventListener("scroll", onScroll);
-        }
-      },
-      { rootMargin: "320px 0px" }
-    );
-    io.observe(el);
-
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-      if (listening) window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
 
   // Playback timer for 15-second Fase A filmstrip
   useEffect(() => {
@@ -187,21 +130,16 @@ export function HandoffStudioSection() {
   return (
     <section
       id="simulator"
-      ref={sectionRef}
       className="handoff-section"
       aria-label="Studio Simulator Interaktif AfiliOps"
     >
-      <div
-        ref={windowRef}
-        className="handoff-window"
-        style={{ transform: "scale(0.97)" }}
-      >
+      <div className="handoff-window">
         <div className="pm-studio-window">
-          {/* Top App Bar (1:1 Premotio Studio topbar) */}
+          {/* Top App Bar */}
           <div className="pm-studio-topbar">
             <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
               <AfiliOpsMark size={20} />
-              <strong style={{ fontSize: "0.92rem", letterSpacing: "-0.02em" }}>afiliops</strong>
+              <strong style={{ fontSize: "0.92rem", letterSpacing: "-0.02em" }}>AfiliOps</strong>
               <span className="muted" style={{ fontSize: "0.84rem" }}>
                 / {PHASE_A_SCENARIO.campaignName}
               </span>
@@ -217,6 +155,7 @@ export function HandoffStudioSection() {
             <ElasticButton
               label="Masuk Dasbor"
               href={DASHBOARD_LOGIN_URL}
+              external
               variant="primary"
               size="s"
               dataCta="studio-login"
@@ -707,18 +646,6 @@ export function HandoffStudioSection() {
             </div>
           )}
         </div>
-      </div>
-
-      {/* Exact Premotio Bottom Floating Progress Capsule */}
-      <div className="handoff-capsule" aria-hidden="true">
-        <span className="handoff-capsule__label">Membuka AfiliOps Studio</span>
-        <span className="handoff-capsule__track">
-          <span
-            ref={capsuleFillRef}
-            className="handoff-capsule__fill"
-            style={{ transform: "scaleX(0.5)" }}
-          />
-        </span>
       </div>
     </section>
   );

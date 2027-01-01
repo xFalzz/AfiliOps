@@ -742,17 +742,47 @@ canvas {
   padding-right: var(--space-8);
   border-radius: var(--radius-pill);
   transform: translateY(calc(-100% - var(--nav-top) - 0.5rem));
-  background-color: var(--glass);
-  border: var(--border-hairline) solid var(--hairline);
-  backdrop-filter: blur(calc(var(--blur-glass) / 2));
-  -webkit-backdrop-filter: blur(calc(var(--blur-glass) / 2));
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(246, 248, 252, 0.58) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
   display: flex;
   justify-content: space-between;
   align-items: center;
   transition: transform 0.45s var(--ease-premotio);
   position: relative;
   overflow: clip;
-  box-shadow: 0 2px 14px rgba(29, 29, 31, 0.04);
+  box-shadow:
+    0 0 0 1px rgba(29, 29, 31, 0.08),
+    0 10px 30px -6px rgba(15, 23, 42, 0.1),
+    0 2px 6px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1px 0 rgba(29, 29, 31, 0.05);
+  contain: layout style;
+}
+
+.app-nav__bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 8% auto 8%;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  pointer-events: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-nav__bar {
+    background: rgba(255, 255, 255, 0.94);
+  }
 }
 
 @media (max-width: 640px) and (max-aspect-ratio: 1 / 1) {
@@ -859,8 +889,9 @@ canvas {
     min-height: 44px;
     padding: 0 0.85rem;
     border-radius: var(--radius-pill);
-    background-color: var(--glass);
-    border: var(--border-hairline) solid var(--hairline);
+    background: rgba(255, 255, 255, 0.56);
+    border: 1px solid rgba(29, 29, 31, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
     color: var(--fg);
     font-size: 0.82rem;
     font-weight: 600;
@@ -924,11 +955,18 @@ canvas {
   max-height: calc(100svh - var(--nav-top) * 2 - var(--size-nav) - var(--space-8));
   padding: var(--space-28);
   border-radius: var(--radius-xl);
-  background-color: rgba(255, 255, 255, 0.98);
-  border: var(--border-hairline) solid var(--hairline);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--shadow-caption);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(246, 248, 252, 0.82) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow:
+    0 0 0 1px rgba(29, 29, 31, 0.08),
+    0 20px 48px -12px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94);
   overflow-y: auto;
 }
 
@@ -1015,6 +1053,8 @@ canvas {
 .home {
   overflow-x: clip;
   position: relative;
+  z-index: 2;
+  background: var(--bg);
 }
 
 .story {
@@ -3775,19 +3815,468 @@ canvas {
 }
 
 /* ============================================================================
-   20. HANDOFF INTERACTIVE STUDIO FINALE (Exact Premotio .handoff)
+   20. PREMOTIO POST-FOOTER HIDDEN SCROLL HANDOFF & DEDICATED SIMULATOR
    ============================================================================ */
+.handoff {
+  position: relative;
+  z-index: 0;
+  height: 92svh;
+  background: transparent;
+  pointer-events: none;
+}
+
+.handoff-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.handoff-layer__screen {
+  --scale: 0.59;
+  --corner: 33.9px;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  border-radius: var(--corner);
+  background: #0c0d10;
+  box-shadow:
+    0 calc(0.25rem / var(--scale)) calc(1.5rem / var(--scale)) rgba(0, 0, 0, 0.22),
+    0 0 0 calc(1px / var(--scale)) rgba(255, 255, 255, 0.08);
+  transform-origin: 0 0;
+  will-change: transform;
+  pointer-events: auto;
+  cursor: pointer;
+  overflow: hidden;
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.handoff-layer__screen:focus-visible {
+  outline: 3px solid #2373F4;
+  outline-offset: 4px;
+}
+
+.handoff-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #0c0d10;
+  color: #f5f5f7;
+  pointer-events: none;
+  user-select: none;
+}
+
+.handoff-preview__topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 0.9rem 1.4rem;
+  background: #13151b;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.handoff-preview__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.98rem;
+  letter-spacing: -0.02em;
+}
+
+.handoff-preview__crumb {
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 0.88rem;
+}
+
+.handoff-preview__tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.handoff-preview__tabs span {
+  padding: 0.38rem 0.9rem;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.handoff-preview__tabs span.is-active {
+  background: #2373F4;
+  color: #ffffff;
+}
+
+.handoff-preview__open-chip {
+  padding: 0.48rem 1rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111216;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.handoff-preview__body {
+  flex: 1 1 0%;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 18.5rem 1fr 19rem;
+}
+
+.handoff-preview__left {
+  padding: 1.15rem;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: #101217;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow: hidden;
+}
+
+.handoff-preview__section-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.handoff-preview__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.handoff-preview__tile {
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: #181b22;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+}
+
+.handoff-preview__tile img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  display: block;
+}
+
+.handoff-preview__tile-meta {
+  padding: 0.45rem 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.handoff-preview__tile-meta strong {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.handoff-preview__tile-meta span {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.handoff-preview__center {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  background: #0a0b0e;
+}
+
+.handoff-preview__stage {
+  flex: 1 1 0%;
+  min-height: 0;
+  border-radius: 0.9rem;
+  background: #12141a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.handoff-preview__stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.handoff-preview__badge {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(35, 115, 244, 0.2);
+  border: 1px solid rgba(35, 115, 244, 0.55);
+  color: #a9c8fa;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.handoff-preview__shot {
+  flex: 1 1 0%;
+  min-height: 0;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #08090c;
+}
+
+.handoff-preview__shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  display: block;
+}
+
+.handoff-preview__timeline {
+  border-radius: 0.85rem;
+  background: #12141a;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.handoff-preview__transport {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.handoff-preview__play {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111216;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+}
+
+.handoff-preview__chip-blue {
+  margin-left: auto;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: #2373F4;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.handoff-preview__chip-muted {
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.72rem;
+}
+
+.handoff-preview__strip {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.35rem;
+}
+
+.handoff-preview__frame {
+  border-radius: 0.38rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  aspect-ratio: 16 / 10;
+}
+
+.handoff-preview__frame.is-marked {
+  border: 2px solid #2373F4;
+}
+
+.handoff-preview__frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.handoff-preview__right {
+  padding: 1.25rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  background: #101217;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.handoff-preview__prop-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.handoff-preview__prop-title {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.07em;
+  color: rgba(255, 255, 255, 0.48);
+}
+
+.handoff-preview__prop-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+}
+
+.handoff-preview__prop-row span {
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.handoff-preview__prop-row strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.handoff-preview__prop-row strong.is-blue {
+  color: #8db8fb;
+}
+
+.handoff-preview__cta-preview {
+  margin-top: auto;
+  padding: 0.8rem 1rem;
+  border-radius: 999px;
+  background: #2373F4;
+  color: #ffffff;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.handoff-layer__capsule {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translate3d(-50%, 22px, 0);
+  opacity: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12) var(--space-20);
+  border-radius: var(--radius-pill);
+  background: var(--on-fg);
+  box-shadow: var(--shadow-caption);
+  border: 1px solid var(--hairline);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.handoff-layer__capsule.is-actionable {
+  pointer-events: auto;
+}
+
+.handoff-layer__label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: var(--font-size-paragraph);
+  line-height: var(--leading-label);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.handoff-layer__track {
+  border-radius: var(--radius-pill);
+  background: var(--border);
+  width: 3.75rem;
+  height: 0.2rem;
+  overflow: hidden;
+}
+
+.handoff-layer__fill {
+  background: #2373F4;
+  height: 100%;
+  display: block;
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  transition: transform 0.14s linear;
+}
+
+.handoff-layer__cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.42rem 0.9rem;
+  border-radius: var(--radius-pill);
+  background: #2373F4;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.18s ease, transform 0.15s ease;
+}
+
+.handoff-layer__cta:hover {
+  background: #1a5fd0;
+}
+
+.handoff-layer__cta:active {
+  transform: scale(0.97);
+}
+
+@media (max-width: 1180px) and (min-width: 769px) {
+  .handoff-layer__capsule {
+    bottom: 4.85rem;
+  }
+
+  .handoff-preview__body {
+    grid-template-columns: 14rem 1fr 15rem;
+  }
+}
+
+/* Dedicated /simulator page wrapper */
+.simulator-page {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  min-height: 100svh;
+  padding-top: 5.5rem;
+}
+
 .handoff-section {
   background: var(--bg);
-  padding: 4.5rem var(--layout-margin) 6.5rem;
-  scroll-margin-top: 4.5rem;
+  padding: 2.5rem var(--layout-margin) 6rem;
+  scroll-margin-top: 5rem;
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2.25rem;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 920px;
 }
 
 .handoff-window {
@@ -3797,41 +4286,6 @@ canvas {
   border: 1px solid var(--hairline);
   box-shadow: 0 24px 60px rgba(29, 29, 31, 0.14);
   overflow: hidden;
-  transition: transform 0.55s var(--ease-premotio);
-}
-
-.handoff-capsule {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-12);
-  padding: var(--space-12) var(--space-20);
-  border-radius: var(--radius-pill);
-  background: var(--on-fg);
-  box-shadow: var(--shadow-caption);
-  border: 1px solid var(--hairline);
-}
-
-.handoff-capsule__label {
-  font-weight: 500;
-  font-size: var(--font-size-paragraph);
-  color: var(--fg);
-  white-space: nowrap;
-}
-
-.handoff-capsule__track {
-  border-radius: var(--radius-pill);
-  background: var(--border);
-  width: 4rem;
-  height: 0.22rem;
-  overflow: hidden;
-}
-
-.handoff-capsule__fill {
-  background: var(--fg);
-  height: 100%;
-  display: block;
-  transform-origin: left;
-  transition: transform 0.15s linear;
 }
 
 /* ============================================================================
@@ -3843,6 +4297,12 @@ canvas {
   bottom: 1rem;
   right: 2.25rem;
   max-width: calc(100vw - 2 * var(--layout-margin));
+  transition: opacity 0.25s ease;
+}
+
+body.handoff-active .app-consent {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .app-consent__bar {
@@ -4562,12 +5022,11 @@ canvas {
   }
 }
 
-/* Hide Below-Footer Simulator on Mobile (<= 768px) */
+/* Hide Below-Footer Premotio Handoff Portal on Mobile (<= 768px) */
 @media (max-width: 768px) {
-  .handoff-section,
-  .app-footer__hint,
-  .footer-simulator-link,
-  .start-simulator-btn {
+  .handoff,
+  .handoff-layer,
+  .app-footer__hint {
     display: none !important;
   }
 }

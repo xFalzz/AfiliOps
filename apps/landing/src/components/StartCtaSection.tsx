@@ -37,21 +37,17 @@ export function StartCtaSection() {
           <ElasticButton
             label="Mulai sekarang"
             href={DASHBOARD_REGISTER_URL}
+            external
             variant="primary"
             size="l"
             dataCta="start-register"
           />
           <ElasticButton
             label="Buka simulator"
-            href="#simulator"
+            href="/simulator"
             variant="secondary"
             size="l"
-            className="start-simulator-btn"
             dataCta="start-simulator"
-            onClick={(e) => {
-              e.preventDefault();
-              document.getElementById("simulator")?.scrollIntoView({ behavior: "smooth" });
-            }}
           />
         </div>
       </div>

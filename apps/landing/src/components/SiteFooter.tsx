@@ -5,7 +5,11 @@ import { CONTACT_HREF, CONTACT_LABEL } from "@/lib/site-metadata";
 import { scrollToStoryTarget } from "./Navbar";
 import { KineticLink, LogoCarouselCanvas } from "./PremotioPrimitives";
 
-export function SiteFooter() {
+interface SiteFooterProps {
+  readonly showScrollHint?: boolean;
+}
+
+export function SiteFooter({ showScrollHint = false }: SiteFooterProps) {
   const handleStoryNav = (href: string, progress?: number) => (e: React.MouseEvent<HTMLElement>) => {
     if (window.location.pathname === "/") {
       const handled = scrollToStoryTarget(href, progress);
@@ -63,22 +67,23 @@ export function SiteFooter() {
 
           <div className="app-footer__column">
             <span className="app-footer__title">Akses</span>
-            <KineticLink label="Masuk Dasbor" href={DASHBOARD_LOGIN_URL} className="app-footer__link" />
+            <KineticLink label="Masuk Dasbor" href={DASHBOARD_LOGIN_URL} external className="app-footer__link" />
             <KineticLink
               label="Daftar Brand"
               href={buildDashboardRegisterUrl("business")}
+              external
               className="app-footer__link"
             />
             <KineticLink
               label="Daftar Kreator"
               href={buildDashboardRegisterUrl("creator")}
+              external
               className="app-footer__link"
             />
             <KineticLink
               label="Coba Simulator"
-              href="/#simulator"
-              className="app-footer__link footer-simulator-link"
-              onClick={handleStoryNav("/#simulator")}
+              href="/simulator"
+              className="app-footer__link"
             />
           </div>
 
@@ -106,30 +111,32 @@ export function SiteFooter() {
           {/* Crisp Monumental Full-Width Vector Wordmark (exact 72.55% Premotio ratio, zero descender clip) */}
           <svg
             className="app-footer__wordmark"
-            viewBox="0 0 480 184"
+            viewBox="0 0 540 198"
             fill="none"
             preserveAspectRatio="xMidYMid meet"
             aria-label="AfiliOps"
           >
             <text
               x="2"
-              y="138"
-              textLength="476"
-              lengthAdjust="spacing"
+              y="154"
+              textLength="536"
+              lengthAdjust="spacingAndGlyphs"
               fill="#ffffff"
               fontFamily="var(--font-sans)"
               fontWeight="600"
-              fontSize="162"
-              letterSpacing="-5"
+              fontSize="158"
+              letterSpacing="-4"
             >
-              afiliops
+              AfiliOps
             </text>
           </svg>
         </div>
 
         <div className="app-footer__bottom">
           <span className="app-footer__small">&copy; 2026 AfiliOps</span>
-          <span className="app-footer__hint">Terus gulir untuk coba simulator &darr;</span>
+          {showScrollHint ? (
+            <span className="app-footer__hint">Terus gulir untuk membuka AfiliOps &darr;</span>
+          ) : null}
           <span className="app-footer__credit">Untuk Brand &amp; Kreator UMKM Indonesia</span>
         </div>
       </div>

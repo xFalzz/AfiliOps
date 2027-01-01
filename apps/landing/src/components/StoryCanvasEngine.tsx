@@ -24,7 +24,7 @@ const HERO_CARDS = [
 
 const SHORTCUT_SLABS = [
   {
-    code: "AFILIOPS · 01",
+    code: "AfiliOps · 01",
     badge: "BPOM",
     metric: "00:04",
     label: "Cek Klaim BPOM",
@@ -32,7 +32,7 @@ const SHORTCUT_SLABS = [
     status: "Otomatis",
   },
   {
-    code: "AFILIOPS · 02",
+    code: "AfiliOps · 02",
     badge: "MULTI-BRAND",
     metric: "100%",
     label: "Data Brand Terpisah",
@@ -40,7 +40,7 @@ const SHORTCUT_SLABS = [
     status: "Terisolasi",
   },
   {
-    code: "AFILIOPS · 03",
+    code: "AfiliOps · 03",
     badge: "KOMISI",
     metric: "Rp 2,45 Jt",
     label: "Selisih Dicegah",
@@ -48,7 +48,7 @@ const SHORTCUT_SLABS = [
     status: "Hitung Pasti",
   },
   {
-    code: "AFILIOPS · 04",
+    code: "AfiliOps · 04",
     badge: "IZIN OWNER",
     metric: "Izin Owner",
     label: "Keputusan di Anda",
@@ -56,7 +56,7 @@ const SHORTCUT_SLABS = [
     status: "Kendali Penuh",
   },
   {
-    code: "AFILIOPS · 05",
+    code: "AfiliOps · 05",
     badge: "UMKM",
     metric: "3 Bidang",
     label: "Aturan Siap Pakai",
@@ -64,7 +64,7 @@ const SHORTCUT_SLABS = [
     status: "Langsung Pakai",
   },
   {
-    code: "AFILIOPS · 06",
+    code: "AfiliOps · 06",
     badge: "PANDUAN EDIT",
     metric: "Edit Cepat",
     label: "Tanpa Rekam Ulang",
@@ -72,7 +72,7 @@ const SHORTCUT_SLABS = [
     status: "Siap Kirim",
   },
   {
-    code: "AFILIOPS · 07",
+    code: "AfiliOps · 07",
     badge: "SLIP BERSIH",
     metric: "0% Selisih",
     label: "Tanpa Salah Bayar",
@@ -337,7 +337,7 @@ function bakeShortcutSlabSprite(
 
   c.fillStyle = "rgba(255, 255, 255, 0.52)";
   c.font = `600 13px ${mono}`;
-  c.fillText("STANDAR AFILIOPS", pad, 502);
+  c.fillText("Standar AfiliOps", pad, 502);
 
   c.fillStyle = "#FFFFFF";
   c.font = `600 22px ${sans}`;
