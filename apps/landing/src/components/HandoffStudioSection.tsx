@@ -63,7 +63,8 @@ function ruleFriendlyLabel(ruleCode: string): string {
  */
 export function HandoffStudioSection() {
   const sectionRef = useRef<HTMLElement | null>(null);
-  const [revealProgress, setRevealProgress] = useState(0.5);
+  const windowRef = useRef<HTMLDivElement | null>(null);
+  const capsuleFillRef = useRef<HTMLSpanElement | null>(null);
 
   // Studio shared tab
   const [tab, setTab] = useState<StudioMode>("phase-a");
@@ -98,7 +99,13 @@ export function HandoffStudioSection() {
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight || 900;
       const p = Math.max(0, Math.min(1, (vh - rect.top) / (vh * 0.85)));
-      setRevealProgress((prev) => (Math.abs(prev - p) > 0.008 ? p : prev));
+      if (windowRef.current) {
+        const scaleVal = 0.94 + p * 0.06;
+        windowRef.current.style.transform = `scale(${scaleVal.toFixed(4)})`;
+      }
+      if (capsuleFillRef.current) {
+        capsuleFillRef.current.style.transform = `scaleX(${p.toFixed(3)})`;
+      }
     };
 
     const onScroll = () => {
@@ -176,8 +183,6 @@ export function HandoffStudioSection() {
     setEscrowInput((prev) => ({ ...prev, [key]: num }));
   };
 
-  const scaleVal = 0.94 + revealProgress * 0.06;
-
   return (
     <section
       id="simulator"
@@ -186,8 +191,9 @@ export function HandoffStudioSection() {
       aria-label="Studio Simulator Interaktif AfiliOps"
     >
       <div
+        ref={windowRef}
         className="handoff-window"
-        style={{ transform: `scale(${scaleVal.toFixed(4)})` }}
+        style={{ transform: "scale(0.97)" }}
       >
         <div className="pm-studio-window">
           {/* Top App Bar (1:1 Premotio Studio topbar) */}
@@ -707,8 +713,9 @@ export function HandoffStudioSection() {
         <span className="handoff-capsule__label">Membuka AfiliOps Studio</span>
         <span className="handoff-capsule__track">
           <span
+            ref={capsuleFillRef}
             className="handoff-capsule__fill"
-            style={{ transform: `scaleX(${revealProgress.toFixed(3)})` }}
+            style={{ transform: "scaleX(0.5)" }}
           />
         </span>
       </div>

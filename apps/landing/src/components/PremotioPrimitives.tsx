@@ -381,6 +381,15 @@ export function LocalTickRuler({
   readonly className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const progressRef = useRef(progress);
+  const tickCountRef = useRef(tickCount);
+  const drawRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    progressRef.current = progress;
+    tickCountRef.current = tickCount;
+    drawRef.current?.();
+  }, [progress, tickCount]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -388,22 +397,33 @@ export function LocalTickRuler({
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const draw = () => {
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    const syncAndDraw = () => {
+      const cssW = Math.max(1, canvas.clientWidth || 18);
+      const cssH = Math.max(1, canvas.clientHeight || 220);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.max(1, Math.round(cssW * dpr));
+      const h = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
       }
+      draw();
+    };
+
+    const draw = () => {
+      const w = canvas.width;
+      const h = canvas.height;
+      if (w <= 1 || h <= 1) return;
       ctx.clearRect(0, 0, w, h);
 
-      const clamped = Math.max(0, Math.min(1, progress));
-      const focusIdx = clamped * (tickCount - 1);
+      const count = tickCountRef.current;
+      const clamped = Math.max(0, Math.min(1, progressRef.current));
+      const focusIdx = clamped * (count - 1);
 
-      for (let i = 0; i < tickCount; i++) {
-        const y = ((i + 0.5) / tickCount) * h;
+      for (let i = 0; i < count; i++) {
+        const y = ((i + 0.5) / count) * h;
         const dist = Math.abs(i - focusIdx);
         const bulge = Math.exp(-(dist * dist) / 14);
         const tickW = (4 + bulge * 13) * dpr;
@@ -413,10 +433,15 @@ export function LocalTickRuler({
       }
     };
 
-    draw();
-    window.addEventListener("resize", draw);
-    return () => window.removeEventListener("resize", draw);
-  }, [progress, tickCount]);
+    drawRef.current = draw;
+    syncAndDraw();
+    const ro = new ResizeObserver(syncAndDraw);
+    ro.observe(canvas);
+    return () => {
+      drawRef.current = null;
+      ro.disconnect();
+    };
+  }, []);
 
   return (
     <div className={`app-ruler ${className}`} aria-hidden="true">

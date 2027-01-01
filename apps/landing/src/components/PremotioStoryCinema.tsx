@@ -284,10 +284,37 @@ export function PremotioStoryCinema() {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const chatBodyRef = useRef<HTMLDivElement | null>(null);
 
-  const [progress, setProgress] = useState(0);
-  const [heroEntered, setHeroEntered] = useState(false);
+  // Direct DOM refs for 60fps scroll choreography with ZERO React re-renders per frame
+  const heroSecRef = useRef<HTMLElement | null>(null);
+  const librarySecRef = useRef<HTMLElement | null>(null);
+  const libraryWallRef = useRef<HTMLDivElement | null>(null);
+  const libraryMosaicRef = useRef<HTMLDivElement | null>(null);
+  const libLine0Ref = useRef<HTMLSpanElement | null>(null);
+  const libLine1Ref = useRef<HTMLSpanElement | null>(null);
+  const libLine2Ref = useRef<HTMLSpanElement | null>(null);
+  const catSecRef = useRef<HTMLElement | null>(null);
+  const catCardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const shortcutSecRef = useRef<HTMLElement | null>(null);
+  const shortcutRideRef = useRef<HTMLDivElement | null>(null);
+  const customSecRef = useRef<HTMLElement | null>(null);
+  const distSecRef = useRef<HTMLElement | null>(null);
+  const agentsSecRef = useRef<HTMLElement | null>(null);
+  const agentsWordsRef = useRef<HTMLDivElement | null>(null);
+  const agentsChatRef = useRef<HTMLDivElement | null>(null);
+  const agentsRightRef = useRef<HTMLDivElement | null>(null);
+  const devicesSecRef = useRef<HTMLElement | null>(null);
+  const devicesPhoneRef = useRef<HTMLDivElement | null>(null);
+  const exportSecRef = useRef<HTMLElement | null>(null);
 
+  // Discrete milestone states ONLY (fire ~18 times across entire 24,000px scroll vs ~700 before!)
+  const [heroEntered, setHeroEntered] = useState(false);
+  const [scrollCatIdx, setScrollCatIdx] = useState(0);
   const [manualCategoryIdx, setManualCategoryIdx] = useState<number | null>(null);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [customShowMore, setCustomShowMore] = useState(false);
+  const [agentsChatVisible, setAgentsChatVisible] = useState(false);
+  const [activeAgentTurn, setActiveAgentTurn] = useState(0);
+
   const [activeSwatchIdx, setActiveSwatchIdx] = useState(0);
   const [activeLayerIdx, setActiveLayerIdx] = useState(0);
   const [isStageVideoPlaying, setIsStageVideoPlaying] = useState(false);
@@ -306,6 +333,10 @@ export function PremotioStoryCinema() {
     risky: boolean;
   } | null>(null);
 
+  const activeCatIdx = manualCategoryIdx !== null ? manualCategoryIdx : scrollCatIdx;
+  const activeCatIdxRef = useRef(activeCatIdx);
+  const lastCatLocalRef = useRef(0);
+
   const canvasStateRef = useRef<CanvasSceneState>({
     progress: 0,
     distortionMode: "flare",
@@ -318,6 +349,10 @@ export function PremotioStoryCinema() {
     const id = window.setTimeout(() => setHeroEntered(true), 80);
     return () => window.clearTimeout(id);
   }, []);
+
+  useEffect(() => {
+    activeCatIdxRef.current = activeCatIdx;
+  }, [activeCatIdx]);
 
   useEffect(() => {
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -335,11 +370,37 @@ export function PremotioStoryCinema() {
     const ro = storyEl ? new ResizeObserver(syncStoryMetrics) : null;
     if (ro && storyEl) ro.observe(storyEl);
 
+    // Pre-collect Library stretched character spans once (zero DOM queries during scroll)
+    const libLines = [
+      { el: libLine0Ref.current, offset: 0 },
+      { el: libLine1Ref.current, offset: 0.02 },
+      { el: libLine2Ref.current, offset: 0.04 },
+    ];
+    const libSpans = libLines.map((line) => ({
+      offset: line.offset,
+      chars: line.el ? Array.from(line.el.querySelectorAll<HTMLSpanElement>(".reveal-char")) : [],
+    }));
+
+    const applySceneVisibility = (el: HTMLElement | null, op: number) => {
+      if (!el) return false;
+      const on = op > 0.01;
+      el.classList.toggle("is-on", on);
+      el.style.opacity = on ? op.toFixed(3) : "0";
+      return on;
+    };
+
     let current = 0;
     let target = 0;
     let raf = 0;
     let lastSurface = "light";
+    let lastBg = "#f5f5f7";
     let wasCanvasActive = true;
+    let lastScrollCat = 0;
+    let lastStep = 0;
+    let lastShowMore = false;
+    let lastChatVis = false;
+    let lastAgentTurn = 0;
+    let libCharsSettled = false;
 
     const readTarget = () => clamp01((window.scrollY - storyTop) / scrollable);
 
@@ -363,7 +424,145 @@ export function PremotioStoryCinema() {
       }
       wasCanvasActive = canvasNowActive;
 
-      setProgress((prev) => (Math.abs(prev - current) > 0.0012 ? current : prev));
+      // Scene 1: Hero
+      const heroOp = current < 0.085 ? 1 : clamp01((0.115 - current) / 0.03);
+      if (applySceneVisibility(heroSecRef.current, heroOp) && heroSecRef.current) {
+        heroSecRef.current.style.transform = `translate3d(0, ${(-current * 180).toFixed(1)}px, 0)`;
+      }
+
+      // Scene 2: Library
+      const libraryOp = sceneOpacity(current, 0.095, 0.125, 0.205, 0.23);
+      if (applySceneVisibility(librarySecRef.current, libraryOp)) {
+        const libraryLocal = clamp01((current - 0.1) / 0.125);
+        if (libraryWallRef.current) {
+          libraryWallRef.current.style.opacity = clamp01(
+            1 - Math.max(0, libraryLocal - 0.65) * 1.6
+          ).toFixed(3);
+        }
+        if (libraryMosaicRef.current) {
+          libraryMosaicRef.current.style.setProperty(
+            "--wall-shift",
+            `${(-libraryLocal * 220).toFixed(1)}px`
+          );
+        }
+        if (libraryLocal < 0.24 || !libCharsSettled) {
+          libCharsSettled = libraryLocal >= 0.24;
+          for (let l = 0; l < libSpans.length; l++) {
+            const { offset, chars } = libSpans[l];
+            const revealFactor = clamp01((libraryLocal - offset) * 8.5);
+            const len = chars.length;
+            for (let idx = 0; idx < len; idx++) {
+              const charT = clamp01((revealFactor * (len + 6) - idx) / 6);
+              const sy = 1 + (1 - charT) * 0.35;
+              const ty = (1 - charT) * 35;
+              const sp = chars[idx];
+              sp.style.opacity = (0.15 + charT * 0.85).toFixed(3);
+              sp.style.transform = `translate3d(0, ${ty.toFixed(1)}%, 0) scale(1, ${sy.toFixed(3)})`;
+            }
+          }
+        }
+      }
+
+      // Scene 3: Categories
+      const catOp = sceneOpacity(current, 0.215, 0.24, 0.385, 0.41);
+      if (applySceneVisibility(catSecRef.current, catOp)) {
+        const catLocal = clamp01((current - 0.225) / 0.175);
+        lastCatLocalRef.current = catLocal;
+        const nextCat = Math.min(
+          MODULE_CATEGORIES.length - 1,
+          Math.floor(catLocal * MODULE_CATEGORIES.length)
+        );
+        if (nextCat !== lastScrollCat) {
+          lastScrollCat = nextCat;
+          setScrollCatIdx(nextCat);
+        }
+        for (let i = 0; i < CONSTELLATION_CARDS.length; i++) {
+          const node = catCardRefs.current[i];
+          if (!node) continue;
+          const drift = (catLocal - 0.5) * (i % 2 === 0 ? -24 : 24);
+          node.style.setProperty("--cat-drift", `${drift.toFixed(1)}px`);
+        }
+      }
+
+      // Scene 4: Shortcut
+      const shortcutOp = sceneOpacity(current, 0.395, 0.415, 0.46, 0.48);
+      if (applySceneVisibility(shortcutSecRef.current, shortcutOp) && shortcutRideRef.current) {
+        const shortcutLocal = clamp01((current - 0.395) / 0.085);
+        shortcutRideRef.current.style.transform = `translate3d(${((0.52 - shortcutLocal) * 115).toFixed(2)}vw, 0, 0)`;
+      }
+
+      // Scene 5: Customization
+      const customOp = sceneOpacity(current, 0.465, 0.49, 0.605, 0.63);
+      if (applySceneVisibility(customSecRef.current, customOp)) {
+        const customLocal = clamp01((current - 0.475) / 0.145);
+        const nextStep = Math.min(3, Math.floor(customLocal * 4.5));
+        if (nextStep !== lastStep) {
+          lastStep = nextStep;
+          setActiveStepIdx(nextStep);
+        }
+        const nextMore = customLocal > 0.82;
+        if (nextMore !== lastShowMore) {
+          lastShowMore = nextMore;
+          setCustomShowMore(nextMore);
+        }
+      }
+
+      // Scene 6: Distortion + dynamic gray stage backdrop
+      const distOp = sceneOpacity(current, 0.615, 0.635, 0.695, 0.71);
+      applySceneVisibility(distSecRef.current, distOp);
+      const nextBg =
+        distOp > 0.05
+          ? `rgb(${Math.round(245 - distOp * 155)}, ${Math.round(245 - distOp * 155)}, ${Math.round(247 - distOp * 152)})`
+          : "#f5f5f7";
+      if (stageRef.current && nextBg !== lastBg) {
+        lastBg = nextBg;
+        stageRef.current.style.backgroundColor = nextBg;
+      }
+
+      // Scene 7: Agents
+      const agentsOp = sceneOpacity(current, 0.705, 0.73, 0.84, 0.86);
+      if (applySceneVisibility(agentsSecRef.current, agentsOp)) {
+        const agentsLocal = clamp01((current - 0.71) / 0.145);
+        const agentsOpen = clamp01((agentsLocal - 0.18) / 0.22);
+        const openStr = agentsOpen.toFixed(3);
+        if (agentsWordsRef.current) {
+          agentsWordsRef.current.style.opacity = clamp01(1 - agentsOpen * 2.4).toFixed(3);
+          agentsWordsRef.current.style.transform = `translate3d(0, ${(-agentsOpen * 9).toFixed(2)}rem, 0)`;
+          agentsWordsRef.current.style.pointerEvents = agentsOpen > 0.4 ? "none" : "auto";
+        }
+        if (agentsChatRef.current) {
+          agentsChatRef.current.style.top = `calc(var(--chat-top) + (var(--chat-top-late) - var(--chat-top)) * ${openStr})`;
+          agentsChatRef.current.style.height = `calc(var(--chat-height) + (var(--chat-height-late) - var(--chat-height)) * ${openStr})`;
+        }
+        if (agentsRightRef.current) {
+          agentsRightRef.current.style.opacity = openStr;
+          agentsRightRef.current.style.transform = `translate3d(0, ${((1 - agentsOpen) * 2.5).toFixed(2)}rem, 0)`;
+        }
+        const nextChatVis = agentsOpen > 0.25;
+        if (nextChatVis !== lastChatVis) {
+          lastChatVis = nextChatVis;
+          setAgentsChatVisible(nextChatVis);
+        }
+        const nextTurn = Math.min(
+          AGENT_TURNS.length - 1,
+          Math.floor(clamp01((agentsLocal - 0.25) / 0.7) * AGENT_TURNS.length)
+        );
+        if (nextTurn !== lastAgentTurn) {
+          lastAgentTurn = nextTurn;
+          setActiveAgentTurn(nextTurn);
+        }
+      }
+
+      // Scene 8: Devices
+      const devicesOp = sceneOpacity(current, 0.845, 0.865, 0.91, 0.93);
+      if (applySceneVisibility(devicesSecRef.current, devicesOp) && devicesPhoneRef.current) {
+        const devicesLocal = clamp01((current - 0.845) / 0.085);
+        devicesPhoneRef.current.style.transform = `translate(-50%, -50%) perspective(1100px) rotateY(${((devicesLocal - 0.5) * 14).toFixed(2)}deg) rotateX(${((0.5 - devicesLocal) * 6).toFixed(2)}deg)`;
+      }
+
+      // Scene 9: Export
+      const exportOp = sceneOpacity(current, 0.915, 0.938, 0.992, 1.05);
+      applySceneVisibility(exportSecRef.current, exportOp);
 
       const isGray = current >= 0.615 && current <= 0.715;
       const nextSurface = isGray ? "gray" : "light";
@@ -400,45 +599,6 @@ export function PremotioStoryCinema() {
     };
   }, []);
 
-  const heroOp = progress < 0.085 ? 1 : clamp01((0.115 - progress) / 0.03);
-  const libraryOp = sceneOpacity(progress, 0.095, 0.125, 0.205, 0.23);
-  const libraryLocal = clamp01((progress - 0.1) / 0.125);
-
-  const catOp = sceneOpacity(progress, 0.215, 0.24, 0.385, 0.41);
-  const catLocal = clamp01((progress - 0.225) / 0.175);
-  const scrollCatIdx = Math.min(
-    MODULE_CATEGORIES.length - 1,
-    Math.floor(catLocal * MODULE_CATEGORIES.length)
-  );
-  const activeCatIdx = catOp > 0 && manualCategoryIdx !== null ? manualCategoryIdx : scrollCatIdx;
-
-  const shortcutOp = sceneOpacity(progress, 0.395, 0.415, 0.46, 0.48);
-  const shortcutLocal = clamp01((progress - 0.395) / 0.085);
-
-  const customOp = sceneOpacity(progress, 0.465, 0.49, 0.605, 0.63);
-  const customLocal = clamp01((progress - 0.475) / 0.145);
-  const activeStepIdx = Math.min(3, Math.floor(customLocal * 4.5));
-  const customShowMore = customLocal > 0.82;
-
-  const distOp = sceneOpacity(progress, 0.615, 0.635, 0.695, 0.71);
-  const distBg =
-    distOp > 0.05
-      ? `rgb(${Math.round(245 - distOp * 155)}, ${Math.round(245 - distOp * 155)}, ${Math.round(247 - distOp * 152)})`
-      : "#f5f5f7";
-
-  const agentsOp = sceneOpacity(progress, 0.705, 0.73, 0.84, 0.86);
-  const agentsLocal = clamp01((progress - 0.71) / 0.145);
-  const agentsOpen = clamp01((agentsLocal - 0.18) / 0.22);
-  const activeAgentTurn = Math.min(
-    AGENT_TURNS.length - 1,
-    Math.floor(clamp01((agentsLocal - 0.25) / 0.7) * AGENT_TURNS.length)
-  );
-
-  const devicesOp = sceneOpacity(progress, 0.845, 0.865, 0.91, 0.93);
-  const devicesLocal = clamp01((progress - 0.845) / 0.085);
-
-  const exportOp = sceneOpacity(progress, 0.915, 0.938, 0.992, 1.05);
-
   useEffect(() => {
     canvasStateRef.current.distortionMode = distortionMode;
     canvasStateRef.current.distortionAmount = distortionAmount;
@@ -450,7 +610,7 @@ export function PremotioStoryCinema() {
     if (chatBodyRef.current) {
       chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
     }
-  }, [activeAgentTurn, customReply, agentsOpen]);
+  }, [activeAgentTurn, customReply, agentsChatVisible]);
 
   const activeSwatch = BG_SWATCHES[activeSwatchIdx] ?? BG_SWATCHES[0];
   const activeLayer = SHOWCASE_LAYERS[activeLayerIdx] ?? SHOWCASE_LAYERS[0];
@@ -524,6 +684,13 @@ export function PremotioStoryCinema() {
     window.scrollTo({ top: story.offsetTop + scrollable * targetP, behavior: "smooth" });
   };
 
+  const renderLibraryChars = (text: string) =>
+    Array.from(text).map((ch, idx) => (
+      <span key={`${text}-${idx}`} className="reveal-char">
+        {ch === " " ? "\u00A0" : ch}
+      </span>
+    ));
+
   const renderStretchedText = (text: string, revealFactor: number, baseDelay = 0) => {
     const chars = Array.from(text);
     return chars.map((ch, idx) => {
@@ -555,17 +722,14 @@ export function PremotioStoryCinema() {
           ref={stageRef}
           className="story__stage"
           data-surface="light"
-          style={{ backgroundColor: distBg }}
+          style={{ backgroundColor: "#f5f5f7" }}
         >
           <StoryCanvasEngine stateRef={canvasStateRef} />
 
           {/* SCENE 1: HERO */}
           <section
-            className={`story-scene-layer hero ${heroOp > 0.01 ? "is-on" : ""}`}
-            style={{
-              opacity: heroOp,
-              transform: `translate3d(0, ${(-progress * 180).toFixed(1)}px, 0)`,
-            }}
+            ref={heroSecRef}
+            className="story-scene-layer hero is-on"
             aria-label="Pembuka AfiliOps"
           >
             <div className="container hero__container">
@@ -614,22 +778,20 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 2: LIBRARY */}
           <section
+            ref={librarySecRef}
             id="library"
-            className={`story-scene-layer library ${libraryOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: libraryOp }}
+            className="story-scene-layer library"
             aria-label="Preset Aturan Brand"
           >
             <div className="library__frame">
               <div
+                ref={libraryWallRef}
                 className="library__wall"
                 aria-hidden="true"
-                style={{
-                  opacity: clamp01(1 - Math.max(0, libraryLocal - 0.65) * 1.6),
-                }}
               >
                 <div
+                  ref={libraryMosaicRef}
                   className="library__mosaic"
-                  style={{ ["--wall-shift" as string]: `${(-libraryLocal * 220).toFixed(1)}px` }}
                 >
                   {LIBRARY_POSTERS.map((card, i) => (
                     <div
@@ -645,7 +807,8 @@ export function PremotioStoryCinema() {
                           width={320}
                           height={200}
                           loading="eager"
-                          decoding="sync"
+                          decoding="async"
+                          fetchPriority="low"
                           className="library__poster-media"
                         />
                       </div>
@@ -663,14 +826,14 @@ export function PremotioStoryCinema() {
                   <div className="library__text">
                     <div className="library__heading">
                       <h2 className="library__title">
-                        <span style={{ display: "block" }}>
-                          {renderStretchedText("Mulai dari", clamp01(libraryLocal * 8.5), 0)}
+                        <span ref={libLine0Ref} style={{ display: "block" }}>
+                          {renderLibraryChars("Mulai dari")}
                         </span>
-                        <span style={{ display: "block" }}>
-                          {renderStretchedText("aturan", clamp01((libraryLocal - 0.02) * 8.5), 0)}
+                        <span ref={libLine1Ref} style={{ display: "block" }}>
+                          {renderLibraryChars("aturan")}
                         </span>
-                        <span style={{ display: "block" }}>
-                          {renderStretchedText("yang pasti", clamp01((libraryLocal - 0.04) * 8.5), 0)}
+                        <span ref={libLine2Ref} style={{ display: "block" }}>
+                          {renderLibraryChars("yang pasti")}
                         </span>
                       </h2>
 
@@ -705,8 +868,8 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 3: CATEGORIES */}
           <section
-            className={`story-scene-layer categories ${catOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: catOp }}
+            ref={catSecRef}
+            className="story-scene-layer categories"
             aria-label="Kategori Modul AfiliOps"
           >
             <div className="container categories__body">
@@ -776,17 +939,17 @@ export function PremotioStoryCinema() {
                 <div className="categories__constellation">
                   {CONSTELLATION_CARDS.map((card, i) => {
                     const isHot = card.catIdx === activeCatIdx;
-                    const drift = (catLocal - 0.5) * (i % 2 === 0 ? -24 : 24);
                     return (
                       <div
                         key={card.title}
+                        ref={(el) => {
+                          catCardRefs.current[i] = el;
+                        }}
                         className={`categories__card library__poster--${card.tone} ${isHot ? "is-highlighted" : ""}`}
                         style={{
                           left: card.x,
                           top: card.y,
                           width: card.w,
-                          transform: `translate3d(0, ${drift.toFixed(1)}px, 0) scale(${isHot ? 1.06 : 0.98})`,
-                          opacity: isHot ? 1 : 0.82,
                         }}
                       >
                         <span className="library__poster-tag">{card.tag}</span>
@@ -798,7 +961,8 @@ export function PremotioStoryCinema() {
                             width={320}
                             height={200}
                             loading="eager"
-                            decoding="sync"
+                            decoding="async"
+                            fetchPriority="low"
                             className="library__poster-media"
                           />
                         </div>
@@ -815,16 +979,11 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 4: SHORTCUT */}
           <section
-            className={`story-scene-layer shortcut ${shortcutOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: shortcutOp }}
+            ref={shortcutSecRef}
+            className="story-scene-layer shortcut"
             aria-label="Jalur Cepat Operasional"
           >
-            <div
-              className="shortcut__ride"
-              style={{
-                transform: `translate3d(${((0.52 - shortcutLocal) * 115).toFixed(2)}vw, 0, 0)`,
-              }}
-            >
+            <div ref={shortcutRideRef} className="shortcut__ride">
               <h2 className="shortcut__title">
                 Ambil jalur cepat. Hentikan (selisih) komisi
               </h2>
@@ -833,9 +992,9 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 5: CUSTOMIZATION */}
           <section
+            ref={customSecRef}
             id="how-it-works"
-            className={`story-scene-layer customization ${customOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: customOp }}
+            className="story-scene-layer customization"
             aria-label="Cara Kerja AfiliOps"
           >
             <div
@@ -1031,8 +1190,8 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 6: DISTORTION */}
           <section
-            className={`story-scene-layer distortion ${distOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: distOp }}
+            ref={distSecRef}
+            className="story-scene-layer distortion"
             aria-label="Inspeksi Optik Setiap Detik"
           >
             <h2 className="distortion__title">
@@ -1085,20 +1244,13 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 7: AGENTS */}
           <section
+            ref={agentsSecRef}
             id="mcp"
-            className={`story-scene-layer agents ${agentsOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: agentsOp }}
+            className="story-scene-layer agents"
             aria-label="Agen AI dan Pemeriksa Naskah"
           >
             <div className="agents__frame">
-              <div
-                className="agents__words"
-                style={{
-                  opacity: clamp01(1 - agentsOpen * 2.4),
-                  transform: `translate3d(0, ${(-agentsOpen * 9).toFixed(2)}rem, 0)`,
-                  pointerEvents: agentsOpen > 0.4 ? "none" : "auto",
-                }}
-              >
+              <div ref={agentsWordsRef} className="agents__words">
                 <h2 className="agents__title">
                   <span style={{ display: "block" }}>Sambungkan alur</span>
                   <span style={{ display: "block" }}>kreator lewat</span>
@@ -1150,13 +1302,7 @@ export function PremotioStoryCinema() {
                 </div>
               </div>
 
-              <div
-                className="agents__chat"
-                style={{
-                  top: `calc(var(--chat-top) + (var(--chat-top-late) - var(--chat-top)) * ${agentsOpen.toFixed(3)})`,
-                  height: `calc(var(--chat-height) + (var(--chat-height-late) - var(--chat-height)) * ${agentsOpen.toFixed(3)})`,
-                }}
-              >
+              <div ref={agentsChatRef} className="agents__chat">
                 <div className="agents__head">
                   <AfiliOpsMark size={18} />
                   <span className="agents__label">afiliops</span>
@@ -1165,14 +1311,14 @@ export function PremotioStoryCinema() {
                   <span className="agents__label agents__label--state">Aktif</span>
                 </div>
 
-                {agentsOpen > 0.25 ? (
+                {agentsChatVisible ? (
                   <div className="nle-mobile-strip" aria-hidden="true">
                     <span className="nle-mobile-strip__tag">{currentAgentTurn.clipBadge}</span>
                     <span className="mono">Rp 2.030.000 · Tunggu Owner</span>
                   </div>
                 ) : null}
 
-                {agentsOpen > 0.25 ? (
+                {agentsChatVisible ? (
                   <div ref={chatBodyRef} className="agents__body">
                     <div className="agents__history-bars" aria-hidden="true">
                       <span className="agents__line" />
@@ -1233,13 +1379,7 @@ export function PremotioStoryCinema() {
                 </form>
               </div>
 
-              <div
-                className="agents__right-stage"
-                style={{
-                  opacity: agentsOpen,
-                  transform: `translate3d(0, ${((1 - agentsOpen) * 2.5).toFixed(2)}rem, 0)`,
-                }}
-              >
+              <div ref={agentsRightRef} className="agents__right-stage">
                 <div className="nle-editor">
                   {/* Editor Top Chrome + Floating Toast */}
                   <div className="nle-topbar">
@@ -1340,13 +1480,13 @@ export function PremotioStoryCinema() {
                             <span className="nle-handle nle-handle--l" aria-hidden="true" />
                             <div className="nle-filmstrip" aria-hidden="true">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src="/media/dash-video.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              <img src="/media/dash-video.webp" alt="" width={120} height={75} loading="eager" decoding="async" fetchPriority="low" />
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src="/media/dash-owner.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              <img src="/media/dash-owner.webp" alt="" width={120} height={75} loading="eager" decoding="async" fetchPriority="low" />
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src="/media/be-local-engine.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              <img src="/media/be-local-engine.webp" alt="" width={120} height={75} loading="eager" decoding="async" fetchPriority="low" />
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src="/media/dash-payouts.webp" alt="" width={120} height={75} loading="eager" decoding="async" />
+                              <img src="/media/dash-payouts.webp" alt="" width={120} height={75} loading="eager" decoding="async" fetchPriority="low" />
                             </div>
                             <span className="nle-cut-marker">00:04 Klaim Berlebihan</span>
                             <span className="nle-clip__name mono">nadia-serum-draft-v1.mp4</span>
@@ -1431,8 +1571,8 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 8: DEVICES */}
           <section
-            className={`story-scene-layer devices ${devicesOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: devicesOp }}
+            ref={devicesSecRef}
+            className="story-scene-layer devices"
             aria-label="Akses Lintas Perangkat"
           >
             <h2 className="devices__title">
@@ -1441,11 +1581,9 @@ export function PremotioStoryCinema() {
             </h2>
 
             <div
+              ref={devicesPhoneRef}
               className="devices__phone"
               aria-hidden="true"
-              style={{
-                transform: `translate(-50%, -50%) perspective(1100px) rotateY(${((devicesLocal - 0.5) * 14).toFixed(2)}deg) rotateX(${((0.5 - devicesLocal) * 6).toFixed(2)}deg)`,
-              }}
             >
               <div className="devices__phone-screen devices__phone-screen--shot">
                 <div className="devices__phone-bar">
@@ -1501,9 +1639,9 @@ export function PremotioStoryCinema() {
 
           {/* SCENE 9: EXPORT */}
           <section
+            ref={exportSecRef}
             id="export"
-            className={`story-scene-layer export ${exportOp > 0.01 ? "is-on" : ""}`}
-            style={{ opacity: exportOp }}
+            className="story-scene-layer export"
             aria-label="Format Ekspor dan Kanal Jualan"
           >
             <div className="export__words">

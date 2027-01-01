@@ -28,7 +28,8 @@ export function ScrollTickRuler() {
     let cssH = canvas.clientHeight || window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    let footerEl = document.querySelector<HTMLElement>(".app-footer");
+    let footerTopDoc = Number.POSITIVE_INFINITY;
+    let footerBottomDoc = Number.POSITIVE_INFINITY;
     let stageEl = document.querySelector<HTMLElement>(".story__stage");
 
     const syncMetrics = () => {
@@ -36,7 +37,14 @@ export function ScrollTickRuler() {
       cssH = Math.max(1, canvas.clientHeight || window.innerHeight);
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-      footerEl = document.querySelector<HTMLElement>(".app-footer");
+      const footerEl = document.querySelector<HTMLElement>(".app-footer");
+      if (footerEl) {
+        footerTopDoc = footerEl.offsetTop;
+        footerBottomDoc = footerTopDoc + footerEl.offsetHeight;
+      } else {
+        footerTopDoc = Number.POSITIVE_INFINITY;
+        footerBottomDoc = Number.POSITIVE_INFINITY;
+      }
       stageEl = document.querySelector<HTMLElement>(".story__stage");
       const w = Math.max(1, Math.round(cssW * dpr));
       const h = Math.max(1, Math.round(cssH * dpr));
@@ -47,17 +55,22 @@ export function ScrollTickRuler() {
     };
     syncMetrics();
 
+    const ro = new ResizeObserver(syncMetrics);
+    ro.observe(document.body);
+
     const draw = () => {
       raf = 0;
       const w = canvas.width;
       const h = canvas.height;
-      const progress = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+      const scrollY = window.scrollY;
+      const progress = Math.max(0, Math.min(1, scrollY / maxScroll));
 
-      const shouldHide = window.scrollY < 60 || progress > 0.978;
+      const shouldHide = scrollY < 60 || progress > 0.978;
       setHidden((prev) => (prev !== shouldHide ? shouldHide : prev));
       if (shouldHide) return;
 
-      const footerRect = footerEl?.getBoundingClientRect();
+      const fTop = footerTopDoc - scrollY;
+      const fBot = footerBottomDoc - scrollY;
       const stageIsGray = stageEl?.dataset.surface === "gray";
 
       ctx.clearRect(0, 0, w, h);
@@ -79,8 +92,7 @@ export function ScrollTickRuler() {
         const bulge = Math.min(1, Math.max(scrollBulge, hoverBulge));
 
         const tickW = (5 + bulge * 14) * dpr;
-        const inFooter =
-          footerRect !== undefined && cssY >= footerRect.top && cssY <= footerRect.bottom;
+        const inFooter = cssY >= fTop && cssY <= fBot;
 
         if (inFooter) {
           const alpha = 0.28 + bulge * 0.72;
@@ -118,6 +130,7 @@ export function ScrollTickRuler() {
     return () => {
       scheduleRef.current = null;
       cancelAnimationFrame(raf);
+      ro.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("afiliops:stage-surface", schedule);

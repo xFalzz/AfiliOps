@@ -1,5 +1,5 @@
+import dynamic from "next/dynamic";
 import { ConsentPill } from "@/components/ConsentPill";
-import { HandoffStudioSection } from "@/components/HandoffStudioSection";
 import { IntroLoader } from "@/components/IntroLoader";
 import { Navbar } from "@/components/Navbar";
 import { PremotioStoryCinema } from "@/components/PremotioStoryCinema";
@@ -7,6 +7,10 @@ import { PricingPortalsSection } from "@/components/PricingPortalsSection";
 import { ScrollTickRuler } from "@/components/ScrollTickRuler";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StartCtaSection } from "@/components/StartCtaSection";
+
+const HandoffStudioSection = dynamic(() =>
+  import("@/components/HandoffStudioSection").then((m) => m.HandoffStudioSection)
+);
 
 export default function LandingPage() {
   return (

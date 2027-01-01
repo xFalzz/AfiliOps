@@ -1035,6 +1035,7 @@ canvas {
   position: sticky;
   top: 0;
   overflow: hidden;
+  contain: layout style;
   transition: background-color 0.25s linear;
 }
 
@@ -1068,6 +1069,14 @@ canvas {
   visibility: visible;
   content-visibility: visible;
   will-change: opacity;
+}
+
+.story-scene-layer.hero.is-on {
+  opacity: 1;
+}
+
+.story-scene-layer:not(.is-on) * {
+  animation-play-state: paused !important;
 }
 
 /* Stretched Character Reveal (Exact Premotio reveal-char) */
@@ -1324,6 +1333,7 @@ canvas {
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
   overflow: hidden;
   position: relative;
+  contain: layout style paint;
 }
 
 .library__poster--dark {
@@ -2238,10 +2248,15 @@ canvas {
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
+  contain: layout style paint;
+  opacity: 0.82;
+  transform: translate3d(0, var(--cat-drift, 0px), 0) scale(0.98);
   transition: transform 0.5s var(--ease-premotio), opacity 0.35s ease, box-shadow 0.35s ease;
 }
 
 .categories__card.is-highlighted {
+  opacity: 1;
+  transform: translate3d(0, var(--cat-drift, 0px), 0) scale(1.06);
   box-shadow: 0 18px 40px rgba(29, 29, 31, 0.24), 0 0 0 2px var(--fg);
   z-index: 4;
 }
@@ -3282,6 +3297,7 @@ canvas {
   align-items: center;
   gap: 2.5rem;
   background: var(--bg);
+  contain: layout style;
 }
 
 .pricing__header {
@@ -3592,6 +3608,7 @@ canvas {
   flex-direction: column;
   display: flex;
   position: relative;
+  contain: layout style;
 }
 
 @media (max-width: 1024px) {
@@ -3769,6 +3786,8 @@ canvas {
   flex-direction: column;
   align-items: center;
   gap: 2.25rem;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 920px;
 }
 
 .handoff-window {

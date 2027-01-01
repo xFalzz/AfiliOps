@@ -32,6 +32,16 @@ const SHORTCUT_SLABS = [
   { code: "AFILIOPS · 07", metric: "Hitung Pasti", label: "Tanpa Salah Bayar" },
 ] as const;
 
+// Offscreen Hero card sprite geometry (pre-bakes shadowBlur, clip, fonts & image downscale once!)
+const HERO_SPRITE_W = 260;
+const HERO_SPRITE_H = Math.round(HERO_SPRITE_W * 1.28);
+const HERO_SPRITE_PAD = 42;
+const HERO_SPRITE_TOTAL_W = HERO_SPRITE_W + HERO_SPRITE_PAD * 2;
+const HERO_SPRITE_TOTAL_H = HERO_SPRITE_H + HERO_SPRITE_PAD * 2;
+
+const SLAB_SPRITE_W = 300;
+const SLAB_SPRITE_H = 420;
+
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -50,6 +60,152 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
+function bakeHeroCardSprite(
+  card: (typeof HERO_CARDS)[number],
+  img: HTMLImageElement | null,
+  target?: HTMLCanvasElement
+): HTMLCanvasElement {
+  const off = target ?? document.createElement("canvas");
+  if (off.width !== HERO_SPRITE_TOTAL_W || off.height !== HERO_SPRITE_TOTAL_H) {
+    off.width = HERO_SPRITE_TOTAL_W;
+    off.height = HERO_SPRITE_TOTAL_H;
+  }
+  const c = off.getContext("2d", { alpha: true });
+  if (!c) return off;
+
+  c.clearRect(0, 0, HERO_SPRITE_TOTAL_W, HERO_SPRITE_TOTAL_H);
+
+  const cw = HERO_SPRITE_W;
+  const ch = HERO_SPRITE_H;
+  const x = HERO_SPRITE_PAD;
+  const y = HERO_SPRITE_PAD;
+  const rad = Math.max(12, cw * 0.085);
+
+  // Bake soft drop shadow ONCE onto sprite (eliminates 9x per-frame GPU shadowBlur!)
+  c.save();
+  c.shadowColor = "rgba(0, 0, 0, 0.15)";
+  c.shadowBlur = 24;
+  c.shadowOffsetY = 10;
+  drawRoundedRect(c, x, y, cw, ch, rad);
+  c.fillStyle = card.bg;
+  c.fill();
+  c.restore();
+
+  drawRoundedRect(c, x, y, cw, ch, rad);
+  c.strokeStyle = card.bg === "#ffffff" ? "rgba(29,29,31,0.14)" : "rgba(255,255,255,0.14)";
+  c.lineWidth = 1.5;
+  c.stroke();
+
+  c.save();
+  drawRoundedRect(c, x, y, cw, ch, rad);
+  c.clip();
+
+  const pad = cw * 0.095;
+  c.fillStyle = card.accent;
+  drawRoundedRect(c, x + pad, y + pad, cw * 0.28, Math.max(4, ch * 0.022), 3);
+  c.fill();
+
+  const tagSize = Math.round(cw * 0.068);
+  const titleSize = Math.round(cw * 0.112);
+  const subSize = Math.round(cw * 0.076);
+
+  c.fillStyle = card.fg;
+  c.globalAlpha = 0.78;
+  c.font = `600 ${tagSize}px sans-serif`;
+  c.fillText(card.tag, x + pad, y + pad + tagSize * 1.85);
+
+  const thumbTop = y + pad + tagSize * 2.55;
+  const thumbBottom = y + ch - pad - subSize * 2.95;
+  const thumbH = Math.max(0, thumbBottom - thumbTop);
+  const thumbW = cw - pad * 2;
+  if (img && img.complete && img.naturalWidth > 0 && thumbH > 24) {
+    c.save();
+    drawRoundedRect(c, x + pad, thumbTop, thumbW, thumbH, Math.max(6, rad * 0.45));
+    c.clip();
+    const imgAspect = img.naturalWidth / img.naturalHeight;
+    const boxAspect = thumbW / thumbH;
+    let drawW = thumbW;
+    let drawH = thumbH;
+    let drawX = x + pad;
+    const drawY = thumbTop;
+    if (imgAspect > boxAspect) {
+      drawW = thumbH * imgAspect;
+      drawX = x + pad - (drawW - thumbW) * 0.15;
+    } else {
+      drawH = thumbW / imgAspect;
+    }
+    c.globalAlpha = 0.96;
+    c.drawImage(img, drawX, drawY, drawW, drawH);
+    c.restore();
+
+    c.save();
+    drawRoundedRect(c, x + pad, thumbTop, thumbW, thumbH, Math.max(6, rad * 0.45));
+    c.strokeStyle = card.bg === "#ffffff" ? "rgba(29,29,31,0.12)" : "rgba(255,255,255,0.18)";
+    c.lineWidth = 1.25;
+    c.stroke();
+    c.restore();
+  }
+
+  c.fillStyle = card.fg;
+  c.globalAlpha = 1;
+  c.font = `600 ${titleSize}px sans-serif`;
+  c.fillText(card.title, x + pad, y + ch - pad - subSize * 1.45);
+
+  c.globalAlpha = 0.74;
+  c.font = `500 ${subSize}px sans-serif`;
+  c.fillText(card.sub, x + pad, y + ch - pad);
+
+  c.restore();
+  return off;
+}
+
+function bakeShortcutSlabSprite(
+  slab: (typeof SHORTCUT_SLABS)[number],
+  index: number
+): HTMLCanvasElement {
+  const off = document.createElement("canvas");
+  off.width = SLAB_SPRITE_W;
+  off.height = SLAB_SPRITE_H;
+  const c = off.getContext("2d", { alpha: true });
+  if (!c) return off;
+
+  const w = SLAB_SPRITE_W;
+  const h = SLAB_SPRITE_H;
+  const rad = 20;
+
+  drawRoundedRect(c, 1, 1, w - 2, h - 2, rad);
+  c.fillStyle = index % 2 === 0 ? "#111113" : "#1c1c20";
+  c.fill();
+
+  c.strokeStyle = "rgba(255,255,255,0.16)";
+  c.lineWidth = 1.5;
+  c.stroke();
+
+  c.save();
+  drawRoundedRect(c, 1, 1, w - 2, h - 2, rad);
+  c.clip();
+
+  const pad = 22;
+  c.fillStyle = "rgba(255,255,255,0.48)";
+  c.font = "600 13px monospace";
+  c.fillText(slab.code, pad, 36);
+
+  c.fillStyle = "rgba(255,255,255,0.14)";
+  c.fillRect(pad, 52, w - pad * 2, 1.5);
+  c.fillRect(pad, h - 80, w - pad * 2, 1.5);
+
+  c.fillStyle = "rgba(255,255,255,0.52)";
+  c.font = "600 28px sans-serif";
+  c.fillText(slab.metric, pad, h - 44);
+
+  c.fillStyle = "rgba(255,255,255,0.38)";
+  c.font = "500 14px sans-serif";
+  c.fillText(slab.label, pad, h - 22);
+
+  c.restore();
+  return off;
+}
+
 function isCanvasActive(p: number): boolean {
   return (
     p < 0.098 ||
@@ -57,6 +213,11 @@ function isCanvasActive(p: number): boolean {
     (p >= 0.61 && p <= 0.702) ||
     (p >= 0.845 && p <= 0.925)
   );
+}
+
+/** True only for scenes that have continuous time-based motion (Scene 8 Devices is scroll-only). */
+function isCanvasContinuous(p: number): boolean {
+  return p < 0.098 || (p >= 0.39 && p <= 0.48) || (p >= 0.61 && p <= 0.702);
 }
 
 export function StoryCanvasEngine({
@@ -73,24 +234,50 @@ export function StoryCanvasEngine({
     if (!ctx) return;
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const loadedImgs: (HTMLImageElement | null)[] = HERO_CARDS.map(() => null);
+    let disposed = false;
+
+    // Pre-bake base Hero card sprites immediately; re-bake each once when its WebP loads
+    const heroSprites: HTMLCanvasElement[] = HERO_CARDS.map((card) =>
+      bakeHeroCardSprite(card, null)
+    );
+    let slabSprites: HTMLCanvasElement[] | null = null;
+
+    let raf = 0;
+    let t = 0;
+    let wasActive = true;
+    let isInView = true;
+
+    const wake = () => {
+      if (!raf && !document.hidden && isInView && !disposed) {
+        raf = requestAnimationFrame(render);
+      }
+    };
+
     const imgTimer = window.setTimeout(() => {
-      HERO_CARDS.forEach((card, i) => {
+      if (disposed) return;
+      const isMobileInit = (canvas.clientWidth || window.innerWidth) < 640;
+      const count = isMobileInit ? 5 : HERO_CARDS.length;
+      for (let i = 0; i < count; i++) {
+        const card = HERO_CARDS[i];
         const img = new Image();
         img.decoding = "async";
+        img.onload = () => {
+          if (disposed) return;
+          bakeHeroCardSprite(card, img, heroSprites[i]);
+          wake();
+        };
         img.src = card.img;
-        loadedImgs[i] = img;
-      });
-    }, 120);
+      }
+    }, 60);
 
     let cssW = canvas.clientWidth || window.innerWidth;
     let cssH = canvas.clientHeight || window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let dpr = Math.min(window.devicePixelRatio || 1, cssW < 640 ? 1.25 : 1.5);
 
     const syncSize = () => {
       cssW = Math.max(1, canvas.clientWidth || window.innerWidth);
       cssH = Math.max(1, canvas.clientHeight || window.innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, cssW < 640 ? 1.25 : 1.5);
       const w = Math.max(1, Math.round(cssW * dpr));
       const h = Math.max(1, Math.round(cssH * dpr));
       if (canvas.width !== w || canvas.height !== h) {
@@ -106,9 +293,19 @@ export function StoryCanvasEngine({
     });
     ro.observe(canvas);
 
-    let raf = 0;
-    let t = 0;
-    let wasActive = true;
+    const io = new IntersectionObserver(
+      (entries) => {
+        isInView = Boolean(entries[0]?.isIntersecting);
+        if (isInView && isCanvasActive(stateRef.current.progress)) {
+          wake();
+        }
+      },
+      { rootMargin: "120px 0px" }
+    );
+    io.observe(canvas);
+
+    const spriteScaleRatioW = HERO_SPRITE_TOTAL_W / HERO_SPRITE_W;
+    const spriteScaleRatioH = HERO_SPRITE_TOTAL_H / HERO_SPRITE_H;
 
     const render = () => {
       raf = 0;
@@ -118,7 +315,7 @@ export function StoryCanvasEngine({
       const p = st.progress;
       const active = isCanvasActive(p);
 
-      if (!active) {
+      if (!active || !isInView) {
         if (wasActive) {
           ctx.clearRect(0, 0, w, h);
           wasActive = false;
@@ -135,7 +332,7 @@ export function StoryCanvasEngine({
       }
 
       /* --------------------------------------------------------------------
-         1. HERO 3D PERSPECTIVE ORBITING CARD CAROUSEL (exits cleanly by p=0.095)
+         1. HERO 3D PERSPECTIVE ORBITING CARD CAROUSEL (Sprite-accelerated!)
          -------------------------------------------------------------------- */
       if (p < 0.098) {
         const heroExit = Math.max(0, Math.min(1, (p - 0.03) / 0.062));
@@ -147,163 +344,57 @@ export function StoryCanvasEngine({
         const radiusY = (isMobile ? h * 0.035 : Math.min(h * 0.048, 44 * dpr)) * spread;
         const baseW = isMobile ? Math.max(w * 0.27, 98 * dpr) : Math.min(w * 0.104, 148 * dpr);
         const baseH = baseW * 1.28;
-        const subset = isMobile ? HERO_CARDS.slice(0, 5) : HERO_CARDS;
+        const count = isMobile ? 5 : HERO_CARDS.length;
 
-        const cards = subset
-          .map((card, i) => {
-            const theta = (i / subset.length) * Math.PI * 2 + t * 0.42 + p * 8.5;
-            const z = Math.sin(theta);
-            const x = cx + Math.cos(theta) * radiusX;
-            const y = cy + Math.sin(theta) * radiusY - z * (isMobile ? 8 : 14) * dpr;
-            const scale = isMobile ? 0.68 + (z + 1) * 0.18 : 0.68 + (z + 1) * 0.24;
-            return { card, idx: i, z, x, y, scale, cosT: Math.cos(theta) };
-          })
-          .sort((a, b) => a.z - b.z);
+        const order: Array<{ idx: number; z: number; x: number; y: number; scale: number; cosT: number }> = [];
+        for (let i = 0; i < count; i++) {
+          const theta = (i / count) * Math.PI * 2 + t * 0.42 + p * 8.5;
+          const z = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const x = cx + cosT * radiusX;
+          const y = cy + z * radiusY - z * (isMobile ? 8 : 14) * dpr;
+          const scale = isMobile ? 0.68 + (z + 1) * 0.18 : 0.68 + (z + 1) * 0.24;
+          order.push({ idx: i, z, x, y, scale, cosT });
+        }
+        order.sort((a, b) => a.z - b.z);
 
         ctx.save();
         ctx.globalAlpha = alpha;
-        for (const item of cards) {
+        for (let k = 0; k < order.length; k++) {
+          const item = order[k];
           const cw = baseW * item.scale;
           const ch = baseH * item.scale;
-          const x = item.x - cw / 2;
-          const y = item.y - ch / 2;
-          const rad = Math.max(6 * dpr, cw * 0.085);
-
+          const drawW = cw * spriteScaleRatioW;
+          const drawH = ch * spriteScaleRatioH;
           ctx.save();
           ctx.translate(item.x, item.y);
           ctx.rotate(item.cosT * 0.075);
-          ctx.translate(-item.x, -item.y);
-
-          ctx.shadowColor = "rgba(0, 0, 0, 0.15)";
-          ctx.shadowBlur = 20 * dpr * item.scale;
-          ctx.shadowOffsetY = 9 * dpr * item.scale;
-
-          drawRoundedRect(ctx, x, y, cw, ch, rad);
-          ctx.fillStyle = item.card.bg;
-          ctx.fill();
-
-          ctx.shadowColor = "transparent";
-          ctx.strokeStyle =
-            item.card.bg === "#ffffff" ? "rgba(29,29,31,0.14)" : "rgba(255,255,255,0.14)";
-          ctx.lineWidth = Math.max(1, 1 * dpr);
-          ctx.stroke();
-
-          ctx.save();
-          drawRoundedRect(ctx, x, y, cw, ch, rad);
-          ctx.clip();
-
-          const pad = cw * 0.095;
-          ctx.fillStyle = item.card.accent;
-          drawRoundedRect(ctx, x + pad, y + pad, cw * 0.28, Math.max(2 * dpr, ch * 0.022), 2 * dpr);
-          ctx.fill();
-
-          const tagSize = Math.max(6 * dpr, Math.round(cw * 0.068));
-          const titleSize = Math.max(8 * dpr, Math.round(cw * 0.112));
-          const subSize = Math.max(6.5 * dpr, Math.round(cw * 0.076));
-
-          ctx.fillStyle = item.card.fg;
-          ctx.globalAlpha = alpha * 0.78;
-          ctx.font = `600 ${tagSize}px sans-serif`;
-          ctx.fillText(item.card.tag, x + pad, y + pad + tagSize * 1.85);
-
-          // Real lightweight WebP product preview frame inside each orbiting card
-          const img = loadedImgs[item.idx];
-          const thumbTop = y + pad + tagSize * 2.55;
-          const thumbBottom = y + ch - pad - subSize * 2.95;
-          const thumbH = Math.max(0, thumbBottom - thumbTop);
-          const thumbW = cw - pad * 2;
-          if (img && img.complete && img.naturalWidth > 0 && thumbH > 16 * dpr) {
-            ctx.save();
-            drawRoundedRect(ctx, x + pad, thumbTop, thumbW, thumbH, Math.max(4 * dpr, rad * 0.45));
-            ctx.clip();
-            const imgAspect = img.naturalWidth / img.naturalHeight;
-            const boxAspect = thumbW / thumbH;
-            let drawW = thumbW;
-            let drawH = thumbH;
-            let drawX = x + pad;
-            let drawY = thumbTop;
-            if (imgAspect > boxAspect) {
-              drawW = thumbH * imgAspect;
-              drawX = x + pad - (drawW - thumbW) * 0.15;
-            } else {
-              drawH = thumbW / imgAspect;
-              drawY = thumbTop;
-            }
-            ctx.globalAlpha = alpha * 0.96;
-            ctx.drawImage(img, drawX, drawY, drawW, drawH);
-            ctx.restore();
-
-            ctx.save();
-            drawRoundedRect(ctx, x + pad, thumbTop, thumbW, thumbH, Math.max(4 * dpr, rad * 0.45));
-            ctx.strokeStyle =
-              item.card.bg === "#ffffff" ? "rgba(29,29,31,0.12)" : "rgba(255,255,255,0.18)";
-            ctx.lineWidth = Math.max(0.75, 0.8 * dpr);
-            ctx.stroke();
-            ctx.restore();
-          }
-
-          ctx.fillStyle = item.card.fg;
-          ctx.globalAlpha = alpha;
-          ctx.font = `600 ${titleSize}px sans-serif`;
-          ctx.fillText(item.card.title, x + pad, y + ch - pad - subSize * 1.45);
-
-          ctx.globalAlpha = alpha * 0.74;
-          ctx.font = `500 ${subSize}px sans-serif`;
-          ctx.fillText(item.card.sub, x + pad, y + ch - pad);
-
-          ctx.restore();
+          ctx.drawImage(heroSprites[item.idx], -drawW * 0.5, -drawH * 0.5, drawW, drawH);
           ctx.restore();
         }
         ctx.restore();
       }
 
       /* --------------------------------------------------------------------
-         2. SHORTCUT SWEEPING CONTRAST RIBBON (progress 0.39 -> 0.48)
+         2. SHORTCUT SWEEPING CONTRAST RIBBON (Lazy-baked Slab Sprites!)
          -------------------------------------------------------------------- */
       if (p >= 0.39 && p <= 0.48) {
+        if (!slabSprites) {
+          slabSprites = SHORTCUT_SLABS.map((slab, idx) => bakeShortcutSlabSprite(slab, idx));
+        }
         const local = (p - 0.39) / 0.09;
         const env = Math.sin(Math.min(1, Math.max(0, local)) * Math.PI);
         ctx.save();
         ctx.globalAlpha = Math.min(1, env * 1.45);
 
-        for (let i = 0; i < SHORTCUT_SLABS.length; i++) {
-          const slab = SHORTCUT_SLABS[i];
-          const cardW = isMobile ? w * 0.44 : w * 0.21;
-          const cardH = h * 0.48;
+        const cardW = isMobile ? w * 0.44 : w * 0.21;
+        const cardH = h * 0.48;
+        for (let i = 0; i < slabSprites.length; i++) {
           const offset = (i - 2.6) * (cardW * 1.12);
           const x = w * (0.95 - local * 1.15) + offset;
           const y = h * 0.5 - cardH / 2 + Math.sin(i * 1.3 + t) * 20 * dpr;
-
-          drawRoundedRect(ctx, x, y, cardW, cardH, 16 * dpr);
-          ctx.fillStyle = i % 2 === 0 ? "#111113" : "#1c1c20";
-          ctx.fill();
-
-          ctx.strokeStyle = "rgba(255,255,255,0.16)";
-          ctx.lineWidth = 1 * dpr;
-          ctx.stroke();
-
-          ctx.save();
-          drawRoundedRect(ctx, x, y, cardW, cardH, 16 * dpr);
-          ctx.clip();
-
-          const pad = 18 * dpr;
-          ctx.fillStyle = "rgba(255,255,255,0.48)";
-          ctx.font = `600 ${Math.round(10.5 * dpr)}px monospace`;
-          ctx.fillText(slab.code, x + pad, y + 30 * dpr);
-
-          ctx.fillStyle = "rgba(255,255,255,0.14)";
-          ctx.fillRect(x + pad, y + 42 * dpr, cardW - pad * 2, 1 * dpr);
-          ctx.fillRect(x + pad, y + cardH - 64 * dpr, cardW - pad * 2, 1 * dpr);
-
-          ctx.fillStyle = "rgba(255,255,255,0.52)";
-          ctx.font = `600 ${Math.round(22 * dpr)}px sans-serif`;
-          ctx.fillText(slab.metric, x + pad, y + cardH - 36 * dpr);
-
-          ctx.fillStyle = "rgba(255,255,255,0.38)";
-          ctx.font = `500 ${Math.round(11 * dpr)}px sans-serif`;
-          ctx.fillText(slab.label, x + pad, y + cardH - 18 * dpr);
-
-          ctx.restore();
+          if (x + cardW < 0 || x > w) continue;
+          ctx.drawImage(slabSprites[i], x, y, cardW, cardH);
         }
         ctx.restore();
       }
@@ -408,7 +499,7 @@ export function StoryCanvasEngine({
       }
 
       /* --------------------------------------------------------------------
-         4. DEVICES AMBIENT RADIAL RINGS (progress 0.845 -> 0.925)
+         4. DEVICES AMBIENT RADIAL RINGS (Scroll-only — zero idle rAF loop!)
          -------------------------------------------------------------------- */
       if (p >= 0.845 && p <= 0.925) {
         const local = (p - 0.845) / 0.08;
@@ -427,19 +518,13 @@ export function StoryCanvasEngine({
         ctx.restore();
       }
 
-      if (!prefersReduced && !document.hidden) {
-        raf = requestAnimationFrame(render);
-      }
-    };
-
-    const wake = () => {
-      if (!raf && !document.hidden) {
+      if (!prefersReduced && !document.hidden && isInView && isCanvasContinuous(p)) {
         raf = requestAnimationFrame(render);
       }
     };
 
     const onVisibility = () => {
-      if (!document.hidden && isCanvasActive(stateRef.current.progress)) {
+      if (!document.hidden && isInView && isCanvasActive(stateRef.current.progress)) {
         wake();
       }
     };
@@ -448,9 +533,11 @@ export function StoryCanvasEngine({
     window.addEventListener("afiliops:canvas-wake", wake);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      disposed = true;
       window.clearTimeout(imgTimer);
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
       window.removeEventListener("afiliops:canvas-wake", wake);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -458,4 +545,3 @@ export function StoryCanvasEngine({
 
   return <canvas ref={canvasRef} className="story-scene" aria-hidden="true" />;
 }
-

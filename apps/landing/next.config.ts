@@ -7,6 +7,7 @@ if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_DASHBOAR
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   compress: true,
   async headers() {
     return [

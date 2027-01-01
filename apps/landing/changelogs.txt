@@ -3,6 +3,10 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-02 03:40 WIB] [UPDATED] Optimasi performa mendalam tanpa perubahan visual: mesin gulir nol re-render React per frame (direct DOM refs), pre-rendered sprite kanvas Hero/Shortcut (nol shadowBlur per frame), tidur otomatis rAF pada Devices & offscreen, ScrollTickRuler/LocalTickRuler bebas layout thrashing, code-splitting HandoffStudioSection, decoding async + fetchPriority, dan CSS containment/pause animasi tersembunyi
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+
 [2027-01-02 02:00 WIB] [CHANGED] Semua unsur merah diganti Biru #2373F4 sebagai warna utama (aksen, status penting, kanvas cerita)
 - Branch   : FE-WebPage
 - Sumber   : AI Agent
