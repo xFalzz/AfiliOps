@@ -59,7 +59,7 @@ export function StoryboardCanvas({
       (v) => Math.abs(v.timestampSec - currentSec) <= 1,
     );
 
-    ctx.fillStyle = "#121B17";
+    ctx.fillStyle = "#0F0F12";
     ctx.fillRect(0, 0, w, h);
 
     ctx.strokeStyle =
@@ -67,13 +67,13 @@ export function StoryboardCanvas({
         ? "#FCA5A5"
         : activeViolation?.severity === "WARNING"
           ? "#FCD34D"
-          : "#2E3832";
+          : "#2C2C30";
     ctx.lineWidth = 4;
     ctx.strokeRect(12, 12, w - 24, h - 24);
 
-    ctx.fillStyle = "#1D2823";
+    ctx.fillStyle = "#18181B";
     ctx.fillRect(14, 14, w - 28, 44);
-    ctx.fillStyle = "#F1F4EF";
+    ctx.fillStyle = "#F5F5F7";
     ctx.font = "600 18px sans-serif";
     ctx.fillText(
       `${submission.creatorHandle} (Versi ${submission.version}) · ${activeFrame?.scene ?? "Pratinjau Draf"}`,
@@ -81,19 +81,19 @@ export function StoryboardCanvas({
       42,
     );
 
-    ctx.fillStyle = "#5EEAD4";
+    ctx.fillStyle = "#FFFFFF";
     ctx.font = "600 18px sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(`${formatClock(currentSec)} / ${formatClock(submission.durationSec)}`, w - 28, 42);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = "#1B2520";
+    ctx.fillStyle = "#1B1B1F";
     ctx.fillRect(28, 76, w - 56, 118);
-    ctx.fillStyle = "#A9B6AF";
+    ctx.fillStyle = "#A1A1A6";
     ctx.font = "600 13px sans-serif";
     ctx.fillText("Teks & Adegan Layar", 44, 102);
 
-    ctx.fillStyle = "#F1F4EF";
+    ctx.fillStyle = "#F5F5F7";
     ctx.font = "600 20px sans-serif";
     const visualText = activeFrame?.visual ?? submission.caption;
     ctx.fillText(visualText.slice(0, 58), 44, 138);
@@ -101,13 +101,13 @@ export function StoryboardCanvas({
       ctx.fillText(visualText.slice(58, 116), 44, 166);
     }
 
-    ctx.fillStyle = "#0B110E";
+    ctx.fillStyle = "#09090B";
     ctx.fillRect(28, 210, w - 56, 94);
-    ctx.fillStyle = "#A9B6AF";
+    ctx.fillStyle = "#A1A1A6";
     ctx.font = "600 13px sans-serif";
     ctx.fillText("Ucapan Kreator", 44, 234);
 
-    ctx.fillStyle = "#F1F4EF";
+    ctx.fillStyle = "#F5F5F7";
     ctx.font = "500 17px sans-serif";
     const spoken = activeFrame?.spoken ?? submission.caption;
     ctx.fillText(`"${spoken.slice(0, 62)}"`, 44, 266);

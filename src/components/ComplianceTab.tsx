@@ -738,7 +738,7 @@ export function ComplianceTab({
                     className="btn btn-sm"
                     onClick={downloadRevisionDirectiveJson}
                   >
-                    Unduh JSON Edit
+                    Unduh Panduan Edit
                   </button>
                 </div>
               )}
@@ -748,8 +748,8 @@ export function ComplianceTab({
               <div className="row-between">
                 <span className={`status-chip ${companion?.available ? "status-safe" : ""}`}>
                   {companion?.available
-                    ? "Luna Local Studio Terhubung"
-                    : "Mode Cloud Aktif (Luna Opsional)"}
+                    ? "Editor Video Luna Terhubung"
+                    : "Mode Browser Aktif (Editor Lokal Opsional)"}
                 </span>
                 {onRefreshCompanion && (
                   <button
@@ -764,7 +764,7 @@ export function ComplianceTab({
               </div>
               <p className="text-xs muted">
                 {companion?.message ??
-                  "Unggah video MP4/WebM langsung di browser atau sambungkan Luna Local Studio di 127.0.0.1:8000 untuk memotong video di perangkat lokal."}
+                  "Unggah video MP4/WebM langsung di browser atau sambungkan Editor Video Luna di komputer Anda untuk memotong video secara lokal."}
               </p>
               {companion?.available && companion.studioUrl && (
                 <div>

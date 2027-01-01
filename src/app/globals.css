@@ -1,86 +1,86 @@
-/* AfiliOps v3.1 Design System (Arah C+ Refined Editorial Pine Bento) */
+﻿/* AfiliOps v4.0 Unified Swiss Monochrome Design System (Matched 1:1 to Frontend) */
 
 :root {
   color-scheme: light dark;
+  --font-body: var(--font-display);
 
-  /* Cool-Sage Mist Canvas & Frosted Bento Surfaces (WCAG AA/AAA verified) */
-  --bg-canvas: light-dark(#E8EFE9, #0B100D);
-  --bg-canvas-glow-1: light-dark(rgba(198, 243, 211, 0.42), rgba(20, 82, 58, 0.22));
-  --bg-canvas-glow-2: light-dark(rgba(210, 224, 232, 0.36), rgba(30, 48, 42, 0.25));
-  --bg-rail: light-dark(#F6F9F6, #111714);
-  --bg-sidebar: light-dark(#F6F9F6, #111714);
-  --bg-surface: light-dark(#FCFDFC, #151C18);
-  --bg-subtle: light-dark(#E2EAE4, #1E2722);
-  --bg-elevated: light-dark(#FFFFFF, #1B231F);
-  --bg-backdrop: light-dark(rgba(12, 18, 15, 0.45), rgba(4, 7, 6, 0.72));
+  /* Unified Premotio Swiss Monochrome Surfaces (WCAG AA/AAA verified Light & Dark) */
+  --bg-canvas: light-dark(#F5F5F7, #0A0A0C);
+  --bg-rail: light-dark(rgba(255, 255, 255, 0.88), #121215);
+  --bg-sidebar: light-dark(rgba(255, 255, 255, 0.88), #121215);
+  --bg-surface: light-dark(#FFFFFF, #161619);
+  --bg-subtle: light-dark(#F0F0F2, #1F1F24);
+  --bg-elevated: light-dark(#FFFFFF, #1A1A1E);
+  --bg-backdrop: light-dark(rgba(17, 17, 19, 0.48), rgba(0, 0, 0, 0.76));
 
-  /* High-Contrast Ink Hierarchy */
-  --ink-primary: light-dark(#101814, #EDF3EF);
-  --ink-muted: light-dark(#45554D, #A1B3A9);
+  /* High-Contrast Achromatic Ink Hierarchy */
+  --ink-primary: light-dark(#1D1D1F, #F5F5F7);
+  --ink-muted: light-dark(#6E6E73, #A1A1A6);
 
-  /* Hairline & Control Borders */
-  --border-subtle: light-dark(#D3DFD6, #26322B);
-  --border-control: light-dark(#677970, #73877C);
+  /* Crisp Swiss Hairlines & Control Borders */
+  --border-subtle: light-dark(rgba(29, 29, 31, 0.1), rgba(255, 255, 255, 0.11));
+  --border-control: light-dark(rgba(29, 29, 31, 0.24), rgba(255, 255, 255, 0.24));
 
-  /* Signature AfiliOps Pine + Obsidian Active Pills */
-  --pill-obsidian: light-dark(#111714, #EDF3EF);
-  --on-pill-obsidian: light-dark(#FFFFFF, #0B110E);
+  /* Signature Solid Ink Active Pills & Primary CTAs */
+  --pill-obsidian: light-dark(#1D1D1F, #F5F5F7);
+  --on-pill-obsidian: light-dark(#FFFFFF, #111113);
 
-  --brand-pine: light-dark(#12523A, #6EE7B7);
-  --brand-pine-hover: light-dark(#0D3F2C, #93F2CC);
-  --on-brand-pine: light-dark(#FFFFFF, #061A12);
+  --brand-pine: #2373F4;
+  --brand-pine-hover: #1A5FD0;
+  --on-brand-pine: #FFFFFF;
 
-  --cta-ink: light-dark(#111714, #EDF3EF);
-  --cta-ink-hover: light-dark(#1F2C25, #FFFFFF);
-  --on-cta-ink: light-dark(#FFFFFF, #0B110E);
+  --cta-ink: light-dark(#1D1D1F, #F5F5F7);
+  --cta-ink-hover: light-dark(#000000, #FFFFFF);
+  --on-cta-ink: light-dark(#FFFFFF, #111113);
 
-  /* Interlocked Focal Card Pair */
-  --focal-mint-bg: light-dark(#C6F3D3, #86F0A8);
-  --focal-mint-fg: light-dark(#0A3B27, #062619);
-  --focal-obsidian-bg: light-dark(#111714, #0A0E0C);
+  /* Interlocked Monochrome Focal Card Pair (Featured White Pro Frame + Pure Black Curtain) */
+  --focal-mint-bg: light-dark(#FFFFFF, #1B1B1F);
+  --focal-mint-fg: light-dark(#1D1D1F, #F5F5F7);
+  --focal-mint-border: light-dark(#1D1D1F, rgba(255, 255, 255, 0.3));
+  --focal-obsidian-bg: light-dark(#000000, #000000);
   --focal-obsidian-fg: #FFFFFF;
-  --focal-obsidian-accent: #86F0A8;
+  --focal-obsidian-accent: #F5F5F7;
 
-  /* Functional Semantic Status Tokens */
-  --safe-fg: light-dark(#0D5233, #86EFAC);
-  --safe-bg: light-dark(#E3F5EA, #102A1E);
-  --safe-border: light-dark(#8BC9A8, #276146);
+  /* Functional Semantic Status Tokens (Strictly Scoped to Audit/HITL/Escrow Statuses) */
+  --safe-fg: light-dark(#166534, #86EFAC);
+  --safe-bg: light-dark(#EBF5EE, #102619);
+  --safe-border: light-dark(#B6DFC3, #276146);
 
-  --hitl-fg: light-dark(#784405, #FCD34D);
-  --hitl-bg: light-dark(#FEF3C7, #2C2008);
-  --hitl-border: light-dark(#D49B2A, #7A5812);
+  --hitl-fg: light-dark(#854D0E, #FCD34D);
+  --hitl-bg: light-dark(#FEF6E7, #29200A);
+  --hitl-border: light-dark(#E9C57B, #7A5812);
 
   --crit-fg: light-dark(#991B1B, #FCA5A5);
-  --crit-bg: light-dark(#FEE2E2, #321215);
-  --crit-border: light-dark(#E08A8A, #7F292E);
+  --crit-bg: light-dark(#FDF0F0, #301214);
+  --crit-border: light-dark(#EAB2B2, #7F292E);
 
   /* Focus & Selection */
-  --focus-ring: light-dark(#12523A, #6EE7B7);
-  --selection-bg: light-dark(#C6F3D3, #1D4D3A);
-  --selection-fg: light-dark(#101814, #EDF3EF);
+  --focus-ring: #2373F4;
+  --selection-bg: light-dark(#1D1D1F, #F5F5F7);
+  --selection-fg: light-dark(#FFFFFF, #111113);
 
-  /* Modern Bento Radii (Refined Tiered Hierarchy) */
+  /* Premotio Swiss Radii Hierarchy */
   --radius-xs: 8px;
   --radius-sm: 12px;
   --radius-md: 16px;
-  --radius-lg: 22px;
+  --radius-lg: 20px;
   --radius-pill: 999px;
 
   /* Hatched Diagonal Progress Pattern */
-  --hatch-stripe: light-dark(rgba(16, 24, 20, 0.12), rgba(237, 243, 239, 0.14));
+  --hatch-stripe: light-dark(rgba(29, 29, 31, 0.08), rgba(245, 245, 247, 0.1));
 
-  /* Whisper-Soft Bento Elevation */
+  /* Measured Premotio Ambient Elevation */
   --shadow-card: light-dark(
-    0 2px 10px -4px rgba(16, 24, 20, 0.06),
-    0 4px 16px -6px rgba(0, 0, 0, 0.38)
+    0 2px 10px -2px rgba(29, 29, 31, 0.05),
+    0 4px 16px -6px rgba(0, 0, 0, 0.45)
   );
   --shadow-popover: light-dark(
-    0 12px 28px -10px rgba(16, 24, 20, 0.14),
-    0 16px 32px -10px rgba(0, 0, 0, 0.55)
+    0 8px 24px rgba(29, 29, 31, 0.12),
+    0 16px 32px -10px rgba(0, 0, 0, 0.6)
   );
   --shadow-dialog: light-dark(
-    0 24px 48px -14px rgba(16, 24, 20, 0.22),
-    0 28px 56px -14px rgba(0, 0, 0, 0.68)
+    0 24px 48px -12px rgba(29, 29, 31, 0.2),
+    0 28px 56px -14px rgba(0, 0, 0, 0.72)
   );
 
   /* Proportional Floating Shell Dimensions */
@@ -88,10 +88,10 @@
   --rail-expanded-w: 248px;
   --topbar-h: 68px;
 
-  /* Motion (MOTION 1: crisp purposeful transitions only) */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 150ms;
-  --dur-med: 210ms;
+  /* Motion (Exact Premotio Curve) */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 160ms;
+  --dur-med: 240ms;
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -122,17 +122,13 @@ html {
 body {
   margin: 0;
   min-block-size: 100dvh;
-  font-family: var(--font-body), system-ui, -apple-system, sans-serif;
-  font-size: 0.90625rem;
-  line-height: 1.52;
+  font-family: var(--font-display), system-ui, -apple-system, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.5;
   color: var(--ink-primary);
   background-color: var(--bg-canvas);
-  background-image:
-    radial-gradient(circle at 6% 4%, var(--bg-canvas-glow-1), transparent 42%),
-    radial-gradient(circle at 96% 12%, var(--bg-canvas-glow-2), transparent 38%);
-  background-attachment: fixed;
-  accent-color: var(--brand-pine);
-  caret-color: var(--brand-pine);
+  accent-color: var(--ink-primary);
+  caret-color: var(--ink-primary);
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
@@ -298,6 +294,8 @@ p {
   gap: 0.8rem;
   flex: 1 1 auto;
   background: var(--bg-rail);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 0.8rem 0.68rem;
@@ -326,9 +324,9 @@ p {
 .brand-mark {
   inline-size: 36px;
   block-size: 36px;
-  border-radius: var(--radius-pill);
-  background: var(--brand-pine);
-  color: var(--on-brand-pine);
+  border-radius: 10px;
+  background: var(--pill-obsidian);
+  color: var(--on-pill-obsidian);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -491,9 +489,9 @@ p {
 }
 
 .nav-badge.is-zero {
-  background: var(--safe-bg);
-  color: var(--safe-fg);
-  border-color: var(--safe-border);
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+  border-color: var(--border-subtle);
 }
 
 .sidebar-user-footer {
@@ -517,8 +515,8 @@ p {
   inline-size: 36px;
   block-size: 36px;
   border-radius: var(--radius-pill);
-  background: var(--focal-mint-bg);
-  color: var(--focal-mint-fg);
+  background: var(--pill-obsidian);
+  color: var(--on-pill-obsidian);
   font-family: var(--font-mono), monospace;
   font-size: 0.76rem;
   font-weight: 600;
@@ -619,6 +617,8 @@ p {
   padding: 0.24rem;
   border-radius: var(--radius-pill);
   background: var(--bg-rail);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
   max-inline-size: 100%;
@@ -669,6 +669,13 @@ p {
   border: 1px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
   min-block-size: 44px;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.workspace-switcher .btn {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .workspace-switcher-select {
@@ -679,8 +686,12 @@ p {
   font-size: 0.85rem;
   font-weight: 700;
   min-block-size: 36px;
-  padding-inline-end: 0.25rem;
+  min-inline-size: 0;
+  padding-inline-end: 1.5rem;
   max-inline-size: 185px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .page-header-strip {
@@ -795,6 +806,17 @@ p {
 
   .workspace-switcher-select {
     font-size: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .workspace-switcher-select {
+    max-inline-size: 128px;
+    font-size: 0.92rem;
+  }
+
+  .help-trigger-btn.is-topbar {
+    display: none;
   }
 }
 
@@ -989,7 +1011,7 @@ p {
   max-inline-size: 72ch;
 }
 
-/* Interlocked Mint & Obsidian Focal Card Pair */
+/* Interlocked Swiss Monochrome Focal Card Pair (Featured Pro Frame + Black Curtain) */
 .focal-pair-stack {
   display: flex;
   flex-direction: column;
@@ -1003,8 +1025,10 @@ p {
   overflow: hidden;
   background: var(--focal-mint-bg);
   color: var(--focal-mint-fg);
+  border: 1.5px solid var(--focal-mint-border);
   border-radius: var(--radius-lg);
   padding: 1.2rem 1.35rem 1.35rem;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1024,8 +1048,10 @@ p {
   overflow: hidden;
   background: var(--focal-obsidian-bg);
   color: var(--focal-obsidian-fg);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-lg);
   padding: 1.35rem 1.35rem 1.2rem;
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1079,8 +1105,8 @@ p {
   block-size: 46px;
   border-radius: var(--radius-pill);
   border: 4px solid var(--bg-canvas);
-  background: var(--focal-obsidian-bg);
-  color: var(--focal-obsidian-accent);
+  background: light-dark(#000000, #FFFFFF);
+  color: light-dark(#FFFFFF, #0A0A0C);
   display: grid;
   place-items: center;
   transition: transform var(--dur-fast) var(--ease-out);
@@ -1093,8 +1119,10 @@ p {
 .focal-banner {
   background: var(--focal-mint-bg);
   color: var(--focal-mint-fg);
+  border: 1.5px solid var(--focal-mint-border);
   border-radius: var(--radius-lg);
   padding: clamp(1.15rem, 1.8vw, 1.5rem);
+  box-shadow: var(--shadow-card);
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(250px, 1fr);
   gap: 1.1rem;
@@ -1149,8 +1177,8 @@ p {
 }
 
 .hatch-bar-fill.is-mint {
-  background: var(--focal-mint-bg);
-  border-inline-end: 2px solid var(--focal-mint-fg);
+  background: var(--pill-obsidian);
+  border-inline-end: 0;
 }
 
 .hatch-bar-fill.is-hitl {
@@ -1210,7 +1238,7 @@ p {
 
 .capsule-fill.is-top {
   background: var(--pill-obsidian);
-  border-block-start: 4px solid var(--focal-mint-bg);
+  border-block-start: 3px solid var(--ink-muted);
 }
 
 .capsule-fill.is-warn {
@@ -1284,7 +1312,12 @@ p {
   text-decoration: none;
   transition:
     background-color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out);
+    border-color var(--dur-fast) var(--ease-out),
+    transform 140ms var(--ease-out);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .btn:hover:not(:disabled) {
@@ -1311,6 +1344,15 @@ p {
 .btn-primary:hover:not(:disabled) {
   background: var(--cta-ink-hover);
   border-color: var(--cta-ink-hover);
+}
+
+.btn-primary:disabled,
+.btn-brand:disabled {
+  background: var(--bg-subtle);
+  border-color: var(--border-subtle);
+  color: var(--ink-muted);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .btn-danger {
@@ -1500,8 +1542,11 @@ p {
 
 .select-compact {
   min-block-size: 44px;
-  padding: 0.42rem 0.7rem;
+  padding: 0.42rem 2rem 0.42rem 0.7rem;
   font-size: 0.875rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 1023px) {
@@ -1613,7 +1658,7 @@ input[type="file"]::file-selector-button {
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  background: #0d1310;
+  background: #09090b;
   aspect-ratio: 16 / 9;
 }
 
@@ -1807,9 +1852,9 @@ body:has(dialog[open]) {
 }
 
 .help-trigger-btn:hover {
-  background: var(--safe-bg);
-  border-color: var(--brand-pine);
-  color: var(--brand-pine);
+  background: var(--bg-subtle);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
 }
 
 .guide-dialog {
@@ -1972,8 +2017,8 @@ body:has(dialog[open]) {
   inline-size: 26px;
   block-size: 26px;
   border-radius: var(--radius-pill);
-  background: var(--focal-mint-bg);
-  color: var(--focal-mint-fg);
+  background: var(--pill-obsidian);
+  color: var(--on-pill-obsidian);
   font-family: var(--font-mono), monospace;
   font-size: 0.75rem;
   font-weight: 700;
@@ -2118,9 +2163,9 @@ body:has(dialog[open]) {
 }
 
 .social-chip-toggle.is-active {
-  background: var(--safe-bg);
-  border-color: var(--brand-pine);
-  box-shadow: inset 0 0 0 1px var(--brand-pine);
+  background: var(--bg-subtle);
+  border-color: var(--ink-primary);
+  box-shadow: inset 0 0 0 1px var(--ink-primary);
 }
 
 .social-chip-name {
@@ -2228,10 +2273,10 @@ body:has(dialog[open]) {
 .social-primary-tag {
   font-size: 0.66rem;
   font-weight: 700;
-  padding: 0.08rem 0.38rem;
+  padding: 0.08rem 0.42rem;
   border-radius: var(--radius-pill);
-  background: var(--focal-mint-bg);
-  color: var(--focal-mint-fg);
+  background: var(--pill-obsidian);
+  color: var(--on-pill-obsidian);
 }
 
 .social-input-field-wrap {
@@ -2352,9 +2397,9 @@ body:has(dialog[open]) {
 }
 
 .social-link-pill:hover {
-  background: var(--safe-bg);
-  border-color: var(--brand-pine);
-  color: var(--safe-fg);
+  background: var(--bg-subtle);
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
 }
 
 .social-link-meta {
@@ -2369,7 +2414,7 @@ body:has(dialog[open]) {
 }
 
 .social-link-pill:hover .social-link-platform {
-  color: var(--safe-fg);
+  color: var(--ink-primary);
 }
 
 .social-link-ext {
@@ -2378,7 +2423,7 @@ body:has(dialog[open]) {
 }
 
 .social-link-pill:hover .social-link-ext {
-  color: var(--safe-fg);
+  color: var(--ink-primary);
 }
 
 @media (max-width: 560px) {
@@ -2418,8 +2463,8 @@ body:has(dialog[open]) {
   block-size: 76px;
   border-radius: var(--radius-pill);
   border: 2px solid var(--border-subtle);
-  background: var(--focal-mint-bg);
-  color: var(--focal-mint-fg);
+  background: var(--pill-obsidian);
+  color: var(--on-pill-obsidian);
   overflow: hidden;
   display: grid;
   place-items: center;
@@ -2537,14 +2582,14 @@ body:has(dialog[open]) {
 }
 
 .auth-bento-tile.is-mint {
-  background: var(--focal-mint-bg);
-  border-color: var(--focal-mint-bg);
-  color: var(--focal-mint-fg);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-primary);
 }
 
 .auth-bento-tile.is-mint p,
 .auth-bento-tile.is-mint strong {
-  color: var(--focal-mint-fg);
+  color: var(--ink-primary);
 }
 
 .auth-bento-tile.is-obsidian {
@@ -2651,9 +2696,9 @@ body:has(dialog[open]) {
 }
 
 .intent-card.is-selected {
-  background: var(--safe-bg);
-  border-color: var(--brand-pine);
-  box-shadow: inset 0 0 0 1px var(--brand-pine);
+  background: var(--bg-subtle);
+  border-color: var(--ink-primary);
+  box-shadow: inset 0 0 0 1px var(--ink-primary);
 }
 
 .intent-card-title {
@@ -2663,7 +2708,7 @@ body:has(dialog[open]) {
 }
 
 .intent-card.is-selected .intent-card-title {
-  color: var(--safe-fg);
+  color: var(--ink-primary);
 }
 
 .intent-card-desc {
@@ -2851,3 +2896,4 @@ body:has(dialog[open]) {
     scroll-behavior: auto !important;
   }
 }
+

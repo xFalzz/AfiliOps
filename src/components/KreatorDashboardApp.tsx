@@ -647,13 +647,10 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
           <div className="sidebar-brand-row">
             <div className="brand-lockup">
               <span className="brand-mark" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M4 18L10 6L15 15L18 10L21 18H4Z"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinejoin="round"
-                  />
+                <svg width="20" height="20" viewBox="0 0 64 64" fill="none">
+                  <path d="M27.2 12.5H30.6V25.5L20.2 51H11.2L27.2 12.5Z" fill="currentColor" />
+                  <path d="M33.4 12.5H36.8L52.8 51H43.8L33.4 25.5V12.5Z" fill="currentColor" />
+                  <circle cx="32" cy="45.2" r="5" fill="currentColor" />
                 </svg>
               </span>
               <span className="brand-name sidebar-label-text">AfiliOps</span>
@@ -684,7 +681,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
           </div>
 
           <div className="sidebar-campaign-box">
-            <span className="status-chip status-safe">Kreator &amp; Afiliator</span>
+            <span className="status-chip">Kreator &amp; Afiliator</span>
             <span className="text-xs muted">
               Akun: <strong className="mono">{user.creatorHandle || "Belum diatur"}</strong>
             </span>
@@ -896,7 +893,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                     <article className="surface-card stack-md" style={{ justifyContent: "space-between" }}>
                       <div className="stack-sm">
                         <div className="row-wrap">
-                          <span className="status-chip status-safe">
+                          <span className="status-chip">
                             {memberships.length} Brand Tergabung
                           </span>
                           <span className="status-chip">
@@ -915,7 +912,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                       <div className="form-grid-2">
                         <div className="surface-subtle stack-xs">
                           <span className="text-xs muted">Video Siap Tayang</span>
-                          <strong className="kpi-value kpi-value-safe mono">{readyCount}</strong>
+                          <strong className="kpi-value mono">{readyCount}</strong>
                           <span className="text-xs muted">Dari {submissions.length} draf terkirim</span>
                         </div>
                         <div className="surface-subtle stack-xs">
@@ -1037,7 +1034,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                               <div className="row-between">
                                 <div className="row-wrap">
                                   <strong>{c.name}</strong>
-                                  <span className="status-chip status-safe">{c.brandName}</span>
+                                  <span className="status-chip">{c.brandName}</span>
                                 </div>
                                 <span className="status-chip">{c.niche}</span>
                               </div>

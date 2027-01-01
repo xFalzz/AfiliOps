@@ -78,9 +78,9 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           "Memantau kesehatan kampanye, skor kepatuhan draf video, dana yang terselamatkan, dan komisi bersih dalam satu layar.",
         steps: [
           {
-            title: "Periksa Sorotan Finansial (Kartu Mint & Obsidian)",
+            title: "Periksa Sorotan Finansial (Kartu Sorotan & Obsidian)",
             detail:
-              "Kartu hijau menampilkan total dana yang terselamatkan dari pesanan batal/retur dan penahanan dana; kartu hitam menampilkan total komisi bersih dari pesanan valid. Klik tombol panah di tengah untuk langsung ke Laporan Komisi.",
+              "Kartu putih bergaris tegas menampilkan total dana yang terselamatkan dari pesanan batal/retur dan penahanan dana; kartu hitam menampilkan total komisi bersih dari pesanan valid. Klik tombol panah di tengah untuk langsung ke Laporan Komisi.",
           },
           {
             title: "Pantau Grafik Batang & Tren Skor Video",
@@ -200,11 +200,11 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           {
             title: "Kirim atau Unduh Panduan Perbaikan",
             detail:
-              "Klik 'Salin Panduan' untuk chat ke kreator, 'Unduh JSON Edit' untuk panduan potongan terstruktur, atau klik 'Buka Luna Studio (Lokal)' jika Luna berjalan di komputer Anda (127.0.0.1:8000).",
+              "Klik 'Salin Panduan' untuk dikirim lewat chat ke kreator, 'Unduh Panduan Edit' untuk menyimpan catatan potongan, atau klik 'Buka Luna Studio (Lokal)' jika aplikasi editor berjalan di komputer Anda.",
           },
         ],
         tips: [
-          "Jika Luna Local Studio tidak menyala, Mode Cloud tetap berfungsi penuh langsung dari browser.",
+          "Jika Editor Video Luna tidak menyala, seluruh pemeriksaan tetap berjalan penuh langsung dari browser.",
           "Pelanggaran kritis otomatis mengirim draf ke antrean Persetujuan agar tidak langsung memblokir kreator tanpa izin Anda.",
         ],
         roleScopeNote:
@@ -403,7 +403,7 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           {
             title: "Siapkan Panduan Revisi atau Edit Lokal",
             detail:
-              "Salin panduan per detik untuk kreator, unduh JSON Edit, atau buka Luna Local Studio jika terpasang di komputer Anda.",
+              "Salin panduan per detik untuk kreator, unduh Panduan Edit, atau buka Editor Video Luna jika terpasang di komputer Anda.",
           },
         ],
         tips: [
@@ -586,7 +586,7 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           {
             title: "Ubah Kata Sandi atau Keluar Semua Perangkat",
             detail:
-              "Buka tab 'Keamanan & Sesi' untuk memperbarui kata sandi akun, mengunduh arsip data pribadi (JSON), atau memutus sesi login di perangkat lain.",
+              "Buka tab 'Keamanan & Sesi' untuk memperbarui kata sandi akun, mengunduh salinan arsip data pribadi, atau memutus sesi masuk di perangkat lain.",
           },
         ],
         tips: [
@@ -619,7 +619,7 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           {
             title: "Cek Status Video & Komisi",
             detail:
-              "Kartu hijau menampilkan total estimasi komisi bersih Anda; kartu hitam menampilkan jumlah pesanan valid beserta tingkat retur.",
+              "Kartu putih bergaris tegas menampilkan total estimasi komisi bersih Anda; kartu hitam menampilkan jumlah pesanan valid beserta tingkat retur.",
           },
           {
             title: "Mulai Aksi Cepat",
@@ -775,7 +775,7 @@ export const ROLE_GUIDES: Readonly<Record<GuideRoleKey, RoleGuideCatalog>> = {
           {
             title: "Perbarui Kata Sandi & Unduh Salinan Data Akun",
             detail:
-              "Pada tab 'Keamanan & Sesi', ganti kata sandi secara berkala, unduh arsip data pribadi (JSON), atau keluar dari semua perangkat jika perangkat Anda hilang.",
+              "Pada tab 'Keamanan & Sesi', ganti kata sandi secara berkala, unduh salinan arsip data pribadi, atau keluar dari semua perangkat jika perangkat Anda hilang.",
           },
         ],
         tips: [

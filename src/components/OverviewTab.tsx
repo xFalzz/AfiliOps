@@ -242,9 +242,9 @@ export function OverviewTab({
 
           <div className="focal-obsidian-card">
             <svg className="focal-rings" viewBox="0 0 160 160" fill="none" aria-hidden="true">
-              <circle cx="110" cy="110" r="34" stroke="#86F0A8" strokeWidth="1.2" />
-              <circle cx="110" cy="110" r="54" stroke="#86F0A8" strokeWidth="1.2" />
-              <circle cx="110" cy="110" r="74" stroke="#86F0A8" strokeWidth="1.2" />
+              <circle cx="110" cy="110" r="34" stroke="currentColor" strokeWidth="1.2" />
+              <circle cx="110" cy="110" r="54" stroke="currentColor" strokeWidth="1.2" />
+              <circle cx="110" cy="110" r="74" stroke="currentColor" strokeWidth="1.2" />
             </svg>
             <span className="text-sm" style={{ fontWeight: 700, opacity: 0.9 }}>
               Total Komisi Bersih

@@ -633,7 +633,7 @@ export function ProfileSettingsPanel({
           className="btn btn-sm"
           download="afiliops-data-akun.json"
         >
-          Unduh Data Akun (JSON)
+          Unduh Arsip Data Akun
         </a>
       </div>
 
@@ -1287,7 +1287,7 @@ export function ProfileSettingsPanel({
                   className="btn btn-sm"
                   download="afiliops-data-akun.json"
                 >
-                  Unduh Salinan Data (JSON)
+                  Unduh Salinan Data
                 </a>
                 <button
                   type="button"

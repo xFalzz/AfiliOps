@@ -252,8 +252,10 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
         <div className="auth-aside-topbar">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
+              <svg width="18" height="18" viewBox="0 0 64 64" fill="none">
+                <path d="M27.2 12.5H30.6V25.5L20.2 51H11.2L27.2 12.5Z" fill="currentColor" />
+                <path d="M33.4 12.5H36.8L52.8 51H43.8L33.4 25.5V12.5Z" fill="currentColor" />
+                <circle cx="32" cy="45.2" r="5" fill="currentColor" />
               </svg>
             </span>
             <span className="brand-name">AfiliOps</span>
@@ -300,7 +302,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
               <strong>Audit Draf Video &amp; Naskah</strong>
               <p className="text-sm">
                 Deteksi klaim berlebihan dan kelengkapan brief per detik sebelum video dipublikasikan,
-                siap disambungkan ke Luna Local Studio.
+                siap dilanjutkan ke Editor Video Luna.
               </p>
             </article>
 
@@ -333,8 +335,10 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
         <div className="auth-mobile-header">
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                <path d="M4 17L10 7l4 6 3-4 3 8H4z" />
+              <svg width="18" height="18" viewBox="0 0 64 64" fill="none">
+                <path d="M27.2 12.5H30.6V25.5L20.2 51H11.2L27.2 12.5Z" fill="currentColor" />
+                <path d="M33.4 12.5H36.8L52.8 51H43.8L33.4 25.5V12.5Z" fill="currentColor" />
+                <circle cx="32" cy="45.2" r="5" fill="currentColor" />
               </svg>
             </span>
             <span className="brand-name">AfiliOps</span>
