@@ -1,0 +1,38 @@
+AfiliOps Landing Page - Changelogs (Branch: FE-WebPage)
+Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
+Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
+================================================================================
+
+[2027-01-01 16:08 WIB] [ADDED] Setup pencatatan changelog otomatis & aturan AI Agent
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [ADDED] apps/landing/changelogs.txt
+  * [ADDED] apps/landing/scripts/update-changelog.mjs
+  * [UPDATED] apps/landing/AGENTS.md
+- Ringkasan: Menambahkan file changelogs.txt, aturan wajib AI Agent di AGENTS.md, serta skrip + Git pre-commit hook lokal (khusus branch FE-WebPage) agar setiap perubahan di apps/landing/ otomatis tercatat tanpa menduplikasi entri manual.
+
+[2027-01-01 15:59 WIB] [ADDED] Inisialisasi aplikasi AfiliOps Landing Page & Interactive Sandbox (commit 843d5c9)
+- Branch   : FE-WebPage
+- Sumber   : AI Agent / Git History (843d5c9)
+- File     :
+  * [ADDED] apps/landing/.env.example
+  * [ADDED] apps/landing/.gitignore
+  * [ADDED] apps/landing/AGENTS.md
+  * [ADDED] apps/landing/README.md
+  * [ADDED] apps/landing/eslint.config.mjs
+  * [ADDED] apps/landing/next.config.ts
+  * [ADDED] apps/landing/package-lock.json
+  * [ADDED] apps/landing/package.json
+  * [ADDED] apps/landing/tsconfig.json
+  * [ADDED] apps/landing/src/app/globals.css
+  * [ADDED] apps/landing/src/app/icon.svg
+  * [ADDED] apps/landing/src/app/layout.tsx
+  * [ADDED] apps/landing/src/app/page.tsx
+  * [ADDED] apps/landing/src/components/FaqAccordion.tsx
+  * [ADDED] apps/landing/src/components/InteractiveSandbox.tsx
+  * [ADDED] apps/landing/src/components/Navbar.tsx
+  * [ADDED] apps/landing/src/components/PortalAndRulebookTabs.tsx
+  * [ADDED] apps/landing/src/lib/config.ts
+  * [ADDED] apps/landing/src/lib/landing-data.ts
+- Ringkasan: Rilis awal aplikasi landing page publik AfiliOps (19 file) di apps/landing lengkap dengan konfigurasi integrasi URL dashboard, simulator interaktif Fase A/B, tab portal & rulebook, FAQ accordion, dan navbar responsif dengan toggle tema terang/gelap.
