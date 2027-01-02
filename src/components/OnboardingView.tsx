@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { AuthenticatedActor } from "@/lib/supabase/server";
 import {
   sanitizeSocialAccounts,
@@ -35,6 +35,34 @@ export function OnboardingView({ user }: OnboardingViewProps) {
   });
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "dark" || saved === "light") {
+        const t = window.setTimeout(() => setTheme(saved), 0);
+        return () => window.clearTimeout(t);
+      }
+      const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const t = window.setTimeout(() => setTheme(prefersDark ? "dark" : "light"), 0);
+      return () => window.clearTimeout(t);
+    } catch {
+      return undefined;
+    }
+  }, []);
+
+  function toggleTheme() {
+    const next = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    try {
+      localStorage.setItem("color-scheme", next);
+      const meta = document.querySelector('meta[name="color-scheme"]');
+      if (meta) meta.setAttribute("content", next);
+    } catch {
+      // Ignore storage access errors in private browsing.
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -93,7 +121,7 @@ export function OnboardingView({ user }: OnboardingViewProps) {
   }
 
   return (
-    <main id="main-content" className="auth-main" style={{ minBlockSize: "100dvh", border: 0 }}>
+    <main id="main-content" className="auth-main onboarding-main" style={{ minBlockSize: "100dvh", border: 0 }}>
       <div className="auth-card auth-card-wide stack-md">
         <div className="row-between">
           <div className="brand-lockup">
@@ -113,6 +141,15 @@ export function OnboardingView({ user }: OnboardingViewProps) {
               variant="topbar"
               label="Panduan cara memilih jalur ruang kerja"
             />
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Ubah ke tema terang" : "Ubah ke tema gelap"}
+            >
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+              <span className="theme-toggle-text">{theme === "dark" ? "Terang" : "Gelap"}</span>
+            </button>
             <button type="button" className="btn btn-sm" onClick={handleLogout}>
               Keluar
             </button>
@@ -134,7 +171,7 @@ export function OnboardingView({ user }: OnboardingViewProps) {
           </div>
         )}
 
-        <div className="tab-segmented" role="group" aria-label="Pilih cara memulai">
+        <div className="tab-segmented tab-segmented-3" role="group" aria-label="Pilih cara memulai">
           <button
             type="button"
             className="tab-segmented-btn"

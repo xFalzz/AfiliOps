@@ -332,7 +332,7 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
       </aside>
 
       <main id="main-content" className="auth-main">
-        <div className="auth-mobile-header">
+        <div className={`auth-mobile-header ${mode === "register" ? "is-wide" : ""}`}>
           <div className="brand-lockup">
             <span className="brand-mark" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 64 64" fill="none">
@@ -344,7 +344,12 @@ export function AuthPageView({ mode, initialError }: AuthPageViewProps) {
             <span className="brand-name">AfiliOps</span>
             <span className="brand-tag">Multi-Brand</span>
           </div>
-          <div className="row-wrap">
+          <div className="auth-mobile-actions">
+            {mainSiteUrl && (
+              <a href={mainSiteUrl} className="btn btn-sm auth-home-link">
+                Beranda Utama
+              </a>
+            )}
             <HelpGuideTrigger
               role="auth"
               featureId={mode}

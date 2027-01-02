@@ -302,10 +302,21 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     if (!mobileOpen) return;
     const triggerEl = mobileTriggerRef.current;
     const prevFocus = document.activeElement as HTMLElement | null;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
     const closeBtn = sidebarRef.current?.querySelector<HTMLButtonElement>(
       ".sidebar-close-mobile-btn",
     );
     closeBtn?.focus();
+
+    const mq = window.matchMedia("(min-width: 1025px)");
+    const onResize = (ev: MediaQueryListEvent) => {
+      if (ev.matches) setMobileOpen(false);
+    };
+    mq.addEventListener("change", onResize);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -330,6 +341,9 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      mq.removeEventListener("change", onResize);
       window.removeEventListener("keydown", onKeyDown);
       (triggerEl ?? prevFocus)?.focus?.();
     };
@@ -795,13 +809,22 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
               type="button"
               className="mobile-menu-trigger"
               aria-expanded={mobileOpen}
+              aria-label="Buka menu navigasi"
               onClick={() => setMobileOpen(true)}
             >
-              Menu
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 7H20M4 12H20M4 17H20"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Menu</span>
             </button>
 
             <div className="workspace-switcher">
-              <span className="text-xs muted" style={{ fontWeight: 600 }}>
+              <span className="text-xs muted workspace-switcher-label">
                 Brand:
               </span>
               <label htmlFor="kr-brand-filter" className="sr-only">
@@ -1710,8 +1733,7 @@ export function KreatorDashboardApp({ initialUser }: { readonly initialUser: Aut
                     <input
                       id="kr-draft-search"
                       type="search"
-                      className="input"
-                      style={{ maxWidth: "260px" }}
+                      className="input search-input-inline"
                       placeholder="Cari brand, caption, atau versi..."
                       value={draftSearch}
                       onChange={(e) => setDraftSearch(e.target.value)}

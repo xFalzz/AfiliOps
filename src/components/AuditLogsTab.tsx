@@ -152,8 +152,7 @@ export function AuditLogsTab({
           <input
             id="audit-search"
             type="search"
-            className="input"
-            style={{ width: "220px" }}
+            className="input search-input-inline"
             placeholder="Cari aktivitas..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}

@@ -117,7 +117,7 @@ export function StoryboardCanvas({
 
     if (activeViolation) {
       const isCrit = activeViolation.severity === "CRITICAL";
-      ctx.fillStyle = isCrit ? "#331215" : "#2D2109";
+      ctx.fillStyle = isCrit ? "#0F1E3A" : "#2D2109";
       ctx.fillRect(28, 318, w - 56, 46);
       ctx.strokeStyle = isCrit ? "#8DB8FB" : "#FCD34D";
       ctx.lineWidth = 2;
@@ -187,7 +187,7 @@ export function StoryboardCanvas({
                   key={v.id}
                   type="button"
                   className={`marker-pin ${v.severity === "CRITICAL" ? "" : "is-warning"}`}
-                  style={{ left: `${pct}%` }}
+                  style={{ left: `clamp(32px, ${pct}%, calc(100% - 32px))` }}
                   onClick={() => {
                     setPlaying(false);
                     onSeek(v.timestampSec);

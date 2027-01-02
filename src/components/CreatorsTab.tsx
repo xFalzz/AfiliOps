@@ -207,7 +207,7 @@ export function CreatorsTab({ creators, onDataMutated }: CreatorsTabProps) {
               dan komisi otomatis dipakai saat menghitung laporan penjualan.
             </p>
           </div>
-          <div className="field-group" style={{ minWidth: "210px" }}>
+          <div className="field-group search-input-inline">
             <label htmlFor="creator-search" className="sr-only">
               Cari kreator
             </label>

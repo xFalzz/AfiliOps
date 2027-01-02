@@ -818,9 +818,9 @@ export function ProfileSettingsPanel({
             )}
 
             <div className="surface-subtle row-between">
-              <div className="stack-xs">
+              <div className="stack-xs" style={{ minInlineSize: 0 }}>
                 <span className="text-xs muted">ID Akun Unik</span>
-                <span className="text-xs mono">{liveUser.id}</span>
+                <span className="text-xs mono" style={{ overflowWrap: "anywhere" }}>{liveUser.id}</span>
               </div>
               <button type="button" className="btn btn-sm" onClick={() => void copyAccountId()}>
                 {copiedUserId ? "Tersalin" : "Salin ID"}

@@ -522,6 +522,11 @@ export function AfiliOpsDashboardApp({
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
 
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
     const focusables = Array.from(
       sidebar.querySelectorAll<HTMLElement>(
         'a[href], button:not(:disabled), select:not(:disabled), input:not(:disabled)',
@@ -529,6 +534,12 @@ export function AfiliOpsDashboardApp({
     ).filter((el) => el.offsetParent !== null);
 
     focusables[0]?.focus();
+
+    const mq = window.matchMedia("(min-width: 1025px)");
+    const onResize = (ev: MediaQueryListEvent) => {
+      if (ev.matches) setMobileDrawerOpen(false);
+    };
+    mq.addEventListener("change", onResize);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -549,7 +560,12 @@ export function AfiliOpsDashboardApp({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      mq.removeEventListener("change", onResize);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [mobileDrawerOpen]);
 
   useEffect(() => {
@@ -953,11 +969,19 @@ export function AfiliOpsDashboardApp({
               aria-label="Buka menu navigasi"
               onClick={() => setMobileDrawerOpen(true)}
             >
-              Menu
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4 7H20M4 12H20M4 17H20"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Menu</span>
             </button>
 
             <div className="workspace-switcher">
-              <span className="text-xs muted" style={{ fontWeight: 600 }}>
+              <span className="text-xs muted workspace-switcher-label">
                 Brand:
               </span>
               {availableBrands.length > 0 ? (
@@ -986,8 +1010,7 @@ export function AfiliOpsDashboardApp({
               {(isOwner || user.isPlatformDeveloper) && (
                 <button
                   type="button"
-                  className="btn btn-sm"
-                  style={{ minBlockSize: "34px", padding: "0.2rem 0.7rem", whiteSpace: "nowrap", flexShrink: 0 }}
+                  className="btn btn-sm workspace-add-btn"
                   onClick={() => {
                     setBrandFormError(null);
                     setBrandModalOpen(true);

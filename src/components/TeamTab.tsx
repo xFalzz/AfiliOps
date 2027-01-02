@@ -451,8 +451,7 @@ export function TeamTab({
             <input
               id="team-search"
               type="search"
-              className="input"
-              style={{ maxWidth: "230px" }}
+              className="input search-input-inline"
               placeholder="Cari nama atau email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

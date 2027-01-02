@@ -330,8 +330,7 @@ export function PayoutsTab({
             <input
               id="payout-search"
               type="search"
-              className="input"
-              style={{ width: "220px" }}
+              className="input search-input-inline"
               placeholder="Cari akun kreator..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
