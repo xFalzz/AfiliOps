@@ -232,6 +232,63 @@ const EXPORT_PRESETS: readonly SwitchOption[] = [
   { id: "Fashion", label: "Fashion" },
 ];
 
+const EXPORT_SCROLL_STAGES = [
+  {
+    ratio: "9:16",
+    format: "Panduan",
+    preset: "BPOM",
+    channel: "TikTok Shop & Reels",
+    title: "Paket Revisi & Slip Bersih",
+    metricLeft: "0 Klaim Kritis",
+    metricRight: "Rp 2.030.000",
+  },
+  {
+    ratio: "3:4",
+    format: "Subtitle",
+    preset: "BPOM",
+    channel: "Shopee Video & IG",
+    title: "Teks Layar Aman Per Detik",
+    metricLeft: "2 Subtitle Ditambal",
+    metricRight: "Skor 55 -> 92",
+  },
+  {
+    ratio: "4:5",
+    format: "Panduan",
+    preset: "F&B",
+    channel: "Instagram Feed & Ads",
+    title: "Panduan Potong Tanpa Reshoot",
+    metricLeft: "Audio 00:03-00:06",
+    metricRight: "Siap Tayang",
+  },
+  {
+    ratio: "1:1",
+    format: "Laporan",
+    preset: "F&B",
+    channel: "Katalog Shopee & Tokopedia",
+    title: "Rekap Slip Komisi Bersih",
+    metricLeft: "24 Retur Dipotong",
+    metricRight: "Hemat Rp 2,45 Jt",
+  },
+  {
+    ratio: "4:3",
+    format: "Video",
+    preset: "Fashion",
+    channel: "Etalase Live & Presentasi",
+    title: "Pratinjau Video Pra-Tayang",
+    metricLeft: "Aturan Bahan Lolos",
+    metricRight: "Skor 96/100",
+  },
+  {
+    ratio: "16:9",
+    format: "Video",
+    preset: "Fashion",
+    channel: "YouTube & Layar Lebar",
+    title: "Arsip Kampanye & Bukti Audit",
+    metricLeft: "Semua Kanal Sinkron",
+    metricRight: "Terkunci Aman",
+  },
+] as const;
+
 const DEVICE_STAGES = [
   {
     id: "desktop" as const,
@@ -365,6 +422,7 @@ export function PremotioStoryCinema() {
   const [exportRatio, setExportRatio] = useState("9:16");
   const [exportFormat, setExportFormat] = useState("Panduan");
   const [exportPreset, setExportPreset] = useState("BPOM");
+  const manualExportLockRef = useRef(false);
 
   const [customInput, setCustomInput] = useState("");
   const [customReply, setCustomReply] = useState<{
@@ -442,6 +500,7 @@ export function PremotioStoryCinema() {
     let lastChatVis = false;
     let lastAgentTurn = 0;
     let lastDeviceIdx = 0;
+    let lastExportStageIdx = -1;
     let libCharsSettled = false;
 
     const readTarget = () => clamp01((window.scrollY - storyTop) / scrollable);
@@ -618,7 +677,31 @@ export function PremotioStoryCinema() {
 
       // Scene 9: Export (strict non-overlapping window: 0.924 -> 1.05)
       const exportOp = sceneOpacity(current, 0.924, 0.94, 0.995, 1.05);
-      applySceneVisibility(exportSecRef.current, exportOp);
+      if (applySceneVisibility(exportSecRef.current, exportOp)) {
+        const exportLocal = clamp01((current - 0.93) / 0.064);
+        const nextExportIdx = Math.min(
+          EXPORT_SCROLL_STAGES.length - 1,
+          Math.floor(exportLocal * EXPORT_SCROLL_STAGES.length)
+        );
+        if (nextExportIdx !== lastExportStageIdx) {
+          const crossedBoundary = lastExportStageIdx !== -1;
+          lastExportStageIdx = nextExportIdx;
+          if (crossedBoundary) {
+            manualExportLockRef.current = false;
+          }
+          if (!manualExportLockRef.current) {
+            const stage = EXPORT_SCROLL_STAGES[nextExportIdx];
+            if (stage) {
+              setExportRatio(stage.ratio);
+              setExportFormat(stage.format);
+              setExportPreset(stage.preset);
+            }
+          }
+        }
+      } else if (lastExportStageIdx !== -1) {
+        lastExportStageIdx = -1;
+        manualExportLockRef.current = false;
+      }
 
       const isGray = current >= 0.612 && current <= 0.698;
       const nextSurface = isGray ? "gray" : "light";
@@ -671,6 +754,25 @@ export function PremotioStoryCinema() {
   const activeSwatch = BG_SWATCHES[activeSwatchIdx] ?? BG_SWATCHES[0];
   const activeLayer = SHOWCASE_LAYERS[activeLayerIdx] ?? SHOWCASE_LAYERS[0];
   const activeExportMedia = EXPORT_PREVIEW_BY_FORMAT[exportFormat] ?? EXPORT_PREVIEW_BY_FORMAT.Panduan;
+  const activeExportStage =
+    EXPORT_SCROLL_STAGES.find((stage) => stage.ratio === exportRatio) ?? EXPORT_SCROLL_STAGES[0];
+  const exportShapeGroup =
+    exportRatio === "1:1" ? "square" : exportRatio === "4:3" || exportRatio === "16:9" ? "wide" : "portrait";
+
+  const handleManualExportRatio = (next: string) => {
+    manualExportLockRef.current = true;
+    setExportRatio(next);
+  };
+
+  const handleManualExportFormat = (next: string) => {
+    manualExportLockRef.current = true;
+    setExportFormat(next);
+  };
+
+  const handleManualExportPreset = (next: string) => {
+    manualExportLockRef.current = true;
+    setExportPreset(next);
+  };
   const activeCategory = MODULE_CATEGORIES[activeCatIdx] ?? MODULE_CATEGORIES[0];
   const currentAgentTurn = AGENT_TURNS[activeAgentTurn] ?? AGENT_TURNS[0];
   const activeDevice = DEVICE_STAGES[activeDeviceIdx] ?? DEVICE_STAGES[0];
@@ -704,15 +806,15 @@ export function PremotioStoryCinema() {
   const exportCardBox = useMemo(() => {
     switch (exportRatio) {
       case "16:9":
-        return { width: "26rem", height: "14.6rem" };
+        return { width: "26.5rem", height: "15.6rem" };
       case "4:3":
-        return { width: "22rem", height: "16.5rem" };
+        return { width: "22.5rem", height: "17.2rem" };
       case "1:1":
-        return { width: "19.5rem", height: "19.5rem" };
+        return { width: "20rem", height: "20rem" };
       case "4:5":
-        return { width: "17.5rem", height: "21.8rem" };
+        return { width: "18rem", height: "22rem" };
       case "3:4":
-        return { width: "17rem", height: "22.6rem" };
+        return { width: "17.2rem", height: "22.8rem" };
       default:
         return { width: "14.5rem", height: "25.5rem" };
     }
@@ -1764,7 +1866,7 @@ export function PremotioStoryCinema() {
                   <ClippedSwitch
                     options={EXPORT_RATIOS}
                     value={exportRatio}
-                    onChange={setExportRatio}
+                    onChange={handleManualExportRatio}
                     ariaLabel="Rasio format video"
                   />
                 </div>
@@ -1773,21 +1875,21 @@ export function PremotioStoryCinema() {
                   <ClippedSwitch
                     options={EXPORT_FORMATS}
                     value={exportFormat}
-                    onChange={setExportFormat}
+                    onChange={handleManualExportFormat}
                     ariaLabel="Format keluaran AfiliOps"
                   />
                   <ClippedSwitch
                     options={EXPORT_PRESETS}
                     value={exportPreset}
-                    onChange={setExportPreset}
+                    onChange={handleManualExportPreset}
                     ariaLabel="Preset industri UMKM"
                   />
-                  <span className="export__kinds">TikTok Shop &amp; Shopee</span>
+                  <span className="export__kinds">{activeExportStage.channel}</span>
                 </div>
               </div>
 
-              <div className="export__mobile-card">
-                <div className="export__mobile-shot">
+              <div className="export__mobile-card" data-ratio-group={exportShapeGroup}>
+                <div className="export__mobile-shot" data-ratio-group={exportShapeGroup}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={activeExportMedia.img}
@@ -1801,7 +1903,7 @@ export function PremotioStoryCinema() {
                 </div>
                 <div className="export__mobile-meta">
                   <span className="mono">{exportRatio} · {exportFormat} · {exportPreset}</span>
-                  <strong>{activeExportMedia.label}</strong>
+                  <strong>{activeExportStage.title}</strong>
                 </div>
               </div>
 
@@ -1818,12 +1920,18 @@ export function PremotioStoryCinema() {
             </div>
 
             <div className="export__formats" aria-hidden="true">
-              <span className="export__shape export__shape--portrait" />
-              <span className="export__shape export__shape--square" />
-              <span className="export__shape export__shape--wide" />
+              <span
+                className={`export__shape export__shape--portrait ${exportShapeGroup === "portrait" ? "is-active" : ""}`}
+              />
+              <span
+                className={`export__shape export__shape--square ${exportShapeGroup === "square" ? "is-active" : ""}`}
+              />
+              <span
+                className={`export__shape export__shape--wide ${exportShapeGroup === "wide" ? "is-active" : ""}`}
+              />
 
-              <div className="export__active-card" style={exportCardBox}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78 }}>
+              <div className="export__active-card" style={exportCardBox} data-ratio={exportRatio}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78, flexShrink: 0 }}>
                   <span className="mono">{exportRatio}</span>
                   <span className="mono">{exportFormat}</span>
                 </div>
@@ -1841,18 +1949,18 @@ export function PremotioStoryCinema() {
                   />
                 </div>
 
-                <div>
-                  <div className="mono" style={{ fontSize: "0.66rem", opacity: 0.7, marginBottom: "0.2rem" }}>
+                <div style={{ flexShrink: 0 }}>
+                  <div className="mono" style={{ fontSize: "0.66rem", opacity: 0.7, marginBottom: "0.18rem" }}>
                     ATURAN {exportPreset} · {activeExportMedia.label}
                   </div>
-                  <div style={{ fontSize: "1.18rem", fontWeight: 500, lineHeight: 1.08 }}>
-                    Paket Revisi &amp; Slip Bersih
+                  <div style={{ fontSize: "1.12rem", fontWeight: 500, lineHeight: 1.08 }}>
+                    {activeExportStage.title}
                   </div>
                 </div>
 
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78 }}>
-                  <span>0 Klaim Kritis</span>
-                  <span className="mono">Rp 2.030.000</span>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.74rem", opacity: 0.78, flexShrink: 0 }}>
+                  <span>{activeExportStage.metricLeft}</span>
+                  <span className="mono">{activeExportStage.metricRight}</span>
                 </div>
               </div>
             </div>
