@@ -10,11 +10,9 @@ export function StartCtaSection() {
         <div className="start__words">
           <h2 id="start-title" className="start__title">
             <span>
-              Unggah draf Anda. Lihat hasilnya{" "}
+              Unggah draf Anda. Lihat hasilnya langsung{" "}
               <span className="start__bracket">
-                <span>
-                  langsung <span aria-hidden="true">(</span>
-                </span>
+                <span aria-hidden="true">(</span>
                 <span className="start__marquee">
                   <span className="start__marquee-size" data-word="patuh" aria-hidden="true" />
                   <span className="start__marquee-track">
@@ -37,7 +35,6 @@ export function StartCtaSection() {
           <ElasticButton
             label="Mulai sekarang"
             href={DASHBOARD_REGISTER_URL}
-            external
             variant="primary"
             size="l"
             dataCta="start-register"

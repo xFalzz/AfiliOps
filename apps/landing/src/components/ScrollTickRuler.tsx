@@ -33,8 +33,9 @@ export function ScrollTickRuler() {
     let stageEl = document.querySelector<HTMLElement>(".story__stage");
 
     const syncMetrics = () => {
-      cssW = Math.max(1, canvas.clientWidth || 32);
-      cssH = Math.max(1, canvas.clientHeight || window.innerHeight);
+      cssW = canvas.clientWidth;
+      cssH = canvas.clientHeight;
+      if (cssW <= 0 || cssH <= 0) return;
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       const footerEl = document.querySelector<HTMLElement>(".app-footer");
@@ -60,6 +61,7 @@ export function ScrollTickRuler() {
 
     const draw = () => {
       raf = 0;
+      if (cssW <= 0 || cssH <= 0 || window.innerWidth <= 768) return;
       const w = canvas.width;
       const h = canvas.height;
       const scrollY = window.scrollY;
@@ -91,7 +93,7 @@ export function ScrollTickRuler() {
           hoverIdx !== null ? Math.exp(-((i - hoverIdx) * (i - hoverIdx)) / 18) * 0.65 : 0;
         const bulge = Math.min(1, Math.max(scrollBulge, hoverBulge));
 
-        const tickW = (5 + bulge * 14) * dpr;
+        const tickW = Math.min(w - Math.round(1 * dpr), (4.5 + bulge * 12) * dpr);
         const inFooter = cssY >= fTop && cssY <= fBot;
 
         if (inFooter) {

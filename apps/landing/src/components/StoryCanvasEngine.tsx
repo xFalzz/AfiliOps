@@ -360,16 +360,16 @@ function bakeShortcutSlabSprite(
 
 function isCanvasActive(p: number): boolean {
   return (
-    p < 0.098 ||
-    (p >= 0.39 && p <= 0.48) ||
-    (p >= 0.61 && p <= 0.702) ||
-    (p >= 0.845 && p <= 0.925)
+    p < 0.092 ||
+    (p >= 0.388 && p <= 0.468) ||
+    (p >= 0.612 && p <= 0.698) ||
+    (p >= 0.846 && p <= 0.92)
   );
 }
 
 /** True only for scenes that have continuous time-based motion (Scene 8 Devices is scroll-only). */
 function isCanvasContinuous(p: number): boolean {
-  return p < 0.098 || (p >= 0.39 && p <= 0.48) || (p >= 0.61 && p <= 0.702);
+  return p < 0.092 || (p >= 0.388 && p <= 0.468) || (p >= 0.612 && p <= 0.698);
 }
 
 export function StoryCanvasEngine({
@@ -417,7 +417,7 @@ export function StoryCanvasEngine({
 
     const imgTimer = window.setTimeout(() => {
       if (disposed) return;
-      const isMobileInit = (canvas.clientWidth || window.innerWidth) < 640;
+      const isMobileInit = (canvas.clientWidth || window.innerWidth) <= 640;
       const count = isMobileInit ? 5 : HERO_CARDS.length;
       for (let i = 0; i < count; i++) {
         const card = HERO_CARDS[i];
@@ -487,7 +487,9 @@ export function StoryCanvasEngine({
       wasActive = true;
       ctx.clearRect(0, 0, w, h);
 
-      const isMobile = cssW < 640;
+      const isMobile = cssW <= 640;
+      const isTablet = cssW > 640 && cssW <= 1024;
+      const isPortraitTablet = isTablet && cssH > cssW;
 
       if (!prefersReduced) {
         t += 0.011;
@@ -496,17 +498,37 @@ export function StoryCanvasEngine({
       /* --------------------------------------------------------------------
          1. HERO 3D PERSPECTIVE ORBITING CARD CAROUSEL (Sprite-accelerated!)
          -------------------------------------------------------------------- */
-      if (p < 0.098) {
-        const heroExit = Math.max(0, Math.min(1, (p - 0.03) / 0.062));
+      if (p < 0.092) {
+        const heroExit = Math.max(0, Math.min(1, (p - 0.03) / 0.06));
         const alpha = 1 - heroExit;
         const spread = 1 + heroExit * 1.35;
         const cx = w * 0.5;
-        const cy = isMobile ? h * 0.54 : h * 0.515 - heroExit * h * 0.06;
-        const radiusX = (isMobile ? w * 0.34 : Math.min(w * 0.3, 440 * dpr)) * spread;
-        const radiusY = (isMobile ? h * 0.035 : Math.min(h * 0.048, 44 * dpr)) * spread;
-        const baseW = isMobile ? Math.max(w * 0.27, 98 * dpr) : Math.min(w * 0.104, 148 * dpr);
+        const cy = isMobile
+          ? h * 0.545
+          : isPortraitTablet
+            ? h * 0.565
+            : isTablet
+              ? h * 0.535
+              : h * 0.515 - heroExit * h * 0.06;
+        const radiusX =
+          (isMobile
+            ? Math.min(w * 0.31, 130 * dpr)
+            : isTablet
+              ? Math.min(w * 0.29, 270 * dpr)
+              : Math.min(w * 0.3, 440 * dpr)) * spread;
+        const radiusY =
+          (isMobile
+            ? h * 0.028
+            : isTablet
+              ? Math.min(h * 0.036, 32 * dpr)
+              : Math.min(h * 0.048, 44 * dpr)) * spread;
+        const baseW = isMobile
+          ? Math.min(Math.max(w * 0.235, 86 * dpr), 116 * dpr)
+          : isTablet
+            ? Math.min(w * 0.112, 118 * dpr, h * 0.155)
+            : Math.min(w * 0.104, 148 * dpr, h * 0.155);
         const baseH = baseW * 1.28;
-        const count = isMobile ? 5 : HERO_CARDS.length;
+        const count = isMobile ? 5 : isTablet ? 7 : HERO_CARDS.length;
 
         const order: Array<{ idx: number; z: number; x: number; y: number; scale: number; cosT: number }> = [];
         for (let i = 0; i < count; i++) {
@@ -514,8 +536,8 @@ export function StoryCanvasEngine({
           const z = Math.sin(theta);
           const cosT = Math.cos(theta);
           const x = cx + cosT * radiusX;
-          const y = cy + z * radiusY - z * (isMobile ? 8 : 14) * dpr;
-          const scale = isMobile ? 0.68 + (z + 1) * 0.18 : 0.68 + (z + 1) * 0.24;
+          const y = cy + z * radiusY - z * (isMobile ? 6 : 14) * dpr;
+          const scale = isMobile ? 0.68 + (z + 1) * 0.16 : 0.68 + (z + 1) * 0.24;
           order.push({ idx: i, z, x, y, scale, cosT });
         }
         order.sort((a, b) => a.z - b.z);
@@ -539,26 +561,37 @@ export function StoryCanvasEngine({
 
       /* --------------------------------------------------------------------
          2. SHORTCUT SWEEPING CONTRAST RIBBON (Lazy-baked Slab Sprites!)
+         Strict window 0.388 -> 0.468 aligned 1:1 with DOM .shortcut layer
          -------------------------------------------------------------------- */
-      if (p >= 0.39 && p <= 0.48) {
+      if (p >= 0.388 && p <= 0.468) {
         if (!slabSprites) {
           slabSprites = SHORTCUT_SLABS.map((slab, idx) => bakeShortcutSlabSprite(slab, idx));
         }
-        const local = (p - 0.39) / 0.09;
+        const local = (p - 0.388) / 0.08;
         const env = Math.sin(Math.min(1, Math.max(0, local)) * Math.PI);
         ctx.save();
         ctx.globalAlpha = Math.min(1, env * 1.45);
 
         const spriteAspect = SLAB_SPRITE_W / SLAB_SPRITE_H;
-        const cardW = isMobile
-          ? Math.min(w * 0.68, 265 * dpr)
-          : Math.min(h * 0.58, 522 * dpr) * spriteAspect;
+        const isCompactShortcut = cssW <= 768;
+        const maxCardH = isCompactShortcut
+          ? Math.min(h * 0.44, 345 * dpr)
+          : isTablet
+            ? Math.min(h * 0.56, 450 * dpr)
+            : Math.min(h * 0.58, 522 * dpr);
+        const cardW = isCompactShortcut
+          ? Math.min(w * 0.64, maxCardH * spriteAspect, 250 * dpr)
+          : maxCardH * spriteAspect;
         const cardH = cardW / spriteAspect;
-        const bobAmp = isMobile ? 4 * dpr : 6 * dpr;
+        const bobAmp = isMobile || isTablet ? 0 : 6 * dpr;
+        // On <=768px place slabs strictly in lower showcase band (below top headline, above ConsentPill)
+        // On desktop center Band 3 empty runway (302/580) directly behind difference-blend headline
+        const laneMidRatio = 302 / 580;
+        const baseY = isCompactShortcut ? h * 0.59 - cardH * 0.5 : h * 0.5 - cardH * laneMidRatio;
         for (let i = 0; i < slabSprites.length; i++) {
           const offset = (i - 2.6) * (cardW * 1.12);
           const x = w * (0.95 - local * 1.15) + offset;
-          const y = h * 0.5 - cardH / 2 + Math.sin(i * 1.3 + t) * bobAmp;
+          const y = baseY + Math.sin(i * 1.3 + t) * bobAmp;
           if (x + cardW < 0 || x > w) continue;
           ctx.drawImage(slabSprites[i], x, y, cardW, cardH);
         }
@@ -566,10 +599,10 @@ export function StoryCanvasEngine({
       }
 
       /* --------------------------------------------------------------------
-         3. DISTORTION OPTICAL / AUDIT SHADER CANVAS (strictly 0.61 -> 0.702!)
+         3. DISTORTION OPTICAL / AUDIT SHADER CANVAS (strictly 0.612 -> 0.698!)
          -------------------------------------------------------------------- */
-      if (p >= 0.61 && p <= 0.702) {
-        const local = (p - 0.61) / 0.092;
+      if (p >= 0.612 && p <= 0.698) {
+        const local = (p - 0.612) / 0.086;
         const env = Math.min(1, local * 4.5) * Math.min(1, (1 - local) * 4.5);
         const amt = st.distortionAmount / 100;
         const mode = st.distortionMode;
@@ -577,10 +610,18 @@ export function StoryCanvasEngine({
         ctx.save();
         ctx.globalAlpha = env;
 
-        const cx = isMobile ? w * 0.5 : w * 0.61;
-        const cy = isMobile ? h * 0.5 : h * 0.46;
-        const cardW = isMobile ? w * 0.74 : Math.min(w * 0.28, 400 * dpr);
-        const cardH = isMobile ? h * 0.34 : Math.min(h * 0.5, 430 * dpr);
+        const cx = isMobile ? w * 0.5 : isTablet ? w * 0.58 : w * 0.61;
+        const cy = isMobile ? h * 0.46 : h * 0.46;
+        const cardW = isMobile
+          ? Math.min(w * 0.78, 300 * dpr)
+          : isTablet
+            ? Math.min(w * 0.44, 340 * dpr)
+            : Math.min(w * 0.28, 400 * dpr);
+        const cardH = isMobile
+          ? Math.min(h * 0.27, 225 * dpr)
+          : isTablet
+            ? Math.min(h * 0.38, 320 * dpr)
+            : Math.min(h * 0.5, 430 * dpr);
 
         const ringCount = mode === "off" ? 6 : 16;
         for (let i = 0; i < ringCount; i++) {
@@ -646,16 +687,24 @@ export function StoryCanvasEngine({
           prism: "TEKS LAYAR",
           bend: "RETUR",
         };
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `600 ${Math.round(10.5 * dpr)}px monospace`;
-        ctx.fillText(`CEK DETIK · ${modeLabels[mode] ?? "AMAN"}`, cx - cardW * 0.42, cy - cardH * 0.34);
+        const titlePx = Math.round(Math.min(28 * dpr, cardW * 0.105));
+        const subPx = Math.round(Math.min(12.5 * dpr, cardW * 0.048));
+        const tagPx = Math.round(Math.min(10.5 * dpr, cardW * 0.04));
 
-        ctx.font = `600 ${Math.round(28 * dpr)}px sans-serif`;
-        ctx.fillText("00:04 · BPOM", cx - cardW * 0.42, cy + 6 * dpr);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `600 ${tagPx}px monospace`;
+        ctx.fillText(`CEK DETIK · ${modeLabels[mode] ?? "AMAN"}`, cx - cardW * 0.42, cy - cardH * 0.31);
+
+        ctx.font = `600 ${titlePx}px sans-serif`;
+        ctx.fillText("00:04 · BPOM", cx - cardW * 0.42, cy + titlePx * 0.22);
 
         ctx.fillStyle = "rgba(255,255,255,0.78)";
-        ctx.font = `500 ${Math.round(12.5 * dpr)}px sans-serif`;
-        ctx.fillText(`Tingkat Ketelitian: ${Math.round(st.distortionAmount)}%`, cx - cardW * 0.42, cy + 32 * dpr);
+        ctx.font = `500 ${subPx}px sans-serif`;
+        ctx.fillText(
+          `Tingkat Ketelitian: ${Math.round(st.distortionAmount)}%`,
+          cx - cardW * 0.42,
+          cy + titlePx * 0.22 + subPx * 2.1
+        );
 
         const scanY = cy - cardH * 0.38 + ((Math.sin(t * 1.6) + 1) * 0.5) * cardH * 0.76;
         ctx.fillStyle = mode === "off" ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.88)";
@@ -665,10 +714,10 @@ export function StoryCanvasEngine({
       }
 
       /* --------------------------------------------------------------------
-         4. DEVICES AMBIENT RADIAL RINGS (Scroll-only — zero idle rAF loop!)
+         4. DEVICES AMBIENT RADIAL RINGS (Scroll-only - zero idle rAF loop!)
          -------------------------------------------------------------------- */
-      if (p >= 0.845 && p <= 0.925) {
-        const local = (p - 0.845) / 0.08;
+      if (p >= 0.846 && p <= 0.92) {
+        const local = (p - 0.846) / 0.074;
         const env = Math.sin(Math.min(1, Math.max(0, local)) * Math.PI);
         ctx.save();
         ctx.globalAlpha = env * 0.34;

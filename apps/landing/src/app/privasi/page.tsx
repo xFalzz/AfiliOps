@@ -84,7 +84,7 @@ export default function PrivasiPage() {
                 <li>
                   <strong>Kontak:</strong> Jika ada pertanyaan mengenai privasi atau pengelolaan
                   data akun, silakan hubungi kami melalui{" "}
-                  <a href={CONTACT_HREF} style={{ textDecoration: "underline" }}>
+                  <a href={CONTACT_HREF} style={{ textDecoration: "underline", overflowWrap: "anywhere" }}>
                     {CONTACT_LABEL}
                   </a>
                   .

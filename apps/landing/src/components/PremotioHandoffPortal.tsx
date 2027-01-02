@@ -5,7 +5,7 @@ import { DASHBOARD_LOGIN_URL } from "@/lib/config";
 import { PHASE_A_SCENARIO } from "@/lib/landing-data";
 import { AfiliOpsMark } from "./PremotioPrimitives";
 
-type LaunchState = "idle" | "arming" | "opened" | "blocked";
+type LaunchState = "idle" | "arming" | "redirecting";
 
 const PREVIEW_TILES = [
   { label: "Dasbor Owner", sub: "Mode Gelap", img: "/media/dash-owner-dark.webp" },
@@ -37,8 +37,7 @@ function clamp01(v: number): number {
  *   until the user scrolls past the bottom edge of the black footer.
  * - As the black footer lifts up, the scaled AfiliOps workspace preview peeks smoothly
  *   from underneath and zooms forward while the floating bottom progress capsule fills.
- * - Reaching the very bottom automatically opens the AfiliOps Dashboard in a new tab,
- *   with a clean fallback CTA if the browser blocks scroll-triggered popups.
+ * - Reaching the very bottom redirects smoothly in the SAME TAB to the AfiliOps Dashboard.
  */
 export function PremotioHandoffPortal() {
   const spacerRef = useRef<HTMLDivElement | null>(null);
@@ -55,7 +54,7 @@ export function PremotioHandoffPortal() {
   const progressRef = useRef(0);
   const armTimerRef = useRef<number | null>(null);
 
-  const openDashboardTab = useCallback(() => {
+  const redirectToDashboard = useCallback(() => {
     if (launchedRef.current) return;
     launchedRef.current = true;
     if (armTimerRef.current !== null) {
@@ -66,17 +65,8 @@ export function PremotioHandoffPortal() {
       fillRef.current.style.transform = "scaleX(1)";
     }
 
-    const popup = window.open(DASHBOARD_LOGIN_URL, "_blank");
-    if (popup) {
-      try {
-        popup.opener = null;
-      } catch {
-        // Cross-origin opener hardening best-effort
-      }
-      setLaunchState("opened");
-    } else {
-      setLaunchState("blocked");
-    }
+    setLaunchState("redirecting");
+    window.location.assign(DASHBOARD_LOGIN_URL);
   }, []);
 
   useEffect(() => {
@@ -84,7 +74,7 @@ export function PremotioHandoffPortal() {
     const layer = layerRef.current;
     if (!spacer || !layer) return;
 
-    const mqMobile = window.matchMedia("(max-width: 768px)");
+    const mqMobile = window.matchMedia("(max-width: 1024px)");
     const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     let listening = false;
@@ -193,7 +183,7 @@ export function PremotioHandoffPortal() {
         armTimerRef.current = window.setTimeout(() => {
           armTimerRef.current = null;
           if (progressRef.current >= 0.96 && !launchedRef.current) {
-            openDashboardTab();
+            redirectToDashboard();
           }
         }, 320);
       } else if (!atBottom && armTimerRef.current !== null) {
@@ -212,7 +202,7 @@ export function PremotioHandoffPortal() {
         !launchedRef.current &&
         (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "End" || e.key === " ")
       ) {
-        openDashboardTab();
+        redirectToDashboard();
       }
     };
 
@@ -260,7 +250,7 @@ export function PremotioHandoffPortal() {
         window.removeEventListener("keydown", onKeyDown);
       }
     };
-  }, [openDashboardTab]);
+  }, [redirectToDashboard]);
 
   return (
     <>
@@ -277,13 +267,11 @@ export function PremotioHandoffPortal() {
           ref={screenRef}
           className="handoff-layer__screen"
           href={DASHBOARD_LOGIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
           tabIndex={isRevealed ? 0 : -1}
-          aria-label="Buka Dasbor AfiliOps di tab baru"
+          aria-label="Buka Dasbor AfiliOps"
           onClick={() => {
             launchedRef.current = true;
-            setLaunchState("opened");
+            setLaunchState("redirecting");
           }}
         >
           <div className="handoff-preview" aria-hidden="true">
@@ -424,42 +412,27 @@ export function PremotioHandoffPortal() {
         {/* Exact Premotio Floating Bottom Capsule ("Membuka AfiliOps [====---]") */}
         <div
           ref={capsuleRef}
-          className={`handoff-layer__capsule ${launchState === "opened" || launchState === "blocked" ? "is-actionable" : ""}`}
+          className={`handoff-layer__capsule ${launchState === "redirecting" ? "is-actionable" : ""}`}
           role="status"
           aria-live="polite"
         >
           {launchState === "idle" || launchState === "arming" ? (
             <>
               <span className="handoff-layer__label">
-                {launchState === "arming" ? "Membuka AfiliOps di tab baru" : "Membuka AfiliOps"}
+                {launchState === "arming" ? "Mengarahkan ke Dasbor AfiliOps" : "Membuka AfiliOps"}
               </span>
               <span className="handoff-layer__track" aria-hidden="true">
                 <span ref={fillRef} className="handoff-layer__fill" />
               </span>
             </>
-          ) : launchState === "opened" ? (
-            <>
-              <span className="handoff-layer__label">AfiliOps dibuka di tab baru</span>
-              <a
-                href={DASHBOARD_LOGIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="handoff-layer__cta"
-              >
-                Buka lagi &rarr;
-              </a>
-            </>
           ) : (
             <>
-              <span className="handoff-layer__label">Siap buka Dasbor AfiliOps</span>
+              <span className="handoff-layer__label">Mengarahkan ke Dasbor AfiliOps</span>
               <a
                 href={DASHBOARD_LOGIN_URL}
-                target="_blank"
-                rel="noopener noreferrer"
                 className="handoff-layer__cta"
-                onClick={() => setLaunchState("opened")}
               >
-                Buka tab baru &rarr;
+                Lanjut sekarang &rarr;
               </a>
             </>
           )}

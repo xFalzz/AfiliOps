@@ -67,17 +67,15 @@ export function SiteFooter({ showScrollHint = false }: SiteFooterProps) {
 
           <div className="app-footer__column">
             <span className="app-footer__title">Akses</span>
-            <KineticLink label="Masuk Dasbor" href={DASHBOARD_LOGIN_URL} external className="app-footer__link" />
+            <KineticLink label="Masuk Dasbor" href={DASHBOARD_LOGIN_URL} className="app-footer__link" />
             <KineticLink
               label="Daftar Brand"
               href={buildDashboardRegisterUrl("business")}
-              external
               className="app-footer__link"
             />
             <KineticLink
               label="Daftar Kreator"
               href={buildDashboardRegisterUrl("creator")}
-              external
               className="app-footer__link"
             />
             <KineticLink

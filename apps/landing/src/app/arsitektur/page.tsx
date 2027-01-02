@@ -94,7 +94,7 @@ export default function ArsitekturPage() {
               />
               <ElasticButton
                 label="Coba Simulator Dulu"
-                href="/#simulator"
+                href="/simulator"
                 variant="secondary"
                 size="m"
               />
@@ -139,9 +139,9 @@ export default function ArsitekturPage() {
                   <tbody>
                     {SYSTEM_PILLARS.map((row) => (
                       <tr key={row.layer}>
-                        <td style={{ fontWeight: 600, whiteSpace: "nowrap" }}>{row.layer}</td>
-                        <td style={{ fontWeight: 500 }}>{row.focus}</td>
-                        <td className="muted">{row.responsibility}</td>
+                        <td data-label="Bagian" className="pm-ledger-layer">{row.layer}</td>
+                        <td data-label="Fokus Utama" style={{ fontWeight: 500 }}>{row.focus}</td>
+                        <td data-label="Manfaat untuk Tim Anda" className="muted">{row.responsibility}</td>
                       </tr>
                     ))}
                   </tbody>

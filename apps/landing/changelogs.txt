@@ -3,6 +3,50 @@ Format: [YYYY-MM-DD HH:mm WIB] [ADDED|UPDATED|CHANGED|REMOVED] Judul singkat
 Catatan: Setiap pembaruan/perubahan/tambahan/penghapusan pada apps/landing/ wajib dicatat di bagian paling atas di bawah garis pemisah ini.
 ================================================================================
 
+[2027-01-02 16:55 WIB] [UPDATED] Navigasi satu-tab penuh (tanpa tab baru) untuk semua tombol Masuk/Daftar/Dasbor & Handoff pasca-footer, serta optimasi tinggi layar laptop pendek Windows (1280x600, 1366x650, 1440x740) pada StartCtaSection dan 9 adegan Story Cinema
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/components/Navbar.tsx
+  * [UPDATED] apps/landing/src/components/SiteFooter.tsx
+  * [UPDATED] apps/landing/src/components/StartCtaSection.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+  * [UPDATED] apps/landing/src/components/PremotioHandoffPortal.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+- Ringkasan: Menghapus target="_blank" dan window.open(..., "_blank") pada seluruh tautan Masuk, Daftar, Dasbor, dan portal gulir pasca-footer (diganti pengalihan langsung satu-tab window.location.assign tanpa teks "tab baru"), memperbaiki pemotongan judul & tombol StartCtaSection di bawah navbar/footer pada layar laptop pendek 600-740px dengan padding adaptif dan skala tipografi berbasis svh, menyesuaikan lebar & ruang slot marquee ("patuh" + padding-inline), serta mengoptimalkan ketinggian 9 adegan Story Cinema agar bebas tabrakan navbar maupun ConsentPill.
+
+[2027-01-02 16:28 WIB] [UPDATED] Penyempurnaan total responsivitas 3-tahap (Ponsel 360-640px, Tablet/Laptop Kecil 641-1024px, Desktop >=1025px) untuk seluruh halaman Landing (/, /simulator, /arsitektur, /privasi): nol tabrakan adegan, nol tumpang tindih kartu/teks, target sentuh >=44x44px, dan jarak aman ConsentPill
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/app/globals.css
+  * [UPDATED] apps/landing/src/app/arsitektur/page.tsx
+  * [UPDATED] apps/landing/src/app/privasi/page.tsx
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/components/StoryCanvasEngine.tsx
+  * [UPDATED] apps/landing/src/components/PremotioHandoffPortal.tsx
+  * [UPDATED] apps/landing/src/components/ScrollTickRuler.tsx
+  * [UPDATED] apps/landing/src/components/StartCtaSection.tsx
+  * [UPDATED] apps/landing/src/components/HandoffStudioSection.tsx
+- Ringkasan: Memisahkan rentang gulir 9 adegan Story Cinema tanpa tumpang tindih, menata ulang Scene 4 (Shortcut) dan Scene 5 (Customization) agar teks editorial & tombol pratinjau tidak menabrak atau terpotong di ponsel/tablet, menata ulang Scene 3 (Categories) menjadi 2 kolom bersih di tablet, menyempurnakan Scene 8 (Di semua perangkat) bebas bentrok di 360-1440px, menonaktifkan ScrollTickRuler pada <=768px dan Handoff post-footer pada <=1024px, memperbaiki tata letak /simulator 3-tahap & tabel kartu /arsitektur, serta menjamin seluruh tombol/tautan sentuh >=44x44px dan tidak tertutup ConsentPill.
+
+[2027-01-02 05:18 WIB] [UPDATED] Scene 8 (Di semua perangkat): perangkat di tengah kini bermorfosis mengikuti guliran halaman dari Desktop/Laptop (Owner) -> Tablet mode gelap (Admin) -> Ponsel (Kreator), dilengkapi tombol pilih cepat Desktop/Tablet/Ponsel
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/src/components/PremotioStoryCinema.tsx
+  * [UPDATED] apps/landing/src/app/globals.css
+
+[2027-01-02 05:14 WIB] [ADDED] Perluasan panduan lengkap docs/BRAND_STORY.md dan paket salinan file logo & ikon siap pakai (8 SVG vektor + 10 PNG transparan resolusi tinggi) di docs/brand-assets/
+- Branch   : FE-WebPage
+- Sumber   : AI Agent
+- File     :
+  * [UPDATED] apps/landing/docs/BRAND_STORY.md
+  * [ADDED] apps/landing/docs/brand-assets/svg/* (8 varian logo & ikon)
+  * [ADDED] apps/landing/docs/brand-assets/png/* (10 varian PNG transparan)
+
 [2027-01-02 05:05 WIB] [UPDATED] Penyeragaman penulisan merek menjadi AfiliOps (bukan afiliops/AFILIOPS) pada navbar, footer wordmark SVG, portal handoff, simulator, kartu Shortcut, dan label cerita
 - Branch   : FE-WebPage
 - Sumber   : AI Agent

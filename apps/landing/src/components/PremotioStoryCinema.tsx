@@ -234,6 +234,48 @@ const EXPORT_PRESETS: readonly SwitchOption[] = [
   { id: "Fashion", label: "Fashion" },
 ];
 
+const DEVICE_STAGES = [
+  {
+    id: "desktop" as const,
+    label: "Desktop",
+    badge: "DESKTOP · OWNER",
+    caption: "Mulai dari desktop Owner",
+    footer: "Ringkasan Brand & Persetujuan",
+    img: "/media/dash-owner.webp",
+    imgW: 800,
+    imgH: 500,
+    alt: "Tampilan nyata Dasbor Owner AfiliOps di layar desktop dan laptop",
+    dark: false,
+    scrollTarget: 0.866,
+  },
+  {
+    id: "tablet" as const,
+    label: "Tablet",
+    badge: "TABLET · ADMIN",
+    caption: "Tinjau di tablet Admin",
+    footer: "Tinjau Video & Hitung Komisi",
+    img: "/media/dash-owner-dark.webp",
+    imgW: 800,
+    imgH: 500,
+    alt: "Tampilan nyata Dasbor Admin AfiliOps mode gelap di layar tablet",
+    dark: true,
+    scrollTarget: 0.884,
+  },
+  {
+    id: "phone" as const,
+    label: "Ponsel",
+    badge: "PONSEL · KREATOR",
+    caption: "Unggah draf dari ponsel Kreator",
+    footer: "Setujui Revisi & Pencairan",
+    img: "/media/dash-mobile.webp",
+    imgW: 320,
+    imgH: 656,
+    alt: "Tampilan nyata Dasbor Kreator AfiliOps di layar ponsel",
+    dark: false,
+    scrollTarget: 0.902,
+  },
+] as const;
+
 function checkScriptLocally(text: string): {
   readonly risky: boolean;
   readonly ruleCode: string;
@@ -314,6 +356,7 @@ export function PremotioStoryCinema() {
   const [customShowMore, setCustomShowMore] = useState(false);
   const [agentsChatVisible, setAgentsChatVisible] = useState(false);
   const [activeAgentTurn, setActiveAgentTurn] = useState(0);
+  const [activeDeviceIdx, setActiveDeviceIdx] = useState(0);
 
   const [activeSwatchIdx, setActiveSwatchIdx] = useState(0);
   const [activeLayerIdx, setActiveLayerIdx] = useState(0);
@@ -400,6 +443,7 @@ export function PremotioStoryCinema() {
     let lastShowMore = false;
     let lastChatVis = false;
     let lastAgentTurn = 0;
+    let lastDeviceIdx = 0;
     let libCharsSettled = false;
 
     const readTarget = () => clamp01((window.scrollY - storyTop) / scrollable);
@@ -415,25 +459,25 @@ export function PremotioStoryCinema() {
 
       canvasStateRef.current.progress = current;
       const canvasNowActive =
-        current < 0.098 ||
-        (current >= 0.39 && current <= 0.48) ||
-        (current >= 0.61 && current <= 0.702) ||
-        (current >= 0.845 && current <= 0.925);
+        current < 0.092 ||
+        (current >= 0.388 && current <= 0.468) ||
+        (current >= 0.612 && current <= 0.698) ||
+        (current >= 0.846 && current <= 0.92);
       if (canvasNowActive || wasCanvasActive) {
         window.dispatchEvent(new Event("afiliops:canvas-wake"));
       }
       wasCanvasActive = canvasNowActive;
 
-      // Scene 1: Hero
-      const heroOp = current < 0.085 ? 1 : clamp01((0.115 - current) / 0.03);
+      // Scene 1: Hero (strict non-overlapping window: 0.000 -> 0.092)
+      const heroOp = current < 0.072 ? 1 : clamp01((0.092 - current) / 0.02);
       if (applySceneVisibility(heroSecRef.current, heroOp) && heroSecRef.current) {
         heroSecRef.current.style.transform = `translate3d(0, ${(-current * 180).toFixed(1)}px, 0)`;
       }
 
-      // Scene 2: Library
-      const libraryOp = sceneOpacity(current, 0.095, 0.125, 0.205, 0.23);
+      // Scene 2: Library (strict non-overlapping window: 0.096 -> 0.214)
+      const libraryOp = sceneOpacity(current, 0.096, 0.118, 0.198, 0.214);
       if (applySceneVisibility(librarySecRef.current, libraryOp)) {
-        const libraryLocal = clamp01((current - 0.1) / 0.125);
+        const libraryLocal = clamp01((current - 0.096) / 0.118);
         if (libraryWallRef.current) {
           libraryWallRef.current.style.opacity = clamp01(
             1 - Math.max(0, libraryLocal - 0.65) * 1.6
@@ -463,10 +507,10 @@ export function PremotioStoryCinema() {
         }
       }
 
-      // Scene 3: Categories
-      const catOp = sceneOpacity(current, 0.215, 0.24, 0.385, 0.41);
+      // Scene 3: Categories (strict non-overlapping window: 0.218 -> 0.384)
+      const catOp = sceneOpacity(current, 0.218, 0.236, 0.368, 0.384);
       if (applySceneVisibility(catSecRef.current, catOp)) {
-        const catLocal = clamp01((current - 0.225) / 0.175);
+        const catLocal = clamp01((current - 0.222) / 0.158);
         lastCatLocalRef.current = catLocal;
         const nextCat = Math.min(
           MODULE_CATEGORIES.length - 1,
@@ -484,31 +528,35 @@ export function PremotioStoryCinema() {
         }
       }
 
-      // Scene 4: Shortcut
-      const shortcutOp = sceneOpacity(current, 0.395, 0.415, 0.46, 0.48);
+      // Scene 4: Shortcut (strict non-overlapping window: 0.388 -> 0.468)
+      const shortcutOp = sceneOpacity(current, 0.388, 0.404, 0.452, 0.468);
       if (applySceneVisibility(shortcutSecRef.current, shortcutOp) && shortcutRideRef.current) {
-        const shortcutLocal = clamp01((current - 0.395) / 0.085);
-        shortcutRideRef.current.style.transform = `translate3d(${((0.52 - shortcutLocal) * 115).toFixed(2)}vw, 0, 0)`;
+        if (window.innerWidth <= 768) {
+          shortcutRideRef.current.style.transform = "none";
+        } else {
+          const shortcutLocal = clamp01((current - 0.388) / 0.08);
+          shortcutRideRef.current.style.transform = `translate3d(${((0.5 - shortcutLocal) * 115).toFixed(2)}vw, 0, 0)`;
+        }
       }
 
-      // Scene 5: Customization
-      const customOp = sceneOpacity(current, 0.465, 0.49, 0.605, 0.63);
+      // Scene 5: Customization (strict non-overlapping window: 0.472 -> 0.608)
+      const customOp = sceneOpacity(current, 0.472, 0.49, 0.592, 0.608);
       if (applySceneVisibility(customSecRef.current, customOp)) {
-        const customLocal = clamp01((current - 0.475) / 0.145);
-        const nextStep = Math.min(3, Math.floor(customLocal * 4.5));
+        const customLocal = clamp01((current - 0.472) / 0.136);
+        const nextStep = Math.min(3, Math.floor(customLocal * 5));
         if (nextStep !== lastStep) {
           lastStep = nextStep;
           setActiveStepIdx(nextStep);
         }
-        const nextMore = customLocal > 0.82;
+        const nextMore = customLocal >= 0.8;
         if (nextMore !== lastShowMore) {
           lastShowMore = nextMore;
           setCustomShowMore(nextMore);
         }
       }
 
-      // Scene 6: Distortion + dynamic gray stage backdrop
-      const distOp = sceneOpacity(current, 0.615, 0.635, 0.695, 0.71);
+      // Scene 6: Distortion + dynamic gray stage backdrop (strict window: 0.612 -> 0.698)
+      const distOp = sceneOpacity(current, 0.612, 0.628, 0.682, 0.698);
       applySceneVisibility(distSecRef.current, distOp);
       const nextBg =
         distOp > 0.05
@@ -519,16 +567,16 @@ export function PremotioStoryCinema() {
         stageRef.current.style.backgroundColor = nextBg;
       }
 
-      // Scene 7: Agents
-      const agentsOp = sceneOpacity(current, 0.705, 0.73, 0.84, 0.86);
+      // Scene 7: Agents (strict non-overlapping window: 0.702 -> 0.842)
+      const agentsOp = sceneOpacity(current, 0.702, 0.72, 0.826, 0.842);
       if (applySceneVisibility(agentsSecRef.current, agentsOp)) {
-        const agentsLocal = clamp01((current - 0.71) / 0.145);
-        const agentsOpen = clamp01((agentsLocal - 0.18) / 0.22);
+        const agentsLocal = clamp01((current - 0.702) / 0.14);
+        const agentsOpen = clamp01((agentsLocal - 0.16) / 0.2);
         const openStr = agentsOpen.toFixed(3);
         if (agentsWordsRef.current) {
-          agentsWordsRef.current.style.opacity = clamp01(1 - agentsOpen * 2.4).toFixed(3);
-          agentsWordsRef.current.style.transform = `translate3d(0, ${(-agentsOpen * 9).toFixed(2)}rem, 0)`;
-          agentsWordsRef.current.style.pointerEvents = agentsOpen > 0.4 ? "none" : "auto";
+          agentsWordsRef.current.style.opacity = clamp01(1 - agentsOpen * 3.1).toFixed(3);
+          agentsWordsRef.current.style.transform = `translate3d(0, ${(-agentsOpen * 7).toFixed(2)}rem, 0)`;
+          agentsWordsRef.current.style.pointerEvents = agentsOpen > 0.32 ? "none" : "auto";
         }
         if (agentsChatRef.current) {
           agentsChatRef.current.style.top = `calc(var(--chat-top) + (var(--chat-top-late) - var(--chat-top)) * ${openStr})`;
@@ -545,7 +593,7 @@ export function PremotioStoryCinema() {
         }
         const nextTurn = Math.min(
           AGENT_TURNS.length - 1,
-          Math.floor(clamp01((agentsLocal - 0.25) / 0.7) * AGENT_TURNS.length)
+          Math.floor(clamp01((agentsLocal - 0.26) / 0.68) * AGENT_TURNS.length)
         );
         if (nextTurn !== lastAgentTurn) {
           lastAgentTurn = nextTurn;
@@ -553,18 +601,28 @@ export function PremotioStoryCinema() {
         }
       }
 
-      // Scene 8: Devices
-      const devicesOp = sceneOpacity(current, 0.845, 0.865, 0.91, 0.93);
-      if (applySceneVisibility(devicesSecRef.current, devicesOp) && devicesPhoneRef.current) {
-        const devicesLocal = clamp01((current - 0.845) / 0.085);
-        devicesPhoneRef.current.style.transform = `translate(-50%, -50%) perspective(1100px) rotateY(${((devicesLocal - 0.5) * 14).toFixed(2)}deg) rotateX(${((0.5 - devicesLocal) * 6).toFixed(2)}deg)`;
+      // Scene 8: Devices (strict non-overlapping window: 0.846 -> 0.920)
+      const devicesOp = sceneOpacity(current, 0.846, 0.86, 0.906, 0.92);
+      if (applySceneVisibility(devicesSecRef.current, devicesOp)) {
+        const devicesLocal = clamp01((current - 0.852) / 0.06);
+        const nextDeviceIdx = devicesLocal < 0.34 ? 0 : devicesLocal < 0.67 ? 1 : 2;
+        if (nextDeviceIdx !== lastDeviceIdx) {
+          lastDeviceIdx = nextDeviceIdx;
+          setActiveDeviceIdx(nextDeviceIdx);
+        }
+        if (devicesPhoneRef.current) {
+          const tiltY = (devicesLocal - 0.5) * 12;
+          const tiltX = (0.5 - devicesLocal) * 5;
+          devicesPhoneRef.current.style.setProperty("--device-tilt-y", `${tiltY.toFixed(2)}deg`);
+          devicesPhoneRef.current.style.setProperty("--device-tilt-x", `${tiltX.toFixed(2)}deg`);
+        }
       }
 
-      // Scene 9: Export
-      const exportOp = sceneOpacity(current, 0.915, 0.938, 0.992, 1.05);
+      // Scene 9: Export (strict non-overlapping window: 0.924 -> 1.05)
+      const exportOp = sceneOpacity(current, 0.924, 0.94, 0.995, 1.05);
       applySceneVisibility(exportSecRef.current, exportOp);
 
-      const isGray = current >= 0.615 && current <= 0.715;
+      const isGray = current >= 0.612 && current <= 0.698;
       const nextSurface = isGray ? "gray" : "light";
       if (stageRef.current && nextSurface !== lastSurface) {
         lastSurface = nextSurface;
@@ -617,6 +675,17 @@ export function PremotioStoryCinema() {
   const activeExportMedia = EXPORT_PREVIEW_BY_FORMAT[exportFormat] ?? EXPORT_PREVIEW_BY_FORMAT.Panduan;
   const activeCategory = MODULE_CATEGORIES[activeCatIdx] ?? MODULE_CATEGORIES[0];
   const currentAgentTurn = AGENT_TURNS[activeAgentTurn] ?? AGENT_TURNS[0];
+  const activeDevice = DEVICE_STAGES[activeDeviceIdx] ?? DEVICE_STAGES[0];
+
+  const jumpToDeviceStage = (idx: number) => {
+    const stage = DEVICE_STAGES[idx];
+    const story = storyRef.current;
+    if (!stage || !story) return;
+    setActiveDeviceIdx(idx);
+    const top = story.offsetTop;
+    const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
+    window.scrollTo({ top: top + scrollable * stage.scrollTarget, behavior: "smooth" });
+  };
 
   const toggleStageVideo = () => {
     setIsStageVideoPlaying((playing) => {
@@ -672,7 +741,7 @@ export function PremotioStoryCinema() {
     const story = storyRef.current;
     if (!story) return;
     const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
-    const targetP = 0.245 + (idx / MODULE_CATEGORIES.length) * 0.145;
+    const targetP = 0.238 + (idx / MODULE_CATEGORIES.length) * 0.132;
     window.scrollTo({ top: story.offsetTop + scrollable * targetP, behavior: "smooth" });
   };
 
@@ -680,7 +749,8 @@ export function PremotioStoryCinema() {
     const story = storyRef.current;
     if (!story) return;
     const scrollable = Math.max(1, story.offsetHeight - window.innerHeight);
-    const targetP = 0.495 + (idx / 4) * 0.095;
+    const targets = [0.492, 0.51, 0.538, 0.564] as const;
+    const targetP = targets[idx] ?? 0.492;
     window.scrollTo({ top: story.offsetTop + scrollable * targetP, behavior: "smooth" });
   };
 
@@ -1065,11 +1135,11 @@ export function PremotioStoryCinema() {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: "0.38rem" }}>
-                  <div style={{ fontSize: "clamp(1.2rem, 2vw, 1.78rem)", fontWeight: 500, lineHeight: 1.06, letterSpacing: "-0.025em" }}>
+                <div className="customization__preview-meta">
+                  <div className="customization__preview-heading">
                     {WORKFLOW_STEPS[activeStepIdx]?.title}
                   </div>
-                  <p style={{ fontSize: "0.84rem", lineHeight: 1.35, opacity: 0.88, maxWidth: "46ch" }}>
+                  <p className="customization__preview-caption">
                     {activeLayer.caption}
                   </p>
                 </div>
@@ -1106,81 +1176,107 @@ export function PremotioStoryCinema() {
               </div>
             </div>
 
-            <div
-              className="customization__steps"
-              style={{
-                opacity: customShowMore ? 0 : 1,
-                pointerEvents: customShowMore ? "none" : "auto",
-              }}
-            >
-              <LocalTickRuler progress={activeStepIdx / 3} tickCount={44} />
+            <div className="customization__aside">
+              <div
+                className="customization__steps"
+                aria-hidden={customShowMore}
+                style={{
+                  opacity: customShowMore ? 0 : 1,
+                  visibility: customShowMore ? "hidden" : "visible",
+                  pointerEvents: customShowMore ? "none" : "auto",
+                }}
+              >
+                <LocalTickRuler progress={activeStepIdx / 3} tickCount={44} />
 
-              <div className="customization__view">
-                <ol
-                  className="customization__list"
-                  style={{
-                    transform: `translate3d(0, ${(-activeStepIdx * 7.2).toFixed(2)}rem, 0)`,
-                  }}
-                >
-                  {WORKFLOW_STEPS.map((step, idx) => {
-                    const isCurrent = idx === activeStepIdx;
-                    return (
-                      <li
-                        key={step.code}
-                        className="customization__step"
-                        style={{ opacity: isCurrent ? 1 : 0.42 }}
+                <div className="customization__steps-inner">
+                  <div
+                    className="customization__step-pills"
+                    role="tablist"
+                    aria-label="Pilih langkah cara kerja"
+                  >
+                    {WORKFLOW_STEPS.map((step, idx) => (
+                      <button
+                        key={`pill-${step.code}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={idx === activeStepIdx}
+                        className={`customization__step-pill ${idx === activeStepIdx ? "is-active" : ""}`}
+                        onClick={() => jumpToStep(idx)}
                       >
-                        <button
-                          type="button"
-                          className="customization__pick"
-                          onClick={() => jumpToStep(idx)}
-                        >
-                          <span className="customization__number">{step.code}</span>
-                          <span className="customization__copy">
-                            <span className="customization__name">{step.title}</span>
-                            <span className="customization__text">{step.description}</span>
-                          </span>
-                        </button>
+                        {step.code}
+                      </button>
+                    ))}
+                  </div>
 
-                        {idx === 2 ? (
-                          <div className="customization__colours" role="group" aria-label="Pilih preset aturan UMKM">
-                            <span
-                              className="customization__ring"
-                              aria-hidden="true"
-                              style={{
-                                transform: `translateX(calc(${activeSwatchIdx} * (var(--swatch) + var(--swatch-gap))))`,
-                              }}
-                            />
-                            {BG_SWATCHES.map((sw, sIdx) => (
-                              <button
-                                key={sw.id}
-                                type="button"
-                                className="customization__swatch"
-                                aria-label={`Preset ${sw.label}`}
-                                aria-pressed={sIdx === activeSwatchIdx}
-                                style={{ background: sw.swatchBg }}
-                                onClick={() => setActiveSwatchIdx(sIdx)}
-                              />
-                            ))}
-                          </div>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ol>
+                  <div className="customization__view">
+                    <ol
+                      className="customization__list"
+                      style={{
+                        transform: `translate3d(0, ${(-activeStepIdx * 11.2).toFixed(2)}rem, 0)`,
+                      }}
+                    >
+                      {WORKFLOW_STEPS.map((step, idx) => {
+                        const isCurrent = idx === activeStepIdx;
+                        return (
+                          <li
+                            key={step.code}
+                            className={`customization__step ${isCurrent ? "is-active" : ""}`}
+                            style={{ opacity: isCurrent ? 1 : 0.42 }}
+                          >
+                            <button
+                              type="button"
+                              className="customization__pick"
+                              onClick={() => jumpToStep(idx)}
+                            >
+                              <span className="customization__number">{step.code}</span>
+                              <span className="customization__copy">
+                                <span className="customization__name">{step.title}</span>
+                                <span className="customization__text">{step.description}</span>
+                              </span>
+                            </button>
+
+                            {idx === 2 ? (
+                              <div className="customization__colours" role="group" aria-label="Pilih preset aturan UMKM">
+                                <span
+                                  className="customization__ring"
+                                  aria-hidden="true"
+                                  style={{
+                                    transform: `translateX(calc(${activeSwatchIdx} * (var(--swatch) + var(--swatch-gap))))`,
+                                  }}
+                                />
+                                {BG_SWATCHES.map((sw, sIdx) => (
+                                  <button
+                                    key={sw.id}
+                                    type="button"
+                                    className="customization__swatch"
+                                    aria-label={`Preset ${sw.label}`}
+                                    aria-pressed={sIdx === activeSwatchIdx}
+                                    style={{ background: sw.swatchBg }}
+                                    onClick={() => setActiveSwatchIdx(sIdx)}
+                                  />
+                                ))}
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div
-              className="customization__more"
-              style={{
-                opacity: customShowMore ? 1 : 0,
-                transform: `translate3d(0, ${customShowMore ? "0" : "1.8rem"}, 0)`,
-              }}
-            >
-              <span>Mulai dari draf kreator</span>
-              <span className="customization__line--in">lalu kunci jadi</span>
-              <span className="customization__line--end">sepenuhnya (aman)</span>
+              <div
+                className="customization__more"
+                aria-hidden={!customShowMore}
+                style={{
+                  opacity: customShowMore ? 1 : 0,
+                  transform: `translate3d(0, ${customShowMore ? "0" : "1.8rem"}, 0)`,
+                }}
+              >
+                <span>Mulai dari draf kreator</span>
+                <span className="customization__line--in">lalu kunci jadi</span>
+                <span className="customization__line--end">sepenuhnya (aman)</span>
+              </div>
             </div>
           </section>
 
@@ -1565,7 +1661,7 @@ export function PremotioStoryCinema() {
             </div>
           </section>
 
-          {/* SCENE 8: DEVICES */}
+          {/* SCENE 8: DEVICES (Scroll-Morphing Desktop -> Tablet -> Ponsel) */}
           <section
             ref={devicesSecRef}
             className="story-scene-layer devices"
@@ -1578,52 +1674,72 @@ export function PremotioStoryCinema() {
 
             <div
               ref={devicesPhoneRef}
-              className="devices__phone"
+              className="devices__rig"
+              data-device={activeDevice.id}
               aria-hidden="true"
             >
-              <div className="devices__phone-screen devices__phone-screen--shot">
-                <div className="devices__phone-bar">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontWeight: 700, fontSize: "0.82rem" }}>
-                    <AfiliOpsMark size={15} />
-                    <span>AfiliOps</span>
-                  </span>
-                  <span className="status-chip status-neutral mono" style={{ fontSize: "0.62rem" }}>
-                    DATA AMAN
-                  </span>
-                </div>
+              <div className="devices__chassis">
+                {/* Hardware cues that crossfade smoothly per form-factor */}
+                <span className="devices__cam-dot" />
+                <span className="devices__phone-island" />
 
-                <div className="devices__phone-shot">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/media/dash-mobile.webp"
-                    alt="Tampilan nyata Dashboard AfiliOps di layar ponsel"
-                    width={360}
-                    height={738}
-                    loading="eager"
-                    decoding="async"
-                    className="devices__phone-img"
-                  />
-                </div>
+                <div className="devices__screen-stack">
+                  {DEVICE_STAGES.map((stage, idx) => (
+                    <div
+                      key={stage.id}
+                      className={`devices__screen-pane ${idx === activeDeviceIdx ? "is-active" : ""} ${stage.dark ? "is-dark" : ""}`}
+                    >
+                      <div className="devices__phone-bar">
+                        <span className="devices__brand-mini">
+                          <AfiliOpsMark size={15} />
+                          <span>AfiliOps</span>
+                        </span>
+                        <span className="devices__role-chip mono">{stage.badge}</span>
+                      </div>
 
-                <div
-                  style={{
-                    background: "#1d1d1f",
-                    color: "#ffffff",
-                    borderRadius: "999px",
-                    padding: "0.66rem",
-                    textAlign: "center",
-                    fontSize: "0.78rem",
-                    fontWeight: 500,
-                    margin: "0.55rem 0.7rem 0.7rem",
-                    flexShrink: 0,
-                  }}
-                >
-                  Setujui Revisi &amp; Pencairan &rarr;
+                      <div className="devices__phone-shot">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={stage.img}
+                          alt={stage.alt}
+                          width={stage.imgW}
+                          height={stage.imgH}
+                          loading="eager"
+                          decoding="async"
+                          className="devices__phone-img"
+                        />
+                      </div>
+
+                      <div className="devices__screen-foot">
+                        <span>{stage.footer}</span>
+                        <span aria-hidden="true">&rarr;</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
+              </div>
+
+              {/* Retractable metallic laptop base lip (visible only in Desktop mode) */}
+              <div className="devices__laptop-base">
+                <span className="devices__laptop-notch" />
               </div>
             </div>
 
             <div className="devices__copy">
+              <div className="devices__switcher" role="tablist" aria-label="Pilih pratinjau perangkat">
+                {DEVICE_STAGES.map((stage, idx) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={idx === activeDeviceIdx}
+                    className={`devices__tab ${idx === activeDeviceIdx ? "is-active" : ""}`}
+                    onClick={() => jumpToDeviceStage(idx)}
+                  >
+                    {stage.label}
+                  </button>
+                ))}
+              </div>
               <p className="devices__text">
                 Mulai dari desktop Owner. Tinjau di tablet Admin. Unggah draf dari ponsel Kreator.
               </p>

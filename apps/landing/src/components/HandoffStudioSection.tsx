@@ -137,25 +137,26 @@ export function HandoffStudioSection() {
         <div className="pm-studio-window">
           {/* Top App Bar */}
           <div className="pm-studio-topbar">
-            <div style={{ display: "flex", alignItems: "center", gap: "0.7rem" }}>
+            <div className="pm-studio-brand">
               <AfiliOpsMark size={20} />
-              <strong style={{ fontSize: "0.92rem", letterSpacing: "-0.02em" }}>AfiliOps</strong>
-              <span className="muted" style={{ fontSize: "0.84rem" }}>
+              <strong style={{ fontSize: "0.92rem", letterSpacing: "-0.02em", flexShrink: 0 }}>AfiliOps</strong>
+              <span className="muted pm-studio-crumb">
                 / {PHASE_A_SCENARIO.campaignName}
               </span>
             </div>
 
-            <ClippedSwitch
-              options={MODE_TABS}
-              value={tab}
-              onChange={(id) => setTab(id as StudioMode)}
-              ariaLabel="Pilih mode studio simulator"
-            />
+            <div className="pm-studio-switch">
+              <ClippedSwitch
+                options={MODE_TABS}
+                value={tab}
+                onChange={(id) => setTab(id as StudioMode)}
+                ariaLabel="Pilih mode studio simulator"
+              />
+            </div>
 
             <ElasticButton
               label="Masuk Dasbor"
               href={DASHBOARD_LOGIN_URL}
-              external
               variant="primary"
               size="s"
               dataCta="studio-login"
@@ -324,6 +325,8 @@ export function HandoffStudioSection() {
                         type="button"
                         onClick={() => setIsPlaying((p) => !p)}
                         style={{
+                          minWidth: "44px",
+                          minHeight: "44px",
                           width: "2.75rem",
                           height: "2.75rem",
                           borderRadius: "999px",
@@ -331,6 +334,7 @@ export function HandoffStudioSection() {
                           color: "var(--on-fg)",
                           fontWeight: 700,
                           fontSize: "0.82rem",
+                          flexShrink: 0,
                         }}
                         aria-label={isPlaying ? "Jeda pemutaran draf" : "Putar draf video"}
                       >
@@ -537,7 +541,7 @@ export function HandoffStudioSection() {
                     <span className={`status-chip ${badge.cls}`}>{badge.label}</span>
                   </div>
 
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "1rem", marginBlock: "auto" }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 11rem), 1fr))", gap: "1rem", marginBlock: "auto" }}>
                     <div>
                       <span className="mono" style={{ fontSize: "0.72rem", opacity: 0.65 }}>
                         KOMISI BERSIH TERHITUNG
